@@ -68,4 +68,6 @@ Ela exige Python no comando `python`. Se necessário, configure `ATLANTICADOR_PY
 
 ## Próxima etapa
 
+A próxima ampliação da interface deve considerar o [reaproveitamento funcional dos menus e da inserção de feições do groundstation](REAPROVEITAMENTO-GROUNDSTATION.md). O planejador de waypoints é referência para calungas, linhas e polígonos; essa funcionalidade ainda não está implementada nesta versão de consulta.
+
 Construir o backend com isolamento por função e separar situação publicada de propostas. Só então conectar dados reais e fluxo decisório, mantendo as mesmas regras para KMZ, edição manual e GeoTIFF.

@@ -286,6 +286,10 @@ Os dados mínimos discutidos para tropa incluem:
 
 Também entram áreas, setas, itinerários e outros símbolos militares. A edição manual produz propostas sujeitas às mesmas regras de aprovação das importações.
 
+**Complemento definido:** o reaproveitamento do groundstation deve abranger os menus e a funcionalidade de inserção de feições no mapa. Os controles de implantação de waypoints serão adaptados para calungas, linhas e polígonos. A origem funcional é o planejador do groundstation, além da referência estética já estabelecida.
+
+**Direção de adaptação:** selecionar a ferramenta, posicionar no mapa com prévia e instrução visível, concluir ou cancelar e permitir desfazer. Para calungas, aproveitar a separação entre coordenada real e posição visual do símbolo ligado por uma linha. A adaptação detalhada, seus limites e a distinção entre funções existentes e novas constam em [Reaproveitamento dos menus e inserção de feições](docs/REAPROVEITAMENTO-GROUNDSTATION.md).
+
 ### 11.3. GeoTIFF e interpretação
 
 O formato de imagem definido para o MVP é GeoTIFF. O objetivo vai além de exibir a imagem georreferenciada: reconhecer calungas, quais são e onde estão, além de outros símbolos militares, áreas, setas e itinerários.
@@ -533,11 +537,13 @@ A recomendação foi **começar no novo repositório e reaproveitar seletivament
 Possíveis reaproveitamentos, após verificar dependências e licença:
 
 - Cálculos e utilitários de coordenadas, como referências a `geo.js` e `utm.js`.
-- Organização visual de menus de camadas.
+- Menus de camadas e planejamento, incluindo estados compacto, expandido e de gerenciamento.
+- Fluxo funcional de inserção de waypoints, adaptado para calungas, linhas e polígonos, com cancelamento, prévia e desfazer.
+- Separação entre a coordenada geográfica da feição e a posição visual de seu símbolo ou identificação.
 - Padrões de painéis e adaptação a telas pequenas.
 - Experiência com grades e mapas, respeitando sua dependência do motor utilizado.
 
-Não são requisitos: telemetria CRSF, UDP de aeronave, instrumentos de voo, missões, pipeline de APK e integrações nativas próprias do drone.
+Não são requisitos: telemetria CRSF, UDP de aeronave, instrumentos de voo, navegação e acompanhamento de missões de aeronave, pipeline de APK e integrações nativas próprias do drone. O menu de planejamento e a lógica de inserção da missão continuam sendo fontes de reaproveitamento, adaptados ao domínio cartográfico do ATLANTICADOR.
 
 O projeto de referência não forneceu um fluxo pronto de aprovação, versionamento de situação e publicação de KMZ para reaproveitamento direto. Retentar a busca de uma fonte após falha também não equivale a atualizar periodicamente uma camada que já carregou com sucesso.
 
@@ -861,6 +867,7 @@ As referências abaixo registram os materiais associados à discussão. Elas nã
 | D-28 | Novo repositório, com recomendação de reaproveitamento seletivo do projeto de drone. |
 | D-29 | Hospedagem na escola é a preferência; capacidade e acesso ainda precisam ser confirmados. |
 | D-30 | Linha do tempo de consulta histórica pode ficar para depois; registro histórico permanece necessário agora. |
+| D-31 | Reaproveitar funcionalmente os menus e o fluxo de inserção do groundstation, adaptando waypoints para calungas, linhas e polígonos. |
 
 ---
 
