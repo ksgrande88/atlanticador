@@ -6,6 +6,8 @@ O groundstation é fonte de reaproveitamento funcional, além de referência vis
 
 **Situação atual:** a demonstração do primeiro mapa ainda é somente consulta. Este documento registra a orientação para a próxima implementação; não declara que a edição já está disponível.
 
+As decisões posteriores sobre seleção, desenho e menus estão consolidadas na [especificação do editor](ESPECIFICACAO-EDITOR.md). Ela prevalece sobre propostas iniciais quando houver refinamento da interação.
+
 ## Código examinado
 
 Referência: [drone-groundstation, commit f0f8f8a](https://github.com/ksgrande88/drone-groundstation/tree/f0f8f8a3466b511def73bde6a60dea8b896c151d).
@@ -54,13 +56,13 @@ A posição geográfica também pode ser alterada. O ponto de ancoragem será re
 | Alvo do clique/toque | Seleção e movimento |
 |---|---|
 | Desenho da calunga | Seleciona a representação gráfica para reposicioná-la. Arrastá-la altera sua posição visual e atualiza a linha de ligação, preservando a coordenada da tropa. |
-| Pequeno círculo | Seleciona o ponto geográfico. Arrastá-lo altera a posição da tropa e atualiza a linha de ligação. |
+| Reta ou pequeno círculo | Seleciona o conjunto daquela calunga. Arrastá-lo move posição real, reta e desenho juntos, preservando sua disposição relativa. |
 
 Um contorno tracejado deve enquadrar o conjunto selecionado. A extensão do contorno acompanha os componentes selecionados e seus movimentos, incluindo vários elementos quando houver seleção conjunta. O alvo ativo — símbolo ou posição geográfica — deve ficar perceptível antes de começar o arrasto.
 
 O contorno de seleção é um elemento temporário da interface. Deve ser atualizado com zoom e movimentação do mapa, sem ser gravado como parte da geometria cartográfica nem exportado como uma área.
 
-**Propostas de implementação:** manter a posição gráfica da calunga enquanto o círculo é deslocado, até que o usuário também ajuste o símbolo; ampliar a área sensível do pequeno círculo para facilitar o toque, preservando seu tamanho visual; permitir cancelar o movimento e desfazê-lo como uma operação de rascunho.
+**Propostas de implementação:** ampliar a área sensível do pequeno círculo para facilitar o toque, preservando seu tamanho visual; permitir cancelar o movimento e desfazê-lo como uma operação de rascunho. A proposta inicial de mover apenas o círculo com o desenho parado foi substituída pela decisão de mover o conjunto.
 
 Reposicionar a tropa continua sujeito ao fluxo de decisão quando modifica uma situação publicada. A distinção dos alvos não concede permissão para editar conteúdos protegidos da DIREx.
 
@@ -112,5 +114,5 @@ O desenho poderá ser demonstrado inicialmente com rascunhos locais e dados fict
 7. Desfazer restaura o estado anterior, inclusive após remoção de um rascunho.
 8. Nenhuma edição local modifica automaticamente o produto publicado nem aparece à DIREx como aprovação concluída.
 9. A ancoragem tem um pequeno círculo selecionável na ponta da linha de ligação.
-10. Arrastar a calunga altera apenas sua posição gráfica; arrastar o círculo altera a coordenada da tropa.
+10. Arrastar a calunga selecionada sozinha altera apenas sua posição gráfica; selecionar pela reta/círculo e arrastar move coordenada real e representação gráfica juntas.
 11. Um contorno tracejado enquadra o conjunto selecionado e acompanha seus movimentos.

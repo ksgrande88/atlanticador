@@ -290,7 +290,7 @@ Também entram áreas, setas, itinerários e outros símbolos militares. A ediç
 
 **Direção de adaptação:** selecionar a ferramenta, posicionar no mapa com prévia e instrução visível, concluir ou cancelar e permitir desfazer. Para calungas, aproveitar a separação entre coordenada real e posição visual do símbolo ligado por uma linha. A adaptação detalhada, seus limites e a distinção entre funções existentes e novas constam em [Reaproveitamento dos menus e inserção de feições](docs/REAPROVEITAMENTO-GROUNDSTATION.md).
 
-**Interação definida:** um pequeno círculo na extremidade da linha marca a posição geográfica da tropa. Clicar/tocar na calunga seleciona sua representação gráfica para movimento; clicar/tocar no círculo seleciona a posição geográfica para movimento. Arrastar o símbolo preserva a coordenada real; arrastar o círculo modifica essa coordenada. Um contorno tracejado enquadra o conjunto selecionado.
+**Interação definida:** um pequeno círculo na extremidade da linha marca a posição geográfica da tropa. Clicar/tocar na calunga seleciona somente seu desenho; clicar/tocar na reta ou no círculo seleciona o conjunto daquela calunga. Arrastar somente o desenho preserva a coordenada real; arrastar o conjunto move posição real, reta e desenho juntos. Um contorno tracejado enquadra o conjunto selecionado. Consulte a [especificação detalhada do editor](docs/ESPECIFICACAO-EDITOR.md), que consolida as decisões posteriores ao primeiro mapa.
 
 ### 11.3. GeoTIFF e interpretação
 
@@ -391,6 +391,12 @@ O mapa será a tela principal. A opção discutida é mapa 2D, com OpenTopoMap c
 - Avisos claros para conflitos e intervenções protegidas.
 
 O desenho não deve expor ao usuário detalhes de infraestrutura que não ajudem sua decisão operacional.
+
+### 14.3. Posição das ferramentas e navegação
+
+Ferramentas principais à esquerda. Subferramentas expandem lateralmente à direita, na altura da ferramenta ativa. Navegação de zoom e giro no canto superior direito, inspirada nos controles do Google Earth Pro. A decisão sobre bloquear ou disponibilizar visão oblíqua permanece pendente de esclarecimento; giro e inclinação devem ser tratados separadamente.
+
+A [especificação do editor](docs/ESPECIFICACAO-EDITOR.md) reúne as regras de seleção, desenho, multiponto, envolvimento vertical, propriedades, árvore, atalhos e toque. Trata-se de definição para implementação futura, não de funcionalidades já entregues na demonstração.
 
 ## 15. DIREx e Mão Divina
 
@@ -870,7 +876,8 @@ As referências abaixo registram os materiais associados à discussão. Elas nã
 | D-29 | Hospedagem na escola é a preferência; capacidade e acesso ainda precisam ser confirmados. |
 | D-30 | Linha do tempo de consulta histórica pode ficar para depois; registro histórico permanece necessário agora. |
 | D-31 | Reaproveitar funcionalmente os menus e o fluxo de inserção do groundstation, adaptando waypoints para calungas, linhas e polígonos. |
-| D-32 | Calunga e círculo de posição são alvos distintos de seleção e movimento; o círculo altera a posição geográfica, o símbolo altera sua apresentação, e o conjunto selecionado recebe contorno tracejado. |
+| D-32 | Clique na calunga seleciona só o desenho; clique na reta/círculo seleciona o conjunto. Arrastar o desenho muda sua apresentação; arrastar o conjunto move também a posição real. Há contorno tracejado da seleção. |
+| D-33 | Ferramentas à esquerda, subferramentas expandindo à direita na altura da ferramenta ativa, e navegação de zoom/giro no canto superior direito. |
 
 ---
 
