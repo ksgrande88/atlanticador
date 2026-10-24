@@ -47,6 +47,23 @@ Essa lógica é candidata prioritária para as calungas. Ela permite afastar o d
 
 A coordenada da tropa deve continuar sendo a da ancoragem. Mover somente o desenho não pode deslocar a tropa nem produzir uma alteração operacional fictícia. Mover a coordenada real e ajustar a posição gráfica precisam ser operações distintas na interface e no modelo.
 
+### Interação definida para seleção e movimento
+
+A posição geográfica também pode ser alterada. O ponto de ancoragem será representado por um **pequeno círculo na extremidade da linha** que o liga à calunga.
+
+| Alvo do clique/toque | Seleção e movimento |
+|---|---|
+| Desenho da calunga | Seleciona a representação gráfica para reposicioná-la. Arrastá-la altera sua posição visual e atualiza a linha de ligação, preservando a coordenada da tropa. |
+| Pequeno círculo | Seleciona o ponto geográfico. Arrastá-lo altera a posição da tropa e atualiza a linha de ligação. |
+
+Um contorno tracejado deve enquadrar o conjunto selecionado. A extensão do contorno acompanha os componentes selecionados e seus movimentos, incluindo vários elementos quando houver seleção conjunta. O alvo ativo — símbolo ou posição geográfica — deve ficar perceptível antes de começar o arrasto.
+
+O contorno de seleção é um elemento temporário da interface. Deve ser atualizado com zoom e movimentação do mapa, sem ser gravado como parte da geometria cartográfica nem exportado como uma área.
+
+**Propostas de implementação:** manter a posição gráfica da calunga enquanto o círculo é deslocado, até que o usuário também ajuste o símbolo; ampliar a área sensível do pequeno círculo para facilitar o toque, preservando seu tamanho visual; permitir cancelar o movimento e desfazê-lo como uma operação de rascunho.
+
+Reposicionar a tropa continua sujeito ao fluxo de decisão quando modifica uma situação publicada. A distinção dos alvos não concede permissão para editar conteúdos protegidos da DIREx.
+
 O modo de inserção repetida do waypoint também pode servir à colocação de várias calungas em sequência, permanecendo ativo até cancelamento. A adoção e o comportamento padrão desse modo devem ser validados na interface.
 
 ## Linhas e polígonos
@@ -94,3 +111,6 @@ O desenho poderá ser demonstrado inicialmente com rascunhos locais e dados fict
 6. Ações do painel não criam pontos no mapa por propagação de eventos.
 7. Desfazer restaura o estado anterior, inclusive após remoção de um rascunho.
 8. Nenhuma edição local modifica automaticamente o produto publicado nem aparece à DIREx como aprovação concluída.
+9. A ancoragem tem um pequeno círculo selecionável na ponta da linha de ligação.
+10. Arrastar a calunga altera apenas sua posição gráfica; arrastar o círculo altera a coordenada da tropa.
+11. Um contorno tracejado enquadra o conjunto selecionado e acompanha seus movimentos.
