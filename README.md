@@ -4,6 +4,14 @@
 >
 > **EGN · ECEME · ECEMAR**
 
+## Abrir a primeira demonstração
+
+Já existe uma primeira versão navegável do mapa, com dados fictícios e somente consulta. Inclui árvore de camadas, perspectivas dos partidos/DIREx, símbolos e estimativas hachuradas. Ainda não implementa backend operacional, aprovação ou sincronização.
+
+No Windows com Python 3.12, execute `start-atlanticador.cmd` e abra <http://127.0.0.1:8787>. Ou use `py -3.12 serve.py`. Em Linux/macOS: `python3 serve.py`.
+
+Veja [funcionalidades, limites e instruções da demonstração](docs/PRIMEIRO-MAPA.md). Os requisitos completos do projeto permanecem consolidados abaixo.
+
 ## 1. Finalidade deste documento
 
 Este Markdown consolida a concepção do ATLANTICADOR discutida para o exercício AZUVER: problema atual, requisitos do mapa, ingresso de dados, representação dos partidos, aprovação, publicação, intervenção da DIREx, mensagens, tempo do exercício, hospedagem e organização do desenvolvimento.

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1426">
+  <title>ATLANTICADOR · Carta de situação</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%230b1426' d='M0 0h40v40H0z'/%3E%3Cpath stroke='%23d9b679' fill='none' d='M20 4v32M4 20h32M20 6l5 14-5 14-5-14z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="./src/style.css">
+  <script defer src="./vendor/leaflet/leaflet.js"></script>
+  <script type="module" src="./src/app.mjs"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="identity">
+      <svg class="brand-symbol" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19"/><path d="M24 1v46M1 24h46M24 6l5 18-5 18-5-18zM11 11l26 26M11 37l26-26"/></svg>
+      <div><h1>ATLANTICADOR</h1><p>Pacificar não é UMA solução.</p></div>
+    </div>
+    <div class="institution"><span>EGN · ECEME · ECEMAR</span><strong>CARTA DE SITUAÇÃO</strong></div>
+    <div class="demo-badge"><i></i> DEMONSTRAÇÃO<span>Dados fictícios · somente consulta</span></div>
+  </header>
+
+  <main>
+    <div id="map" aria-label="Mapa de demonstração do exercício"></div>
+    <div class="map-shade" aria-hidden="true"></div>
+
+    <section class="command-bar chrome" aria-label="Controles do mapa">
+      <button id="toggle-layers" class="layers-toggle" aria-controls="layers-panel" aria-expanded="true"><span aria-hidden="true">☷</span> Camadas</button>
+      <div class="control-field"><label for="perspective">Perspectiva de demonstração</label><select id="perspective"><option value="direx">DIREx</option><option value="azul">Partido Azul</option><option value="vermelho">Partido Vermelho</option></select></div>
+      <span class="bar-divider" aria-hidden="true"></span>
+      <div class="control-field basemap-field"><label for="basemap">Mapa-base</label><select id="basemap"><option value="topo">Topográfico</option><option value="streets">Ruas</option><option value="none">Sem mapa-base</option></select></div>
+      <button id="fit" class="icon-button" title="Enquadrar elementos visíveis" aria-label="Enquadrar elementos visíveis"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v6m0 8v6M2 12h6m8 0h6"/></svg></button>
+      <button id="toggle-legend" class="icon-button" title="Mostrar ou ocultar legenda" aria-label="Mostrar ou ocultar legenda" aria-controls="legend" aria-expanded="true">◈</button>
+    </section>
+
+    <aside id="layers-panel" class="layers-panel chrome" aria-label="Camadas da situação">
+      <div class="panel-heading"><div><span class="eyebrow">EXERCÍCIO · BASE FICTÍCIA</span><h2>Camadas da situação</h2></div><span class="status-pill">CONSULTA</span></div>
+      <label class="search-box"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Buscar elemento ou camada" aria-label="Buscar elemento ou camada" autocomplete="off"></label>
+      <div class="tree-toolbar"><span id="tree-count" aria-live="polite"></span><button id="show-all">Mostrar todos</button></div>
+      <div id="layer-tree" class="layer-tree"></div>
+      <div class="panel-footnote">A árvore controla a exibição. A troca de perspectiva demonstra a simbologia e não representa login ou autorização.</div>
+    </aside>
+
+    <section id="inspector" class="inspector chrome" aria-labelledby="inspector-title" hidden>
+      <div class="inspector-head"><span id="inspector-kind" class="eyebrow"></span><button id="close-inspector" aria-label="Fechar detalhes">×</button></div>
+      <h2 id="inspector-title"></h2><p id="inspector-description"></p><dl id="inspector-fields"></dl>
+      <p class="inspector-note">Objeto fictício para validação da interface. Sem valor operacional.</p>
+    </section>
+
+    <section id="legend" class="legend chrome" aria-label="Legenda">
+      <div class="legend-title"><span class="eyebrow">LEITURA DA CARTA</span><strong id="legend-perspective">Perspectiva DIREx</strong></div>
+      <div id="legend-items"></div>
+      <label class="mobile-basemap">Mapa-base<select id="basemap-mobile"><option value="topo">Topográfico</option><option value="streets">Ruas</option><option value="none">Sem mapa-base</option></select></label>
+      <p>Estimativas: preenchimento claro e hachuras. Passe o mouse ou toque para consultar.</p>
+    </section>
+
+    <div id="map-warning" class="map-warning" role="status" hidden></div>
+    <footer class="map-footer"><span id="coordinates">22,6500° S · 43,0500° O</span><span id="visible-count" aria-live="polite"></span><span>Base demonstrativa · sem sincronização</span></footer>
+  </main>
+  <noscript>Ative o JavaScript para abrir o mapa de demonstração.</noscript>
+</body>
+</html>

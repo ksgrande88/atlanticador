@@ -1,0 +1,27 @@
+# Python and local environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+
+# Operational data must not be committed by accident
+data/
+uploads/
+backups/
+*.sqlite
+*.sqlite3
+*.db
+*.kmz
+*.kml
+*.tif
+*.tiff
+
+# Local tools and test artifacts
+node_modules/
+test-results/
+playwright-report/
+.DS_Store
+Thumbs.db
