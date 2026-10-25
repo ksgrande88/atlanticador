@@ -4,7 +4,7 @@
 
 O groundstation é fonte de reaproveitamento funcional, além de referência visual. A implantação de waypoints será adaptada à inserção de calungas, linhas e polígonos no ATLANTICADOR. O acabamento do Card DIREx complementa essa organização.
 
-**Situação atual:** a demonstração do primeiro mapa ainda é somente consulta. Este documento registra a orientação para a próxima implementação; não declara que a edição já está disponível.
+**Situação atual:** o editor local 0.2 já adapta os fluxos de inserção, ancoragem/desenho deslocado, cancelamento e histórico do planejador. Os componentes React não foram incorporados: a lógica foi portada para módulos JavaScript independentes. Consulte [Editor local](EDITOR-LOCAL.md) para a implementação e seus limites.
 
 As decisões posteriores sobre seleção, desenho e menus estão consolidadas na [especificação do editor](ESPECIFICACAO-EDITOR.md). Ela prevalece sobre propostas iniciais quando houver refinamento da interação.
 

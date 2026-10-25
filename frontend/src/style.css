@@ -178,3 +178,106 @@ input[type=checkbox] { width: 14px; height: 14px; flex: 0 0 auto; margin: 0; acc
   .control-field select { max-width: 125px; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
+
+/* Editor 0.2 — tool rail and flyouts follow the groundstation interaction model. */
+.vector-scene {position:absolute;inset:0;width:100%;height:100%;z-index:550;overflow:hidden;pointer-events:none;touch-action:none}
+.vector-scene [data-fid] {pointer-events:all;cursor:grabbing}
+.vector-scene [data-fid]:hover {filter:drop-shadow(0 0 3px #f4c15d)}
+.vector-scene [data-hit=resize] {cursor:nwse-resize}
+.vector-scene [data-hit=insert] {cursor:crosshair}
+.edit-overlay {z-index:560}
+.scene-label {font:600 10px system-ui;fill:#162638;stroke:#fff;stroke-width:3px;paint-order:stroke;pointer-events:none}
+#map[data-tool=line],#map[data-tool=area],#map[data-tool=point] {cursor:crosshair}
+#map[data-tool=select] {cursor:default}
+.tool-rail {top:14px;left:12px;width:54px;padding:5px;display:flex;flex-direction:column;gap:3px;border-radius:14px;z-index:1050}
+.tool-rail button {width:42px;height:42px;min-height:42px;display:grid;place-items:center;border-radius:8px;font:23px/1 system-ui;color:#e7edf6}
+.tool-rail button:hover,.tool-rail button[aria-pressed=true] {background:#d9b67925;color:#f4d499;box-shadow:inset 0 0 0 1px #d9b67988}
+.tool-rail button:disabled {opacity:.28;cursor:default}
+.tool-rail hr {width:28px;border:0;border-top:1px solid var(--line);margin:5px auto}
+.subtools {left:78px;max-width:calc(100% - 180px);padding:6px;display:flex;gap:5px;align-items:center;flex-wrap:wrap;z-index:1100;border-radius:11px}
+.subtools button {min-height:36px;padding:6px 10px;border-radius:6px;font-size:11px;background:#ffffff0a;white-space:nowrap;border:1px solid #ffffff18}
+.subtools button:hover {background:#ffffff22;color:#f5d7a0}
+.view-control {top:14px;left:82px;padding:8px 12px;display:grid;gap:3px;max-width:230px;border-radius:11px;z-index:850}
+.view-control label {font-size:8px;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+.view-control select {font-size:12px;background:#18283c;border:0;color:white;min-width:160px}
+.navigation {top:14px;right:12px;width:76px;padding:7px;display:grid;gap:5px;justify-items:center;border-radius:13px;z-index:1000}
+.navigation>button {width:56px;min-height:39px;font-size:26px;border-radius:7px;background:#ffffff08}
+.navigation button:hover {background:#ffffff20}
+.navigation label {font-size:9px;color:var(--muted)}
+.navigation input {width:58px;accent-color:var(--gold)}
+#north {height:54px;position:relative;display:grid;place-items:center}
+#north small {position:absolute;top:3px;right:4px;font-size:9px;color:var(--gold)}
+#compass-arrow {display:block;color:var(--gold);font-size:33px}
+.rotation-buttons {display:flex;gap:3px}
+.rotation-buttons button {width:26px;min-height:28px;border:1px solid var(--line);border-radius:4px;font-size:17px}
+.top-down {font-size:7px;letter-spacing:.5px;color:#b8c9df}
+.layers-panel {top:82px;left:82px;width:310px;max-height:calc(100% - 240px);z-index:900}
+.panel-heading button {font-size:23px;min-width:32px;min-height:32px}
+.tree-toolbar {padding:9px 14px}
+.tree-toolbar button {font-size:11px;min-height:30px}
+.node-row {display:flex;align-items:center;gap:5px;min-height:37px;padding:3px;border-radius:6px;border:1px solid transparent}
+.node-row.active {background:#ffffff0b;border-color:#d9b67945}
+.node-row.node-selected {background:#6d94bf44}
+.node-row.drop-target {border-color:#f6c772;background:#f6c77225}
+.node-row>button {font-size:11px;min-height:29px;padding:2px 4px}
+.node-row .tree-expander {width:14px;padding:0;flex-shrink:0}
+.node-row .node-name {flex:1;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.node-children {padding-left:13px;border-left:1px solid #ffffff15;margin-left:8px}
+.tree-feature {display:block;width:100%;min-height:31px;text-align:left;font-size:10px;color:#b2c4dc;padding:5px 8px;border-radius:4px}
+.tree-feature.chosen {color:#f9d18d;background:#f1c57a1b}
+.node-item {margin:2px 0}
+.floating-panel {width:min(310px,calc(100% - 100px));max-height:calc(100% - 70px);overflow:auto;z-index:1400;padding:0 15px 15px;scrollbar-width:thin;border-radius:15px}
+.floating-panel .panel-heading {padding:15px 0 11px;position:sticky;top:0;background:#162235;z-index:2}
+.floating-panel h2 {font-size:16px;margin:0}
+.floating-panel form {display:grid;gap:10px}
+.floating-panel label {display:grid;gap:5px;font-size:10px;color:#b8c8dd;line-height:1.5}
+.floating-panel input:not([type=checkbox]),.floating-panel select {width:100%;min-width:0;min-height:34px;background:#0b1729;color:white;border:1px solid #8da3bf55;border-radius:5px;padding:6px 8px;font-size:12px}
+.floating-panel input[type=color] {padding:2px;height:35px}
+.floating-panel input[type=file] {font-size:10px;padding:6px;overflow:hidden}
+.floating-panel .check-label {display:flex;gap:8px;align-items:center}
+#property-fields {display:grid;gap:10px}
+.hint {font-size:10px;line-height:1.6;color:#a8bad1;margin:0}
+.primary {padding:10px 14px;background:#d9b679;color:#111e30;border:1px solid #f3d5a2;border-radius:6px;font-weight:600;font-size:12px;min-height:40px}
+.form-actions {display:flex;gap:9px;position:sticky;bottom:0;background:#172338;padding:8px 0}
+.form-actions button {flex:1;border-radius:6px;min-height:40px;border:1px solid var(--line)}
+.properties {left:auto;right:100px;top:14px}
+.context-menu {width:min(265px,calc(100% - 95px));max-height:calc(100% - 90px);overflow:auto;padding:6px;z-index:1700;border-radius:11px}
+.context-menu button {display:block;width:100%;text-align:left;font-size:12px;padding:9px 10px;border-radius:5px;min-height:36px;border-bottom:1px solid #ffffff0d}
+.context-menu button:hover {background:#ffffff15}
+.context-menu button:disabled {opacity:.35;cursor:default}
+.help {left:82px;right:104px;bottom:55px;max-width:650px;padding:10px 13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:11px;z-index:800;border-radius:11px}
+.help strong {color:var(--gold);font-weight:500}
+.help>span {font-size:10px;color:#c0cce0;flex:1}
+#draw-actions {display:flex;gap:5px;width:100%}
+#draw-actions button {min-height:34px;border:1px solid #d9b67960;border-radius:5px;padding:5px 9px;font-size:11px}
+.notice {position:absolute;left:82px;right:100px;top:74px;z-index:1800;padding:10px 14px;background:#273448f5;border:1px solid #d9b67999;border-radius:8px;font-size:11px;box-shadow:0 5px 18px #0004;max-width:640px;pointer-events:none}
+.map-footer {min-height:36px;align-items:center;z-index:1000;white-space:nowrap}
+.map-footer label {display:flex;gap:6px;align-items:center}
+.map-footer select {max-width:110px;background:#15243a;color:white;border:1px solid #c1d2e344;border-radius:3px;font-size:10px;padding:2px}
+@media(max-width:720px){
+ .tool-rail {left:8px;top:10px;width:54px}
+ .subtools {left:72px;max-width:calc(100% - 158px);z-index:1150;gap:3px}
+ .subtools button {min-height:40px;font-size:10px;padding:5px 8px}
+ .view-control {left:73px;right:90px;max-width:none;top:10px;padding:6px 8px;min-height:42px}
+ .view-control label {font-size:7px;letter-spacing:.2px}
+ .view-control select {min-width:0;width:100%;font-size:10px}
+ .navigation {right:8px;top:10px;width:65px;padding:5px;gap:3px}
+ .navigation>button {width:50px;min-height:36px}
+ .navigation input {width:49px}
+ .layers-panel {left:72px;right:9px;width:auto;top:68px;bottom:auto;max-height:calc(100% - 220px)}
+ .floating-panel {left:72px;right:auto;width:calc(100% - 84px);max-height:calc(100% - 60px);padding:0 12px 12px}
+ .properties {top:68px}
+ .floating-panel input:not([type=checkbox]),.floating-panel select {min-height:39px;font-size:13px}
+ .context-menu {width:calc(100% - 90px);max-width:285px}
+ .context-menu button {min-height:41px;font-size:12px}
+ .help {left:72px;right:10px;bottom:52px;padding:9px;gap:5px}
+ .help strong {font-size:10px}.help>span {font-size:9px}
+ #draw-actions button {min-height:39px;font-size:10px;padding:5px 6px}
+ .notice {left:72px;right:86px;top:63px;font-size:10px}
+ .map-footer {padding:6px 8px;flex-wrap:nowrap;font-size:8px;gap:5px;min-height:32px}
+ .map-footer #coordinates {display:none}
+ .map-footer #save-status {display:none}
+ .map-footer select {max-width:84px;font-size:9px}
+ .node-row>button {min-height:33px}.tree-feature {min-height:36px}
+ .scene-label {font-size:9px}
+}

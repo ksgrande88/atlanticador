@@ -1,5 +1,7 @@
 # Primeiro mapa — demonstração 0.1
 
+**Registro histórico.** A versão atual já possui editor local: consulte [Editor local 0.2](EDITOR-LOCAL.md). As limitações abaixo descrevem somente a entrega original 0.1.
+
 Esta versão implementa a primeira etapa visual do ATLANTICADOR. Usa apenas nomes, coordenadas e geometrias fictícios. Não contém arquivos do exercício.
 
 ## Abrir no Windows

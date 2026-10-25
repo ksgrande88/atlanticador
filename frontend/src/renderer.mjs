@@ -1,0 +1,120 @@
+import { orderedLayers, visibleNode, verticesOf } from './scene.mjs';
+import { presentation } from './model.mjs';
+import { symbolSVG } from './symbols.mjs';
+import { pathD } from './geometry.mjs';
+import { svgURL } from './assets.mjs';
+const NS='http://www.w3.org/2000/svg';
+export function svg(tag, attrs={}, text) {
+  const n=document.createElementNS(NS,tag);
+  for(const [k,v] of Object.entries(attrs))if(v!==undefined&&v!==null)n.setAttribute(k,v);
+  if(text!==undefined)n.textContent=text;
+  return n;
+}
+export function pixelSize(coord, metres, map) {return Math.max(3,Math.min(4096,metres/(40075016.686*Math.cos(coord[1]*Math.PI/180)/(256*2**map.getZoom()))));}
+export class Renderer {
+  constructor(map,root,overlay){this.map=map;this.root=root;this.overlay=overlay;this.bounds=new Map();this.assetCache=new WeakMap();}
+  imageURL(asset,color){let cache=this.assetCache.get(asset);if(!cache||cache.color!==color){cache={color,url:asset.type==='svg'?svgURL(asset,color):asset.data};this.assetCache.set(asset,cache);}return cache.url;}
+  project=c=>{const p=this.map.latLngToContainerPoint([c[1],c[0]]);return {x:p.x,y:p.y};};
+  unproject=p=>{const c=this.map.containerPointToLatLng([p.x,p.y]);return [c.lng,c.lat];};
+  render(scene,{observer,selection,editId,vertexMode,filter='',activeVertex,preview=[]}){
+    this.bounds.clear();this.root.replaceChildren();this.overlay.replaceChildren();
+    const defs=svg('defs');this.root.append(defs);
+    const layers=orderedLayers(scene).filter(n=>visibleNode(scene,n));
+    for(const layer of [...layers].reverse()) {
+      const base=layer.source?presentation(layer.source,observer):null;
+      const s={...layer.style,...(base&&!layer.style.custom?{color:base.color,fill:base.fill}: {})};
+      const group=svg('g',{'data-layer':layer.id,opacity:s.opacity});this.root.append(group);
+      for(const f of scene.features.filter(f=>f.layerId===layer.id)) {
+        if(filter&&!`${f.name} ${layer.name}`.toLocaleLowerCase().includes(filter.toLocaleLowerCase()))continue;
+        const selected=selection.get(f.id),points=[];
+        const common={'data-fid':f.id,'data-hit':'feature',tabindex:0,role:'button','aria-label':f.name};
+        const title=()=>svg('title',{},f.name+(base?.estimated?' — Estimado pelo adversário':'')+' · rascunho local');
+        if(layer.type==='point') {
+          for(const v of f.vertices) {
+            const anchor=this.project(v.coord),badge=this.project(f.badges[v.id]||v.coord);
+            const w=pixelSize(v.coord,s.size,this.map),h=w/(s.symbol==='image'&&s.image?s.image.ratio:s.symbol==='circle'?1:72/70);
+            const angle=(Number(s.rotation)+this.map.getBearing())*Math.PI/180;
+            const corner=[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]].map(([x,y])=>({x:badge.x+x*Math.cos(angle)-y*Math.sin(angle),y:badge.y+x*Math.sin(angle)+y*Math.cos(angle)}));
+            points.push(...corner,anchor);
+            if(s.symbol==='calunga') {
+              const leader=svg('path',{d:`M${anchor.x},${anchor.y}L${badge.x},${badge.y}`,stroke:s.color,'stroke-width':1.5,fill:'none',...common,'data-hit':'whole','data-vid':v.id});group.append(leader);
+              const hit=svg('path',{d:leader.getAttribute('d'),stroke:'transparent','stroke-width':14,fill:'none',...common,'data-hit':'whole','data-vid':v.id});group.append(hit);
+              group.append(svg('circle',{cx:anchor.x,cy:anchor.y,r:12,fill:'transparent',...common,'data-hit':'whole','data-vid':v.id}));
+              group.append(svg('circle',{cx:anchor.x,cy:anchor.y,r:4,fill:s.color,stroke:'#fff','stroke-width':1.5,...common,'data-hit':'whole','data-vid':v.id}));
+            }
+            const holder=svg('g',{transform:`translate(${badge.x} ${badge.y}) rotate(${Number(s.rotation)+this.map.getBearing()})`,...common,'data-hit':s.symbol==='calunga'?'symbol':'feature','data-vid':v.id});
+            holder.append(title());
+            if(s.symbol==='image'&&s.image)holder.append(svg('image',{href:this.imageURL(s.image,s.color),x:-w/2,y:-h/2,width:w,height:h,'pointer-events':'visiblePainted'}));
+            else if(s.symbol==='circle')holder.append(svg('circle',{r:w/2,fill:s.color,stroke:'#fff','stroke-width':1.5}));
+            else {
+              const icon=svg('g',{transform:`translate(${-w/2} ${-h/2}) scale(${w/72} ${h/70})`});
+              const source={id:f.id+'-'+v.id,party:layer.source?.party||observer,kind:layer.source?.kind||(observer==='direx'?'intervention':'position'),nature:s.nature,echelon:s.echelon};
+              icon.innerHTML=symbolSVG(source,observer,{color:s.color,fill:base?.estimated?'#f3f3ee':s.fill});holder.append(icon);
+            }
+            group.append(holder);
+            if(w>22&&f.vertices.length===1)group.append(svg('text',{x:badge.x,y:badge.y+h/2+12,'text-anchor':'middle',class:'scene-label'},f.name));
+            if(selected) this.overlay.append(svg('circle',{cx:badge.x,cy:badge.y,r:Math.max(w,h)/2+5,fill:'none',stroke:'#f3c879','stroke-width':1.5,'stroke-dasharray':'3 3','pointer-events':'none'}));
+            if(editId===f.id&&vertexMode==='move')this.handle(anchor,f.id,v.id,'vertex');
+          }
+        } else {
+          const rings=f.rings||[f.vertices],screen=rings.map(r=>r.map(v=>this.project(v.coord)));
+          points.push(...screen.flat());
+          let fill=layer.type==='area'?s.fill:'none';
+          if(base?.estimated&&layer.type==='area'){
+            const pid='hatch-'+f.id,pattern=svg('pattern',{id:pid,width:9,height:9,patternUnits:'userSpaceOnUse'});
+            pattern.append(svg('rect',{width:9,height:9,fill:'#f4f4f0'}),svg('path',{d:'M-2 2L7 11M7-2L11 2',stroke:s.color,'stroke-width':2}));defs.append(pattern);fill=`url(#${pid})`;
+          }
+          const path=svg('path',{d:screen.map(p=>pathD(p,s.smooth,layer.type==='area')).join(' '),fill,'fill-opacity':s.fillOpacity,'fill-rule':'evenodd',stroke:s.color,'stroke-width':s.width,'stroke-dasharray':s.dash,'stroke-linejoin':'round','stroke-linecap':'round',...common});path.append(title());group.append(path);
+          // Wide transparent hit path without changing the visible style.
+          if(layer.type==='line')group.append(svg('path',{d:path.getAttribute('d'),fill:'none',stroke:'transparent','stroke-width':Math.max(14,s.width+8),...common}));
+          if(layer.type==='line'){
+            if(s.arrows==='start'||s.arrows==='both')this.arrow(group,screen[0][1],screen[0][0],s);
+            if(s.arrows==='end'||s.arrows==='both')this.arrow(group,screen[0].at(-2),screen[0].at(-1),s);
+            if(f.twist)this.twist(group,f,screen[0],s);
+          }
+          if(editId===f.id){
+            for(let r=0;r<rings.length;r++)for(let i=0;i<rings[r].length;i++) {
+              const v=rings[r][i];this.handle(screen[r][i],f.id,v.id,'vertex',activeVertex===v.id);
+              const j=(i+1)%rings[r].length;
+              if(layer.type==='area'||i<rings[r].length-1){const a=screen[r][i],b=screen[r][j];
+                if(vertexMode==='add')this.handle({x:(a.x+b.x)/2,y:(a.y+b.y)/2},f.id,v.id,'insert');}
+            }
+          }
+        }
+        this.bounds.set(f.id,points);
+      }
+    }
+    if(selection.size){
+      let points=[];
+      for(const [id,sel] of selection){
+        const f=scene.features.find(f=>f.id===id),layer=scene.nodes.find(n=>n.id===f?.layerId);
+        if(!f||!this.bounds.has(id))continue;
+        if(sel.part==='symbol'&&sel.vid&&layer.type==='point'){
+          const v=f.vertices.find(v=>v.id===sel.vid),p=this.project(f.badges[v.id]||v.coord),w=pixelSize(v.coord,layer.style.size,this.map);
+          points.push({x:p.x-w/2-5,y:p.y-w/2-5},{x:p.x+w/2+5,y:p.y+w/2+5});
+        }else points.push(...this.bounds.get(id));
+      }
+      if(points.length){const x=Math.min(...points.map(p=>p.x))-8,y=Math.min(...points.map(p=>p.y))-8,w=Math.max(...points.map(p=>p.x))-x+8,h=Math.max(...points.map(p=>p.y))-y+8;
+        this.overlay.prepend(svg('rect',{x,y,width:w,height:h,fill:'none',stroke:'#172a43','stroke-width':1.5,'stroke-dasharray':'6 4',class:'selection-envelope','pointer-events':'none'}));
+        if(selection.size===1){const [id,sel]=[...selection][0],f=scene.features.find(f=>f.id===id),layer=scene.nodes.find(n=>n.id===f?.layerId);
+          if(layer?.type==='point')this.handle({x:x+w,y:y+h},id,sel.vid||f.vertices[0].id,'resize');}
+      }
+    }
+    if(preview.length)this.overlay.append(svg('path',{d:pathD(preview),fill:'none',stroke:'#bf822c','stroke-width':2,'stroke-dasharray':'6 4','pointer-events':'none'}));
+  }
+  handle(p,fid,vid,hit,active=false){
+    const h=svg('circle',{cx:p.x,cy:p.y,r:hit==='resize'?7:6,fill:active?'#f5b851':hit==='insert'?'#a8f0d0':'#fff',stroke:'#234460','stroke-width':2,'data-fid':fid,'data-vid':vid,'data-hit':hit,tabindex:0,role:'button','aria-label':hit==='resize'?'Redimensionar símbolo':hit==='insert'?'Adicionar vértice':'Editar vértice',class:'vertex-handle'});this.overlay.append(h);
+  }
+  arrow(group,a,b,s){if(!a||!b)return;const t=Math.atan2(b.y-a.y,b.x-a.x),size=10+s.width;group.append(svg('path',{d:`M${b.x},${b.y}L${b.x-size*Math.cos(t-.48)},${b.y-size*Math.sin(t-.48)}L${b.x-size*Math.cos(t+.48)},${b.y-size*Math.sin(t+.48)}Z`,fill:s.color,'pointer-events':'none'}));}
+  twist(group,f,pts,s){
+    const indexes=f.twist.map(id=>f.vertices.findIndex(v=>v.id===id));if(indexes.some(i=>i<0))return;
+    const [a,b,c]=indexes.map(i=>pts[i]),edges=[[],[]];
+    for(let i=0;i<=32;i++){
+      const t=i/32,first=t<=.5,p=first?{x:a.x+(b.x-a.x)*t*2,y:a.y+(b.y-a.y)*t*2}:{x:b.x+(c.x-b.x)*(t-.5)*2,y:b.y+(c.y-b.y)*(t-.5)*2};
+      const dx=first?b.x-a.x:c.x-b.x,dy=first?b.y-a.y:c.y-b.y,len=Math.hypot(dx,dy)||1,w=(s.width+7)*Math.cos(Math.PI*t);
+      edges[0].push({x:p.x-dy/len*w,y:p.y+dx/len*w});edges[1].push({x:p.x+dy/len*w,y:p.y-dx/len*w});
+    }
+    group.append(svg('path',{d:pathD([...edges[0],...[...edges[1]].reverse()],false,true),fill:s.fill,'fill-opacity':.85,stroke:'none','pointer-events':'none'}));
+    for(const edge of edges)group.append(svg('path',{d:pathD(edge),fill:'none',stroke:s.color,'stroke-width':Math.max(1,s.width/2),'pointer-events':'none',class:'vertical-envelopment'}));
+  }
+}

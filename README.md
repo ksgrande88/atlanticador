@@ -4,13 +4,15 @@
 >
 > **EGN · ECEME · ECEMAR**
 
-## Abrir a primeira demonstração
+## Abrir o editor local · versão 0.2
 
-Já existe uma primeira versão navegável do mapa, com dados fictícios e somente consulta. Inclui árvore de camadas, perspectivas dos partidos/DIREx, símbolos e estimativas hachuradas. Ainda não implementa backend operacional, aprovação ou sincronização.
+O editor local permite inserir e editar calungas, multipontos SVG/PNG, linhas e áreas; selecionar e mover feições; alterar propriedades com prévia; agrupar e ordenar camadas; e desfazer/refazer. O giro do mapa é permitido, com visão oblíqua bloqueada. Os exemplos são fictícios e o trabalho fica salvo neste navegador, separado por perspectiva.
+
+Esta entrega implementa a interface de edição e seus rascunhos locais. Backend operacional, contas por função, fluxo de aprovação/publicação, importação de KMZ/GeoTIFF e sincronização entre computadores continuam nas etapas seguintes.
 
 No Windows com Python 3.12, execute `start-atlanticador.cmd` e abra <http://127.0.0.1:8787>. Ou use `py -3.12 serve.py`. Em Linux/macOS: `python3 serve.py`.
 
-Veja [funcionalidades, limites e instruções da demonstração](docs/PRIMEIRO-MAPA.md). Os requisitos completos do projeto permanecem consolidados abaixo.
+Veja [funcionalidades, controles e validação do editor](docs/EDITOR-LOCAL.md), a [especificação da interação](docs/ESPECIFICACAO-EDITOR.md) e o [registro histórico do primeiro mapa](docs/PRIMEIRO-MAPA.md). Os requisitos completos do projeto permanecem consolidados abaixo.
 
 ## 1. Finalidade deste documento
 
@@ -394,9 +396,9 @@ O desenho não deve expor ao usuário detalhes de infraestrutura que não ajudem
 
 ### 14.3. Posição das ferramentas e navegação
 
-Ferramentas principais à esquerda. Subferramentas expandem lateralmente à direita, na altura da ferramenta ativa. Navegação de zoom e giro no canto superior direito, inspirada nos controles do Google Earth Pro. A decisão sobre bloquear ou disponibilizar visão oblíqua permanece pendente de esclarecimento; giro e inclinação devem ser tratados separadamente.
+Ferramentas principais à esquerda. Subferramentas expandem lateralmente à direita, na altura da ferramenta ativa. Navegação de zoom e giro no canto superior direito, inspirada nos controles do Google Earth Pro. A vista é sempre vertical, com visão oblíqua bloqueada e giro permitido. A bússola permite retornar o norte ao topo.
 
-A [especificação do editor](docs/ESPECIFICACAO-EDITOR.md) reúne as regras de seleção, desenho, multiponto, envolvimento vertical, propriedades, árvore, atalhos e toque. Trata-se de definição para implementação futura, não de funcionalidades já entregues na demonstração.
+A [especificação do editor](docs/ESPECIFICACAO-EDITOR.md) reúne as regras de seleção, desenho, multiponto, envolvimento vertical, propriedades, árvore, atalhos e toque. A versão local 0.2 implementa essa interação sobre rascunhos. As limitações e a validação estão no [registro da entrega](docs/EDITOR-LOCAL.md).
 
 ## 15. DIREx e Mão Divina
 
@@ -878,6 +880,7 @@ As referências abaixo registram os materiais associados à discussão. Elas nã
 | D-31 | Reaproveitar funcionalmente os menus e o fluxo de inserção do groundstation, adaptando waypoints para calungas, linhas e polígonos. |
 | D-32 | Clique na calunga seleciona só o desenho; clique na reta/círculo seleciona o conjunto. Arrastar o desenho muda sua apresentação; arrastar o conjunto move também a posição real. Há contorno tracejado da seleção. |
 | D-33 | Ferramentas à esquerda, subferramentas expandindo à direita na altura da ferramenta ativa, e navegação de zoom/giro no canto superior direito. |
+| D-34 | Visão oblíqua bloqueada, giro no plano permitido e bússola com retorno do norte ao topo. |
 
 ---
 

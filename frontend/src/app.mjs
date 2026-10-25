@@ -1,272 +1,427 @@
 import { DEMO_FEATURES } from './demo.mjs';
-import { PARTIES, availableFeatures, presentation, makeTree, descendants, selectionState, setSelection, matchingFeatures, escapeMarkup } from './model.mjs';
-import { symbolSVG } from './symbols.mjs';
+import { availableFeatures } from './model.mjs';
+import { clone, uid, vertex, verticesOf, initialScene, History, newLayer, addFeature, children, nodeIdsBelow, orderedLayers, visibleNode, writable, safeName, deleteVertex, deletePoint, translateFeature, moveNode, stepNode, groupNodes, toGeoJSON, styleDefaults } from './scene.mjs';
+import { validCoords, addTwist, snapPoint, nearestOnSegment, insideBox, unionAreas, distance2 } from './geometry.mjs';
+import { Renderer, svg, pixelSize } from './renderer.mjs';
+import { readSymbol } from './assets.mjs';
 
-const $ = id => document.getElementById(id);
-const selected = new Set(DEMO_FEATURES.map(feature => feature.id));
-const openFolders = new Map();
-const layersById = new Map();
-let observer = 'direx';
-let activeId = null;
-let baseLayer;
-let baseGeneration = 0;
-const map = L.map('map', { zoomControl: false, attributionControl: true, minZoom: 3, maxZoom: 18, zoomSnap: 0.25 }).setView([-22.65, -43.05], 10);
-L.control.zoom({ position: 'topright' }).addTo(map);
-L.control.scale({ imperial: false, position: 'bottomright' }).addTo(map);
-const geometryGroup = L.featureGroup().addTo(map);
+const $=id=>document.getElementById(id), KEY='atlanticador.editor.v2.';
+let observer='direx',history,selection=new Map(),selectedNodes=new Set(),activeLayer=null,editId=null,activeVertex=null;
+let tool='hand',vertexMode='move',draw=null,recipe=null,asset=null,pickerContext=null,contextReturn='hand',multiTouch=false;
+let propertyPreview=null,propertyTarget=null,gesture=null,longTimer=null,noticeTimer=null,lastTap=null,draggedNode=null;
+const expanded=new Map(); let baseLayer,baseGeneration=0,frame=null;
+const map=L.map('map',{rotate:true,bearing:0,rotateControl:false,touchRotate:false,shiftKeyRotate:false,compassBearing:false,zoomControl:false,boxZoom:false,doubleClickZoom:false,minZoom:3,maxZoom:19,zoomSnap:.25}).setView([-22.65,-43.05],10);
+L.control.scale({imperial:false,position:'bottomright'}).addTo(map);
+const root=svg('svg',{id:'vector-scene',class:'vector-scene','aria-label':'Feições do rascunho'}),handles=svg('svg',{id:'edit-overlay',class:'vector-scene edit-overlay','aria-label':'Controles de edição'});
+map.getContainer().append(root,handles);
+const renderer=new Renderer(map,root,handles);
+const scene=()=>propertyPreview||history.scene;
+const feature=id=>scene().features.find(f=>f.id===id);
+const layer=id=>scene().nodes.find(n=>n.id===id);
+const project=renderer.project,unproject=renderer.unproject;
+function element(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
+function button(text,action,attrs={}){const b=element('button',text);b.type='button';Object.assign(b,attrs);b.addEventListener('click',event=>attempt(()=>action(event)));return b;}
+function notice(message){$('notice').textContent=message;$('notice').hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('notice').hidden=true,6500);}
+function attempt(action){try{return action();}catch(error){notice(error.message||String(error));return null;}}
+function loadScene(){
+ const original=()=>initialScene(availableFeatures(DEMO_FEATURES,observer),observer);
+ try{const saved=JSON.parse(localStorage.getItem(KEY+observer));history=new History(saved?.version===2&&Array.isArray(saved.nodes)&&Array.isArray(saved.features)?saved:original());}
+ catch{history=new History(original());notice('Não foi possível restaurar o rascunho local. O exemplo foi carregado.');}
+ selection.clear();selectedNodes.clear();activeLayer=null;editId=null;activeVertex=null;propertyPreview=null;$('properties').hidden=true;
+}
+function save(){try{localStorage.setItem(KEY+observer,JSON.stringify(history.scene));$('save-status').textContent='Rascunho salvo neste navegador';}catch{$('save-status').textContent='Sem espaço local · exporte o rascunho';notice('Não foi possível salvar no navegador. Exporte o rascunho para preservar o trabalho.');}}
+function commit(action){history.change(action);save();refresh();}
+function canEdit(id){return writable(scene(),id,observer);}
+function cancelProperties(){propertyPreview=null;propertyTarget=null;$('properties').hidden=true;render();}
+function mutating(action){if(propertyPreview){notice('Aplique ou cancele as propriedades antes de editar a geometria.');return;}attempt(()=>commit(action));}
+function render(){
+ let preview=[];
+ if(draw){preview=draw.coords.map(project);if(draw.cursor)preview.push(project(draw.cursor));if(draw.type==='point'&&draw.anchor)preview=[project(draw.anchor),project(draw.cursor||draw.anchor)];}
+ renderer.render(scene(),{observer,selection,editId,vertexMode,filter:$('search').value,activeVertex,preview});
+ $('visible-count').textContent=`${renderer.bounds.size} feições · rascunho`;
+ $('undo').disabled=!history.past.length||!!propertyPreview;$('redo').disabled=!history.future.length||!!propertyPreview;
+ const bearing=Math.round(map.getBearing());$('bearing').value=bearing;$('bearing-label').value=`${bearing}°`;$('compass-arrow').style.transform=`rotate(${bearing}deg)`;
+}
+function refresh(){for(const id of selection.keys())if(!history.scene.features.some(f=>f.id===id))selection.delete(id);if(!feature(editId))editId=null;render();renderTree();updateTools();}
+function schedule(){if(frame)return;frame=requestAnimationFrame(()=>{frame=null;render()});}
+function changeBase(){
+ const generation=++baseGeneration;if(baseLayer)map.removeLayer(baseLayer);if($('basemap').value==='none')return;
+ const topo=$('basemap').value==='topo';
+ baseLayer=L.tileLayer(topo?'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png':'https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxNativeZoom:topo?17:19,maxZoom:19,attribution:topo?'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · SRTM | <a href="https://opentopomap.org/">OpenTopoMap</a> (CC-BY-SA)':'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+ let errors=0;baseLayer.on('tileerror',()=>{if(generation===baseGeneration&&++errors===4)notice('Mapa-base indisponível. Tente Ruas ou Sem base; o editor continua acessível.');});
+}
+function fit(){const points=[];for(const f of scene().features){const n=layer(f.layerId);if(visibleNode(scene(),n))for(const v of verticesOf(f))points.push([v.coord[1],v.coord[0]]);}
+ if(points.length){map.setBearing(0);map.fitBounds(L.latLngBounds(points),{paddingTopLeft:[100,100],paddingBottomRight:[100,160],maxZoom:12});}}
+function closeContext(){$('context-menu').hidden=true;}
+function panelPosition(panel,p){const m=document.querySelector('main').getBoundingClientRect(),w=panel.offsetWidth||280,h=panel.offsetHeight||200;panel.style.left=Math.max(76,Math.min(p.x,m.width-w-12))+'px';panel.style.top=Math.max(8,Math.min(p.y,m.height-h-45))+'px';}
+function setTool(next,activate=true){
+ if(propertyPreview){notice('Aplique ou cancele o painel Alterar antes de trocar de ferramenta.');return;}
+ cancelDrawing(false);closeContext();tool=next;vertexMode='move';
+ if(next!=='select'){editId=null;activeVertex=null;}
+ if(next==='hand')map.dragging.enable();else map.dragging.disable();
+ if(next==='point'&&activate)openSymbols();
+ if(['line','area'].includes(next)&&activate)beginDrawing(next);
+ updateTools();render();
+}
+function updateTools(){
+ for(const b of $('tools').querySelectorAll('[data-tool]'))b.setAttribute('aria-pressed',String(b.dataset.tool===tool));
+ const names={hand:'Mão',select:'Seleção',point:'Símbolos / multiponto',line:'Linha',area:'Área'};
+ $('tool-title').textContent=names[tool]+(multiTouch?' · seleção múltipla':'');
+ $('tool-hint').textContent=draw?(draw.type==='point'?(draw.anchor?'Posicione o desenho. Esc cancela.':'Indique a posição.'): `${draw.coords.length} vértices · duplo clique/toque ou botão direito conclui.`):tool==='hand'?'Arraste para navegar. Clique numa feição para selecionar.':tool==='select'?'Clique para selecionar; Ctrl acrescenta. Arraste no vazio para enquadrar.': 'Use as subferramentas para inserir ou editar.';
+ $('draw-actions').hidden=!draw;
+ const sub=$('subtools');sub.replaceChildren();sub.hidden=tool==='hand';
+ const toolButton=$('tools').querySelector(`[data-tool="${tool}"]`),main=document.querySelector('main').getBoundingClientRect();
+ sub.style.top=Math.min(toolButton.getBoundingClientRect().top-main.top,Math.max(8,main.height-160))+'px';
+ const add=(label,fn)=>sub.append(button(label,fn));
+ if(tool==='point'){add('Escolher símbolo',()=>openSymbols());add('Adicionar pontos',()=>startAddPoints());add('Editar pontos',()=>activateEdit('move'));}
+ if(tool==='line'||tool==='area'){
+  add(tool==='line'?'Nova linha':'Nova área',()=>beginDrawing(tool));add('Mover vértices',()=>activateEdit('move'));add('+ Vértice',()=>activateEdit('add'));add('− Vértice',()=>activateEdit('delete'));
+  if(tool==='line')add('Envolvimento vertical',()=>activateEdit('twist'));else add('Unir áreas',unite);
+ }
+ if(tool==='select'){add('Alterar',()=>openProperties());add('Editar vértices',()=>activateEdit('move'));add('Agrupar',groupSelection);}
+ if(editId&&vertexMode!=='move')sub.append(element('span',`Modo: ${vertexMode==='twist'?'envolvimento':vertexMode==='add'?'incluir vértice':'excluir vértice'}`,'hint'));
+ map.getContainer().dataset.tool=tool;
+}
+function selectedFeature(){const id=[...selection.keys()][0];return feature(id);}
+function activateEdit(mode){
+ if(selection.size!==1)throw Error('Selecione somente uma feição para editar seus vértices.');
+ const f=selectedFeature();if(!f)throw Error('Selecione uma feição primeiro.');const n=canEdit(f.layerId);
+ cancelDrawing(false);editId=f.id;vertexMode=mode;activeLayer=f.layerId;
+ if(mode==='twist'&&n.type!=='line')throw Error('Envolvimento vertical é exclusivo de linhas.');
+ tool=n.type==='point'?'point':n.type;map.dragging.disable();updateTools();render();
+}
+function openSymbols(context=null){pickerContext=context;contextReturn=tool;asset=null;$('symbol-file').value='';$('symbol-file-status').textContent='SVG monocromático permite troca de cor.';$('symbol-picker').hidden=false;
+ if(context)panelPosition($('symbol-picker'),context);else panelPosition($('symbol-picker'),{x:82,y:$('tools').querySelector('[data-tool="point"]').offsetTop+12});}
+function cancelDrawing(message=true){draw=null;lastTap=null;gesture=null;map.touchZoom?.enable();if(message)notice('Desenho cancelado.');updateToolsSafe();}
+function updateToolsSafe(){if(history)updateTools();}
+function compatibleLayer(type){const n=layer(activeLayer);return n?.type===type&&(!n.protected||observer==='direx')?n:null;}
+function beginDrawing(type){
+ if(propertyPreview)throw Error('Conclua o painel Alterar primeiro.');closeContext();draw={type,coords:[],layerId:compatibleLayer(type)?.id||null,returnTool:null};
+ tool=type;map.dragging.disable();map.touchZoom?.disable();updateTools();render();
+}
+function startAddPoints(onceAt=null){
+ const n=canEdit(activeLayer);if(n.type!=='point')throw Error('Selecione uma camada de pontos.');
+ const f=scene().features.find(f=>f.layerId===n.id);if(!f)throw Error('A camada precisa ter uma feição de pontos.');
+ draw={type:'point',coords:[],layerId:n.id,featureId:f.id,recipe:clone(n.style),returnTool:onceAt?tool:null};
+ tool='point';map.dragging.disable();map.touchZoom?.disable();
+ if(onceAt)putPoint(onceAt);updateTools();render();
+}
+function snap(coord,layerId,exclude=[]){if(!layerId)return coord;return snapPoint(project(coord),scene().features.filter(f=>f.layerId===layerId).map(f=>({...f,pointsOnly:layer(layerId)?.type==='point'})),project,unproject,exclude);}
+function putPoint(coord){
+ const d=draw,s=d.recipe||recipe;if(!s)return;
+ if(s.symbol==='calunga'&&!d.anchor){d.anchor=snap(coord,d.layerId);updateTools();render();return;}
+ const anchor=s.symbol==='calunga'?d.anchor:snap(coord,d.layerId),visual=s.symbol==='calunga'?coord:null;
+ commit(state=>{
+  let n=state.nodes.find(n=>n.id===d.layerId);
+  if(!n)n=newLayer(state,'point',s,null,s.name);
+  let f=state.features.find(f=>f.id===d.featureId);
+  if(!f)f=addFeature(state,n.id,[],s.name);
+  const v=vertex(anchor);f.vertices.push(v);if(visual)f.badges[v.id]=visual;
+  d.layerId=n.id;d.featureId=f.id;activeLayer=n.id;
+ });
+ d.anchor=null;
+ if(d.returnTool){const previous=d.returnTool;draw=null;setTool(previous,false);}
+ else if(s.symbol==='calunga'&&!s.multiple){d.layerId=null;d.featureId=null;}
+ updateTools();render();
+}
+function addDrawCoordinate(coord){
+ if(!draw)return;if(draw.type==='point'){putPoint(coord);return;}
+ const p=snap(coord,draw.layerId),coords=draw.coords;
+ if(draw.type==='area'&&coords.length>=3&&distance2(project(coords[0]),project(p))<100){finishDrawing();return;}
+ if(!coords.length||distance2(project(coords.at(-1)),project(p))>4)coords.push(p);
+ updateTools();render();
+}
+function finishDrawing(){
+ if(!draw)return;
+ lastTap=null;
+ if(draw.type==='point'){cancelDrawing(false);updateTools();render();return;}
+ const d=draw,coords=d.coords;validCoords(coords,d.type);
+ commit(state=>{
+  if(d.continueId){const f=state.features.find(f=>f.id===d.continueId),extra=coords.slice(1).map(vertex);if(d.reverse)f.vertices.unshift(...extra.reverse());else f.vertices.push(...extra);}
+  else {let n=state.nodes.find(n=>n.id===d.layerId);if(!n)n=newLayer(state,d.type);addFeature(state,n.id,coords);activeLayer=n.id;}
+ });
+ if(d.returnTool){draw=null;setTool(d.returnTool,false);return;}
+ const next=d.type;draw={type:next,coords:[],layerId:activeLayer};updateTools();render();
+}
+function continueLine(f,id){
+ const n=canEdit(f.layerId);if(n.type!=='line')throw Error('Somente linhas podem continuar.');
+ const index=f.vertices.findIndex(v=>v.id===id);if(index!==0&&index!==f.vertices.length-1)throw Error('Escolha uma extremidade.');
+ tool='line';draw={type:'line',coords:[[...f.vertices[index].coord]],layerId:n.id,continueId:f.id,reverse:index===0};map.dragging.disable();map.touchZoom?.disable();closeContext();updateTools();render();
+}
 
-function scopedFeatures() { return availableFeatures(DEMO_FEATURES, observer); }
-function searchedFeatures() { return matchingFeatures(scopedFeatures(), $('search').value); }
-
-function changeBase() {
-  const generation = ++baseGeneration;
-  if (baseLayer) map.removeLayer(baseLayer);
-  $('map-warning').hidden = true;
-  const value = $('basemap').value;
-  if (value === 'none') return;
-  const options = value === 'topo' ? {
-    url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
-    attribution: 'Dados © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · SRTM | Mapa © <a href="https://opentopomap.org/">OpenTopoMap</a> (CC-BY-SA)',
-    maxNativeZoom: 17,
-  } : {
-    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    maxNativeZoom: 19,
-  };
-  baseLayer = L.tileLayer(options.url, { attribution: options.attribution, maxNativeZoom: options.maxNativeZoom, maxZoom: 18 }).addTo(map);
-  let errors = 0;
-  baseLayer.on('tileerror', () => {
-    if (generation !== baseGeneration || ++errors < 3) return;
-    $('map-warning').textContent = 'Mapa-base indisponível. Tente “Ruas”; os elementos continuam acessíveis.';
-    $('map-warning').hidden = false;
+function renderTree(){
+ const box=$('layer-tree');box.replaceChildren();
+ const query=$('search').value.toLocaleLowerCase();
+ const matches=n=>!query||n.name.toLocaleLowerCase().includes(query)||scene().features.some(f=>f.layerId===n.id&&f.name.toLocaleLowerCase().includes(query))||children(scene(),n.id).some(matches);
+ function build(parent,container){for(const n of children(scene(),parent)){
+  if(!matches(n))continue;
+  const item=element('div',undefined,'node-item');item.dataset.nodeId=n.id;
+  const row=element('div',undefined,'node-row'+(activeLayer===n.id?' active':'')+(selectedNodes.has(n.id)?' node-selected':''));row.draggable=true;row.dataset.nodeId=n.id;
+  row.addEventListener('dragstart',e=>{draggedNode=n.id;e.dataTransfer.setData('text/plain',n.id);e.stopPropagation()});
+  row.addEventListener('dragover',e=>{e.preventDefault();e.stopPropagation();row.classList.add('drop-target')});
+  row.addEventListener('dragleave',()=>row.classList.remove('drop-target'));
+  row.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();row.classList.remove('drop-target');const id=e.dataTransfer.getData('text/plain')||draggedNode;
+   mutating(s=>moveNode(s,id,n.type==='group'?n.id:n.parent,n.type==='group'?null:n.id));});
+  const toggle=button(n.type==='group'?(expanded.get(n.id)===false?'›':'⌄'):'',()=>{expanded.set(n.id,expanded.get(n.id)===false);renderTree()});toggle.className='tree-expander';toggle.disabled=n.type!=='group';
+  const check=document.createElement('input');check.type='checkbox';check.checked=n.visible;check.setAttribute('aria-label','Exibir '+n.name);
+  check.addEventListener('change',()=>mutating(s=>{s.nodes.find(x=>x.id===n.id).visible=check.checked}));
+  const title=button(n.name,event=>{
+   const additive=event.ctrlKey||event.metaKey;
+   if(!additive)selectedNodes.clear();if(additive&&selectedNodes.has(n.id))selectedNodes.delete(n.id);else selectedNodes.add(n.id);
+   activeLayer=n.id;renderTree();
   });
-}
-
-function textElement(tag, text, className) {
-  const element = document.createElement(tag);
-  element.textContent = text;
-  if (className) element.className = className;
-  return element;
-}
-
-function checkboxFor(features, label) {
-  const checkbox = document.createElement('input');
-  checkbox.type = 'checkbox';
-  checkbox.setAttribute('aria-label', `Exibir ${label}`);
-  Object.assign(checkbox, selectionState(features, selected));
-  // A checkbox inside a details summary must not toggle the disclosure too.
-  checkbox.addEventListener('click', event => event.stopPropagation());
-  checkbox.addEventListener('change', () => {
-    setSelection(features, selected, checkbox.checked);
-    renderTree();
-    renderMap();
-  });
-  return checkbox;
-}
-
-function renderNode(node, parentPath = '') {
-  const path = `${parentPath}/${node.label}`;
-  const details = document.createElement('details');
-  details.className = parentPath ? 'tree-folder nested' : 'tree-folder root-folder';
-  details.open = openFolders.get(path) ?? !parentPath;
-  details.addEventListener('toggle', () => openFolders.set(path, details.open));
-  const summary = document.createElement('summary');
-  summary.append(textElement('span', '›', 'disclosure'), checkboxFor(descendants(node), node.label), textElement('span', node.label, 'folder-name'), textElement('span', String(descendants(node).length), 'folder-count'));
-  details.append(summary);
-  const content = document.createElement('div');
-  content.className = 'tree-children';
-  for (const child of node.children.values()) content.append(renderNode(child, path));
-  for (const feature of node.features) {
-    const row = document.createElement('div');
-    row.className = 'tree-item';
-    row.dataset.featureId = feature.id;
-    const button = textElement('button', feature.name, 'item-focus');
-    button.title = `Localizar ${feature.name}`;
-    button.addEventListener('click', () => {
-      if (!selected.has(feature.id)) { selected.add(feature.id); renderTree(); renderMap(); }
-      focusFeature(feature.id);
-    });
-    const swatch = textElement('span', '', 'item-swatch');
-    swatch.style.setProperty('--item-color', presentation(feature, observer).color);
-    if (feature.kind === 'estimate') swatch.classList.add('estimated');
-    swatch.setAttribute('aria-hidden', 'true');
-    row.append(checkboxFor([feature], feature.name), swatch, button);
-    content.append(row);
+  title.addEventListener('dblclick',()=>attempt(()=>openProperties(null,n.id)));title.className='node-name';title.title=n.protected?'DIREx · protegida':n.type;
+  title.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey){/* explicit modifier captured for portable browsers */}});
+  const up=button('↑',()=>mutating(s=>stepNode(s,n.id,-1)),{title:'Subir camada',ariaLabel:'Subir '+n.name});
+  const down=button('↓',()=>mutating(s=>stepNode(s,n.id,1)),{title:'Descer camada',ariaLabel:'Descer '+n.name});
+  const settings=button('⋯',()=>openProperties(null,n.id),{ariaLabel:'Alterar camada '+n.name});
+  row.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();activeLayer=n.id;selectedNodes=new Set([n.id]);showNodeMenu(n,eventPoint(e));});
+  row.append(toggle,check,title,up,down,settings);item.append(row);container.append(item);
+  const nested=element('div',undefined,'node-children');nested.hidden=expanded.get(n.id)===false;item.append(nested);
+  if(n.type==='group')build(n.id,nested);
+  else for(const f of scene().features.filter(f=>f.layerId===n.id)){
+   const b=button(f.name,()=>{selectFeature({fid:f.id,part:'feature',vid:null},false);focusFeature(f);});b.className='tree-feature'+(selection.has(f.id)?' chosen':'');b.dataset.fid=f.id;nested.append(b);
   }
-  details.append(content);
-  return details;
+ }}
+ build(null,box);
 }
-
-function renderTree() {
-  const features = searchedFeatures();
-  const tree = makeTree(features);
-  const fragment = document.createDocumentFragment();
-  for (const node of tree.children.values()) fragment.append(renderNode(node));
-  if (!features.length) fragment.append(textElement('p', 'Nenhum elemento encontrado nesta perspectiva.', 'empty-state'));
-  $('layer-tree').replaceChildren(fragment);
-  $('tree-count').textContent = `${features.length} elementos`;
+function groupSelection(){const ids=selectedNodes.size?[...selectedNodes]:[...selection.keys()].map(id=>feature(id)?.layerId).filter(Boolean);mutating(s=>{const g=groupNodes(s,ids);selectedNodes=new Set([g.id]);activeLayer=g.id});}
+function focusFeature(f){const pts=verticesOf(f).map(v=>[v.coord[1],v.coord[0]]);if(pts.length===1)map.panTo(pts[0]);else map.fitBounds(L.latLngBounds(pts),{padding:[100,100],maxZoom:12});}
+function selectFeature(hit,additive=false){
+ const f=feature(hit.fid);if(!f)return;
+ if(!additive){if(selection.size===1&&selection.has(f.id)&&selection.get(f.id).part===hit.part){selection.clear();editId=null;activeVertex=null;render();renderTree();return;}selection.clear();}
+ if(additive&&selection.has(f.id))selection.delete(f.id);else selection.set(f.id,{part:hit.part,vid:hit.vid});
+ activeLayer=f.layerId;selectedNodes.clear();tool='select';map.dragging.disable();
+ const n=layer(f.layerId);editId=n.type!=='point'&&selection.has(f.id)?f.id:null;activeVertex=hit.part==='vertex'?hit.vid:null;
+ updateTools();render();renderTree();
 }
-
-function injectPolygonPattern(layer, style, id) {
-  const path = layer.getElement();
-  if (!path) return;
-  const svg = path.ownerSVGElement;
-  const ns = 'http://www.w3.org/2000/svg';
-  let defs = svg.querySelector('defs');
-  if (!defs) { defs = document.createElementNS(ns, 'defs'); svg.prepend(defs); }
-  const pattern = document.createElementNS(ns, 'pattern');
-  pattern.id = `area-estimate-${id}`;
-  pattern.setAttribute('width', '9'); pattern.setAttribute('height', '9'); pattern.setAttribute('patternUnits', 'userSpaceOnUse');
-  const rect = document.createElementNS(ns, 'rect');
-  rect.setAttribute('width', '9'); rect.setAttribute('height', '9'); rect.setAttribute('fill', '#f4f4f1');
-  const stripe = document.createElementNS(ns, 'path');
-  stripe.setAttribute('d', 'M-2 2L7 11M7-2L11 2'); stripe.setAttribute('stroke', style.color); stripe.setAttribute('stroke-width', '2');
-  pattern.append(rect, stripe); defs.append(pattern);
-  path.style.fill = `url(#${pattern.id})`;
+function deleteSelection(){
+ if(!selection.size&&selectedNodes.size){const ids=[...selectedNodes].flatMap(id=>nodeIdsBelow(scene(),id));for(const n of scene().nodes.filter(n=>ids.includes(n.id)&&n.type!=='group'))canEdit(n.id);
+  mutating(s=>{s.nodes=s.nodes.filter(n=>!ids.includes(n.id));s.features=s.features.filter(f=>!ids.includes(f.layerId));selectedNodes.clear();});return;}
+ const ids=[...selection.keys()];for(const id of ids)canEdit(feature(id).layerId);
+ mutating(s=>{s.features=s.features.filter(f=>!ids.includes(f.id));selection.clear();editId=null;activeVertex=null});
 }
+function removeVertex(f,id){canEdit(f.layerId);mutating(s=>{const target=s.features.find(x=>x.id===f.id),n=s.nodes.find(n=>n.id===target.layerId);
+ if(n.type==='point'){if(target.vertices.length===1)s.features=s.features.filter(x=>x.id!==target.id);else deletePoint(target,id);}else deleteVertex(target,id);
+ if(n.type==='area')validCoords(target.rings[0].map(v=>v.coord),'area');activeVertex=null;});}
+function insertVertex(f,afterId,p){canEdit(f.layerId);mutating(s=>{const target=s.features.find(x=>x.id===f.id),ring=(target.rings||[target.vertices]).find(r=>r.some(v=>v.id===afterId));const i=ring.findIndex(v=>v.id===afterId);ring.splice(i+1,0,vertex(p));});}
+function unite(){const fs=[...selection.keys()].map(feature).filter(Boolean);for(const f of fs)if(canEdit(f.layerId).type!=='area')throw Error('Selecione somente áreas.');
+ mutating(s=>{const chosen=fs.map(f=>s.features.find(x=>x.id===f.id)),rings=unionAreas(chosen,polygonClipping.union);chosen[0].rings=rings;s.features=s.features.filter(f=>!chosen.slice(1).some(c=>c.id===f.id));selection=new Map([[chosen[0].id,{part:'feature'}]]);editId=chosen[0].id;});}
+function field(label,key,value,type='text',options){
+ const wrap=element('label',label);let input;
+ if(options){input=document.createElement('select');for(const [v,t] of options)input.append(new Option(t,v));input.value=String(value);}
+ else {input=document.createElement('input');input.type=type;if(type==='checkbox')input.checked=!!value;else input.value=value??'';}
+ input.name=key;if(type==='number'){input.step='any';input.min=key==='rotation'?'-360':key==='width'?'1':'0';input.max=['opacity','fillOpacity'].includes(key)?'1':key==='width'?'100':key==='size'?'1000000':'360';}
+ wrap.append(input);return {wrap,input};
+}
+function openProperties(fid=null,nid=null){
+ closeContext();if(draw)cancelDrawing(false);
+ const f=fid?feature(fid):nid?null:selectedFeature(),n=layer(nid||f?.layerId||activeLayer);
+ if(!n)throw Error('Selecione uma feição ou camada.');if(n.type!=='group')canEdit(n.id);
+ propertyPreview=clone(history.scene);propertyTarget={fid:f?.id||null,nid:n.id};$('properties').hidden=false;
+ const fields=$('property-fields');fields.replaceChildren();
+ const target=()=>propertyPreview.features.find(x=>x.id===f?.id),node=()=>propertyPreview.nodes.find(x=>x.id===n.id);
+ const name=field(f?'Nome da feição':'Nome da camada','name',f?.name||n.name);fields.append(name.wrap);name.input.maxLength=120;
+ name.input.addEventListener('input',()=>{(f?target():node()).name=name.input.value;});
+ if(f){const description=field('Descrição','description',f.description);fields.append(description.wrap);description.input.addEventListener('input',()=>target().description=description.input.value);}
+ if(n.type==='group')return;
+ fields.append(element('p','A aparência é compartilhada por todas as feições desta camada.','hint'));
+ const specs=[['Cor do contorno/símbolo','color','color'],['Opacidade do contorno (0 = transparente)','opacity','number']];
+ if(n.type!=='point')specs.push(['Espessura','width','number'],['Tracejado','dash','text'],['Suavizar aparência','smooth','checkbox']);
+ if(n.type==='area'||(n.type==='point'&&n.style.symbol==='calunga'))specs.push(['Cor de preenchimento','fill','color']);
+ if(n.type==='area')specs.push(['Opacidade do preenchimento','fillOpacity','number']);
+ if(n.type==='point')specs.push(['Rotação de cada símbolo (graus)','rotation','number'],['Escalão','echelon','text']);
+ for(const [label,key,type] of specs){const {wrap,input}=field(label,key,n.style[key],type);fields.append(wrap);
+  if(key==='color'&&n.type==='point'&&n.style.symbol==='image'&&!n.style.image?.monochrome)input.disabled=true;
+  input.addEventListener('input',()=>{const val=type==='checkbox'?input.checked:type==='number'?Number(input.value):input.value;if(type==='number'&&!Number.isFinite(val))return;node().style[key]=val;node().style.custom=true;render();});}
+ if(n.type==='line'){const {wrap,input}=field('Setas','arrows',n.style.arrows,'select',[['none','Nenhuma'],['start','Início'],['end','Fim'],['both','Ambas']]);fields.append(wrap);input.addEventListener('change',()=>{node().style.arrows=input.value;render()});}
+ if(n.type==='point'){
+  const kind=field('Representação','symbol',n.style.symbol,'select',[['calunga','Calunga'],['circle','Círculo'],['image','SVG/PNG']]);fields.append(kind.wrap);kind.input.addEventListener('change',()=>{node().style.symbol=kind.input.value;render()});
+  const nature=field('Natureza','nature',n.style.nature,'select',[['Infantaria','Infantaria'],['Logística','Logística']]);fields.append(nature.wrap);nature.input.addEventListener('change',()=>{node().style.nature=nature.input.value;render()});
+  const upload=field('Trocar SVG/PNG (aplica à camada)','asset',null,'file');upload.input.accept='.svg,.png';fields.append(upload.wrap);
+  upload.input.addEventListener('change',async()=>{try{if(!upload.input.files[0])return;const image=await readSymbol(upload.input.files[0]);if(!propertyPreview)return;node().style.image=image;node().style.symbol='image';node().style.ratio=image.ratio;kind.input.value='image';fields.querySelector('[name=color]').disabled=!image.monochrome;render();}catch(e){notice(e.message)}});
+  const size=field('Largura no terreno (alça no mapa também disponível)','size',n.style.size,'number');fields.append(size.wrap);size.input.addEventListener('input',()=>{node().style.size=Math.max(1,Number(size.input.value)||1);render()});
+ }
+}
+function applyProperties(){
+ if(!propertyPreview)return;const s=propertyPreview,n=s.nodes.find(n=>n.id===propertyTarget.nid),f=s.features.find(f=>f.id===propertyTarget.fid);
+ if(n.type!=='group')writable(s,n.id,observer);(f||n).name=safeName((f||n).name);
+ if(f&&s.features.some(other=>other.id!==f.id&&other.layerId===f.layerId&&other.name===f.name))throw Error('Já existe uma feição com esse nome na camada.');
+ if(n.type==='point'&&n.style.symbol==='image'&&!n.style.image)throw Error('Escolha um SVG/PNG para este símbolo.');
+ for(const key of ['opacity','fillOpacity'])if(n.style&&(n.style[key]<0||n.style[key]>1))throw Error('Opacidades devem ficar entre 0 e 1.');
+ const result=clone(propertyPreview);propertyPreview=null;propertyTarget=null;$('properties').hidden=true;commit(state=>Object.assign(state,result));
+}
+function menuAt(p,items){
+ const menu=$('context-menu');menu.replaceChildren();menu.hidden=false;
+ for(const item of items){if(!item)continue;const b=button(item.label,()=>{closeContext();item.action();});b.setAttribute('role','menuitem');b.disabled=!!item.disabled;menu.append(b);}
+ panelPosition(menu,p);
+}
+function showNodeMenu(n,p){menuAt(p,[{label:'Alterar / renomear',action:()=>openProperties(null,n.id)},{label:'Agrupar',action:groupSelection},{label:'Deletar camada/grupo',action:deleteSelection}]);}
+function contextMenu(hit,p){
+ if(draw){attempt(finishDrawing);return;}
+ if(propertyPreview)return;
+ if(!hit){menuAt(p,[{label:'Inserir símbolo',action:()=>openSymbols(p)},{label:'Adicionar ponto à camada ativa',disabled:layer(activeLayer)?.type!=='point',action:()=>startAddPoints(unproject(p))},{label:'Inserir linha',action:()=>{const old=tool;beginDrawing('line');draw.returnTool=old;addDrawCoordinate(unproject(p));}},{label:'Inserir área',action:()=>{const old=tool;beginDrawing('area');draw.returnTool=old;addDrawCoordinate(unproject(p));}}]);return;}
+ const f=feature(hit.fid),n=layer(f?.layerId);if(!f||!n)return;
+ activeLayer=n.id;
+ if(!selection.has(f.id)){selection=new Map([[f.id,{part:hit.part,vid:hit.vid}]]);activeLayer=n.id;}
+ const locked=n.protected&&observer!=='direx',items=[];
+ if(hit.part==='vertex'){
+  items.push({label:'Mover vértice',disabled:locked,action:()=>{activateEdit('move');activeVertex=hit.vid;render();}});
+  if(n.type==='line'&&(f.vertices[0].id===hit.vid||f.vertices.at(-1).id===hit.vid))items.push({label:'Continuar linha',disabled:locked,action:()=>continueLine(f,hit.vid)});
+  items.push({label:'Excluir vértice/ocorrência',disabled:locked,action:()=>removeVertex(f,hit.vid)});
+ }
+ items.push({label:'Mover',disabled:locked||selection.size>1,action:()=>{canEdit(n.id);tool='select';map.dragging.disable();updateTools();notice('Arraste o elemento selecionado.');}});
+ if(n.type==='point'&&n.style.symbol==='calunga')items.push({label:'Selecionar tudo (esta calunga)',disabled:selection.get(f.id)?.part==='whole',action:()=>{selection.set(f.id,{part:'whole',vid:hit.vid});render();}});
+ if(n.type!=='point')items.push({label:'Editar vértices',disabled:locked,action:()=>activateEdit('move')},{label:'Incluir vértice aqui',disabled:locked,action:()=>{const seg=nearestSegment(f,p);insertVertex(f,seg.vid,seg.coord);editId=f.id;render();}});
+ if(n.type==='point')items.push({label:'Adicionar pontos',disabled:locked,action:()=>startAddPoints()},{label:'Editar pontos',disabled:locked,action:()=>activateEdit('move')});
+ if(n.type==='line')items.push({label:f.twist?'Desfazer envolvimento vertical':'Envolvimento vertical',disabled:locked,action:()=>mutating(s=>{const target=s.features.find(x=>x.id===f.id);if(target.twist)target.twist=null;else addTwist(target,hit.vid||nearestVertex(f,p).id);})});
+ if(n.type==='area')items.push({label:'Unir áreas selecionadas',disabled:locked||selection.size<2,action:unite});
+ items.push({label:'Agrupar camadas selecionadas',action:groupSelection},{label:'Alterar',disabled:locked,action:()=>openProperties(f.id)},{label:'Deletar',disabled:locked,action:deleteSelection});
+ menuAt(p,items);render();renderTree();
+}
+function nearestVertex(f,p){return verticesOf(f).reduce((best,v)=>!best||distance2(project(v.coord),p)<distance2(project(best.coord),p)?v:best,null);}
+function nearestSegment(f,p){let best=null;for(const ring of f.rings||[f.vertices])for(let i=0;i<ring.length-(f.rings?0:1);i++){const a=ring[i],b=ring[(i+1)%ring.length],q=nearestOnSegment(p,project(a.coord),project(b.coord)),d=distance2(p,q);if(!best||d<best.distance)best={vid:a.id,coord:unproject(q),distance:d};}return best;}
 
-function renderMap() {
-  geometryGroup.clearLayers();
-  layersById.clear();
-  document.querySelectorAll('pattern[id^="area-estimate-"]').forEach(pattern => pattern.remove());
-  const features = searchedFeatures().filter(feature => selected.has(feature.id));
-  // Areas are drawn first, keeping symbols readable on top.
-  const ordered = [...features].sort((a, b) => Number(a.geometry.type === 'Point') - Number(b.geometry.type === 'Point'));
-  for (const feature of ordered) {
-    const style = presentation(feature, observer);
-    const tooltip = `${escapeMarkup(feature.name)}${style.estimated ? '<br><strong>Estimado pelo adversário</strong>' : ''}`;
-    let layer;
-    if (feature.geometry.type === 'Point') {
-      const [lon, lat] = feature.geometry.coordinates;
-      const compact = matchMedia('(max-width: 720px)').matches;
-      const icon = L.divIcon({ className: 'military-marker', iconSize: compact ? [60, 60] : [72, 70], iconAnchor: compact ? [30, 30] : [36, 35], html: `${symbolSVG(feature, observer)}<span class="unit-label">${escapeMarkup(feature.name)}</span>` });
-      layer = L.marker([lat, lon], { icon, title: feature.name, alt: feature.name, riseOnHover: true, keyboard: true });
-    } else {
-      layer = L.geoJSON({ type: 'Feature', properties: {}, geometry: feature.geometry }, { style: {
-        color: style.color, weight: feature.geometry.type === 'LineString' ? 4 : 2,
-        fillColor: style.fill, fillOpacity: style.estimated ? 0.45 : 0.15,
-      } });
-    }
-    layer.addTo(geometryGroup);
-    if (style.estimated && feature.geometry.type === 'Polygon') layer.eachLayer(child => injectPolygonPattern(child, style, feature.id));
-    layer.bindTooltip(tooltip, { direction: 'top', className: 'map-tooltip', sticky: feature.geometry.type !== 'Point' });
-    layer.on('click', () => inspectFeature(feature));
-    if (feature.geometry.type !== 'Point') {
-      layer.on('mouseover', () => layer.setStyle({ weight: 5, fillOpacity: style.estimated ? 0.7 : 0.3 }));
-      layer.on('mouseout', () => layer.setStyle({ weight: feature.geometry.type === 'LineString' ? 4 : 2, fillOpacity: style.estimated ? 0.45 : 0.15 }));
-    }
-    layersById.set(feature.id, layer);
+function eventPoint(e){const r=map.getContainer().getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
+function hitOf(target){const n=target.closest?.('[data-fid][data-hit]');return n?{fid:n.dataset.fid,part:n.dataset.hit,vid:n.dataset.vid||null}:null;}
+function block(e){e.preventDefault();e.stopPropagation();}
+function pointerDown(e){
+ if(e.button!==0||e.target.closest('.leaflet-control'))return;
+ const p=eventPoint(e),hit=hitOf(e.target);closeContext();
+ if(e.isPrimary===false){gesture=null;clearTimeout(longTimer);return;}
+ gesture={start:p,last:p,hit,id:e.pointerId,moved:false,wasSelected:!!hit&&selection.has(hit.fid),tool,base:clone(history.scene),preview:null,ctrl:e.ctrlKey||e.metaKey};
+ if(e.pointerType==='touch'&&!draw){longTimer=setTimeout(()=>{
+  if(!gesture||gesture.moved)return;gesture.long=true;
+  if(hit){multiTouch=true;if(!selection.has(hit.fid))selection.set(hit.fid,{part:hit.part,vid:hit.vid});tool='select';map.dragging.disable();activeLayer=feature(hit.fid)?.layerId;updateTools();render();}
+  else contextMenu(null,p);
+ },550);}
+ if(tool!=='hand'||draw){block(e);map.getContainer().setPointerCapture?.(e.pointerId);}
+}
+function pointerMove(e){
+ const p=eventPoint(e),coord=unproject(p);$('coordinates').textContent=`${coord[1].toFixed(4)}°, ${coord[0].toFixed(4)}°`;
+ if(draw){draw.cursor=coord;}
+ if(!gesture){if(draw)schedule();return;}
+ const g=gesture;if(e.pointerId!==g.id)return;
+ g.last=p;if(distance2(g.start,p)>25){g.moved=true;clearTimeout(longTimer);}
+ if(!g.moved)return;
+ if(draw){
+  block(e);
+  if(draw.type!=='point'){
+   if(!g.free){g.free=true;addDrawCoordinate(unproject(g.start));}
+   if(!g.freeLast||distance2(g.freeLast,p)>25){addDrawCoordinate(coord);g.freeLast=p;}
+  }else schedule();return;
+ }
+ if(tool==='hand')return;
+ block(e);
+ if(!g.hit){const x=Math.min(g.start.x,p.x),y=Math.min(g.start.y,p.y);g.box={x,y,w:Math.abs(p.x-g.start.x),h:Math.abs(p.y-g.start.y)};
+  document.getElementById('box-selection')?.remove();handles.append(svg('rect',{id:'box-selection',x,y,width:g.box.w,height:g.box.h,fill:'#f0b94c22',stroke:'#f0b94c','stroke-dasharray':'5 4','pointer-events':'none'}));return;}
+ const f=history.scene.features.find(x=>x.id===g.hit.fid),n=history.scene.nodes.find(x=>x.id===f?.layerId);
+ if(!f||!n||propertyPreview||selection.size>1||(n.protected&&observer!=='direx'))return;
+ if(!g.wasSelected&&!['vertex','resize'].includes(g.hit.part))return;
+ if(n.type==='point'&&f.vertices.length>1&&g.hit.part==='feature')return;
+ const tmp=clone(g.base),target=tmp.features.find(x=>x.id===f.id),node=tmp.nodes.find(x=>x.id===n.id),start=unproject(g.start),end=unproject(p),dx=end[0]-start[0],dy=end[1]-start[1];
+ if(g.hit.part==='resize'){
+  const v=f.vertices.find(v=>v.id===g.hit.vid)||f.vertices[0],center=project(f.badges[v.id]||v.coord),a=Math.sqrt(distance2(g.start,center))||1,b=Math.sqrt(distance2(p,center));node.style.size=Math.max(50,Math.min(1000000,n.style.size*b/a));
+ }else if(g.hit.part==='vertex'){
+  const v=verticesOf(target).find(v=>v.id===g.hit.vid);if(!v)return;
+  const old=[...v.coord],next=snap(end,n.id,[v.id]);v.coord=next;
+  if(target.badges[v.id])target.badges[v.id]=[target.badges[v.id][0]+next[0]-old[0],target.badges[v.id][1]+next[1]-old[1]];
+ }else if(g.hit.part==='symbol'){
+  const v=target.vertices.find(v=>v.id===g.hit.vid),original=f.badges[v.id]||v.coord;target.badges[v.id]=[original[0]+dx,original[1]+dy];
+ }else translateFeature(target,dx,dy);
+ g.preview=tmp;
+ renderer.render(tmp,{observer,selection,editId,vertexMode,activeVertex});
+}
+function pointerUp(e){
+ clearTimeout(longTimer);const g=gesture;if(!g||g.id!==e.pointerId)return;gesture=null;
+ if(g.long)return;
+ const p=eventPoint(e);
+ if(draw){
+  block(e);
+  if(!g.free){
+   const now=Date.now(),double=lastTap&&now-lastTap.time<330&&distance2(lastTap.p,p)<144;
+   if(double&&(draw.type!=='point'||draw.recipe?.symbol!=='calunga')){lastTap=null;attempt(finishDrawing);return;}
+   attempt(()=>addDrawCoordinate(unproject(p)));lastTap={time:now,p};
   }
-  $('visible-count').textContent = `${features.length} / ${scopedFeatures().length} elementos visíveis`;
-  if (activeId && !layersById.has(activeId)) closeInspector();
+  return;
+ }
+ if(g.preview){
+  attempt(()=>{
+   const f=g.preview.features.find(f=>f.id===g.hit.fid),n=g.preview.nodes.find(n=>n.id===f.layerId);
+   if(n.type==='area')for(const r of f.rings)validCoords(r.map(v=>v.coord),'area');
+   else if(n.type==='line')validCoords(f.vertices.map(v=>v.coord),'line');
+   canEdit(f.layerId);commit(s=>Object.assign(s,g.preview));
+  });render();return;
+ }
+ if(g.moved){
+  if(g.box){selectedNodes.clear();if(!g.ctrl&&!multiTouch)selection.clear();for(const [id,points] of renderer.bounds)if(insideBox(points,g.box))selection.set(id,{part:'feature'});editId=null;render();renderTree();}
+  return;
+ }
+ if(!g.hit){selection.clear();selectedNodes.clear();editId=null;activeVertex=null;multiTouch=false;updateTools();render();renderTree();return;}
+ const f=feature(g.hit.fid),n=layer(f?.layerId);if(!f||!n)return;
+ if(g.hit.part==='insert'){const ring=(f.rings||[f.vertices]).find(r=>r.some(v=>v.id===g.hit.vid)),i=ring.findIndex(v=>v.id===g.hit.vid),next=ring[(i+1)%ring.length];attempt(()=>insertVertex(f,g.hit.vid,[(ring[i].coord[0]+next.coord[0])/2,(ring[i].coord[1]+next.coord[1])/2]));return;}
+ if(g.hit.part==='vertex'){
+  activeVertex=g.hit.vid;
+  if(vertexMode==='delete'){attempt(()=>removeVertex(f,g.hit.vid));return;}
+  if(vertexMode==='twist'){attempt(()=>{canEdit(n.id);mutating(s=>addTwist(s.features.find(x=>x.id===f.id),g.hit.vid));vertexMode='move';updateTools();});return;}
+  if(n.type==='line'&&(f.vertices[0].id===g.hit.vid||f.vertices.at(-1).id===g.hit.vid))contextMenu(g.hit,p);
+  else {selection.set(f.id,{part:'feature',vid:g.hit.vid});render();}
+  return;
+ }
+ if(editId===f.id&&vertexMode==='add'&&n.type!=='point'){const seg=nearestSegment(f,p);attempt(()=>insertVertex(f,seg.vid,seg.coord));return;}
+ selectFeature(g.hit,g.ctrl||multiTouch);
 }
 
-function inspectFeature(feature) {
-  activeId = feature.id;
-  $('legend').hidden = true;
-  $('toggle-legend').setAttribute('aria-expanded', 'false');
-  if (matchMedia('(max-width: 720px)').matches) togglePanel(false);
-  $('inspector').hidden = false;
-  $('inspector-kind').textContent = feature.kind === 'estimate' ? 'ESTIMADO PELO ADVERSÁRIO' : feature.kind === 'intervention' ? 'CAMADA PROTEGIDA · DIREx' : 'POSIÇÃO PRÓPRIA · DEMONSTRAÇÃO';
-  $('inspector-title').textContent = feature.name;
-  $('inspector-description').textContent = feature.description;
-  const fields = [
-    ['Partido representado', PARTIES[feature.party]],
-    ['Origem', feature.kind === 'estimate' ? `Estimativa do ${PARTIES[feature.author]}` : feature.kind === 'intervention' ? 'DIREx' : `Próprio ${PARTIES[feature.party]}`],
-    ['Natureza', feature.nature],
-    ['Camada', feature.folders.join(' / ')],
-  ];
-  if (feature.geometry.type === 'Point') {
-    const [lon, lat] = feature.geometry.coordinates;
-    fields.push(['Posição fictícia', formatCoordinates(lat, lon)]);
-  }
-  const fragment = document.createDocumentFragment();
-  for (const [label, value] of fields) fragment.append(textElement('dt', label), textElement('dd', value));
-  $('inspector-fields').replaceChildren(fragment);
-}
-
-function closeInspector() { activeId = null; $('inspector').hidden = true; }
-
-function focusFeature(id) {
-  const layer = layersById.get(id);
-  if (!layer) return;
-  if (layer.getLatLng) map.setView(layer.getLatLng(), Math.max(map.getZoom(), 11));
-  else map.fitBounds(layer.getBounds(), { padding: [45, 45], maxZoom: 12 });
-  layer.openTooltip();
-  inspectFeature(DEMO_FEATURES.find(feature => feature.id === id));
-  if (matchMedia('(max-width: 720px)').matches) togglePanel(false);
-}
-
-function fitVisible() {
-  if (!geometryGroup.getLayers().length) {
-    $('map-warning').textContent = 'Ative algum elemento da árvore para enquadrar o mapa.';
-    $('map-warning').hidden = false;
-    return;
-  }
-  const desktop = matchMedia('(min-width: 721px)').matches;
-  const left = desktop && !$('layers-panel').hidden ? 370 : 45;
-  const bottom = !desktop && !$('layers-panel').hidden ? $('layers-panel').getBoundingClientRect().height + 90 : 100;
-  map.fitBounds(geometryGroup.getBounds(), { paddingTopLeft: [left, 125], paddingBottomRight: [desktop ? 300 : 35, bottom], maxZoom: 12 });
-}
-
-function renderLegend() {
-  $('legend-perspective').textContent = observer === 'direx' ? 'Perspectiva DIREx' : `Perspectiva do ${PARTIES[observer]}`;
-  const examples = [
-    { ...DEMO_FEATURES[0], name: observer === 'direx' ? 'Azul · posição própria' : 'Força própria' },
-    { ...DEMO_FEATURES[5], name: observer === 'direx' ? 'Vermelho · posição própria' : 'Inimigo estimado' },
-    { ...DEMO_FEATURES[9], name: observer === 'direx' ? 'Estimativa adversária' : 'Estimativa · preenchimento claro' },
-  ];
-  if (observer !== 'direx') {
-    examples[0].party = observer;
-    examples[1].party = observer === 'azul' ? 'vermelho' : 'azul';
-    examples[1].kind = 'estimate';
-    examples[2].party = examples[1].party;
-  }
-  const fragment = document.createDocumentFragment();
-  for (let i = 0; i < examples.length; i++) {
-    const row = document.createElement('div'); row.className = 'legend-item';
-    const graphic = document.createElement('span');
-    graphic.innerHTML = symbolSVG({ ...examples[i], id: `legend-${i}`, echelon: '' }, observer);
-    row.append(graphic, textElement('span', examples[i].name)); fragment.append(row);
-  }
-  $('legend-items').replaceChildren(fragment);
-}
-
-function togglePanel(visible) {
-  $('layers-panel').hidden = !visible;
-  $('toggle-layers').setAttribute('aria-expanded', String(visible));
-}
-
-function formatCoordinates(lat, lon) {
-  const n = value => Math.abs(value).toFixed(4).replace('.', ',');
-  return `${n(lat)}° ${lat < 0 ? 'S' : 'N'} · ${n(lon)}° ${lon < 0 ? 'O' : 'L'}`;
-}
-
-$('toggle-layers').addEventListener('click', () => togglePanel($('layers-panel').hidden));
-$('toggle-legend').addEventListener('click', () => {
-  closeInspector();
-  $('legend').hidden = !$('legend').hidden;
-  $('toggle-legend').setAttribute('aria-expanded', String(!$('legend').hidden));
+map.getContainer().addEventListener('pointerdown',pointerDown,true);
+window.addEventListener('pointermove',pointerMove,{passive:false});
+window.addEventListener('pointerup',pointerUp,{passive:false});
+window.addEventListener('pointercancel',()=>{clearTimeout(longTimer);gesture=null;render();});
+map.getContainer().addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();attempt(()=>contextMenu(hitOf(e.target),eventPoint(e)));},true);
+map.getContainer().addEventListener('dblclick',e=>{if(draw){block(e);attempt(finishDrawing);}},true);
+root.addEventListener('keydown',e=>{if(e.key==='Enter'){const hit=hitOf(e.target);if(hit){e.preventDefault();selectFeature(hit,e.ctrlKey||e.metaKey);}}});
+map.on('move zoom rotate resize',schedule);
+map.on('moveend',()=>{const c=map.getCenter();$('coordinates').textContent=`${c.lat.toFixed(4)}°, ${c.lng.toFixed(4)}°`;});
+window.addEventListener('resize',()=>{updateTools();map.invalidateSize();});
+$('tools').querySelectorAll('[data-tool]').forEach(b=>b.addEventListener('click',()=>attempt(()=>setTool(b.dataset.tool))));
+$('toggle-layers').addEventListener('click',()=>{$('layers-panel').hidden=!$('layers-panel').hidden;$('toggle-layers').setAttribute('aria-expanded',String(!$('layers-panel').hidden));});
+$('close-layers').addEventListener('click',()=>{$('layers-panel').hidden=true;$('toggle-layers').setAttribute('aria-expanded','false');});
+$('search').addEventListener('input',()=>{render();renderTree();});
+$('group').addEventListener('click',()=>attempt(groupSelection));
+$('root-drop').addEventListener('dragover',e=>e.preventDefault());$('root-drop').addEventListener('drop',e=>{e.preventDefault();const id=e.dataTransfer.getData('text/plain')||draggedNode;mutating(s=>moveNode(s,id,null));});
+$('symbol-file').addEventListener('change',async()=>{try{if(!$('symbol-file').files[0])return;asset=await readSymbol($('symbol-file').files[0]);$('symbol-kind').value='image';$('symbol-file-status').textContent=asset.type==='svg'?(asset.monochrome?'SVG monocromático: cor editável.':'SVG multicolorido: cores preservadas.'):'PNG carregado: cores preservadas.';}catch(e){asset=null;notice(e.message);}});
+$('symbol-form').addEventListener('submit',e=>{e.preventDefault();attempt(()=>{
+ const symbol=$('symbol-kind').value;if(symbol==='image'&&!asset)throw Error('Escolha um SVG ou PNG.');
+ const name=safeName($('symbol-name').value);recipe={...styleDefaults(),symbol,name,nature:$('symbol-nature').value,echelon:$('symbol-echelon').value,color:$('symbol-color').value,image:asset,ratio:asset?.ratio||1.03,multiple:$('symbol-multiple').checked,custom:true};
+ const at=pickerContext,previous=contextReturn;draw={type:'point',coords:[],recipe:clone(recipe),layerId:null,returnTool:at?previous:null};tool='point';map.dragging.disable();map.touchZoom?.disable();$('symbol-picker').hidden=true;pickerContext=null;
+ if(at)putPoint(unproject(at));updateTools();render();
+ });});
+$('symbol-kind').addEventListener('change',()=>{if($('symbol-name').value==='Nova calunga'&&$('symbol-kind').value!=='calunga')$('symbol-name').value='Novo multiponto';});
+$('symbol-picker').querySelector('[data-close]').addEventListener('click',()=>{$('symbol-picker').hidden=true;pickerContext=null;});
+$('properties-form').addEventListener('submit',e=>{e.preventDefault();attempt(applyProperties);});
+$('cancel-properties').addEventListener('click',cancelProperties);$('cancel-properties-x').addEventListener('click',cancelProperties);
+$('finish').addEventListener('click',()=>attempt(finishDrawing));
+$('undo-point').addEventListener('click',()=>{if(!draw)return;if(draw.anchor)draw.anchor=null;else if(draw.type==='point'){history.undo();save();refresh();}else draw.coords.pop();updateTools();render();});
+$('cancel-draw').addEventListener('click',()=>{cancelDrawing();render();});
+function undo(redo=false){if(propertyPreview){notice('Aplique ou cancele o painel primeiro.');return;}cancelDrawing(false);if(redo)history.redo();else history.undo();save();refresh();}
+$('undo').addEventListener('click',()=>undo());$('redo').addEventListener('click',()=>undo(true));
+$('export').addEventListener('click',()=>{const blob=new Blob([JSON.stringify(toGeoJSON(history.scene),null,2)],{type:'application/geo+json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`ATLANTICADOR-rascunho-${observer}.geojson`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+$('perspective').addEventListener('change',()=>{if(propertyPreview){$('perspective').value=observer;notice('Aplique ou cancele as propriedades primeiro.');return;}cancelDrawing(false);observer=$('perspective').value;loadScene();setTool('hand',false);refresh();});
+$('basemap').addEventListener('change',changeBase);
+$('north').addEventListener('click',()=>map.setBearing(0));$('rotate-left').addEventListener('click',()=>map.setBearing(map.getBearing()-15));$('rotate-right').addEventListener('click',()=>map.setBearing(map.getBearing()+15));$('bearing').addEventListener('input',()=>map.setBearing(Number($('bearing').value)));
+$('zoom-in').addEventListener('click',()=>map.zoomIn());$('zoom-out').addEventListener('click',()=>map.zoomOut());$('fit').addEventListener('click',fit);
+window.addEventListener('pointerdown',e=>{if(!e.target.closest('#context-menu'))closeContext();},true);
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){
+  if(propertyPreview){cancelProperties();return;}if(!$('symbol-picker').hidden){$('symbol-picker').hidden=true;return;}
+  if(draw){cancelDrawing();render();return;}closeContext();selection.clear();selectedNodes.clear();editId=null;multiTouch=false;updateTools();render();return;
+ }
+ if(e.target.closest('input,textarea,select,[contenteditable=true]'))return;
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo(e.shiftKey);return;}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();undo(true);return;}
+ if(e.key==='Delete'){e.preventDefault();attempt(()=>{if(activeVertex&&editId)removeVertex(feature(editId),activeVertex);else deleteSelection();});}
+ if(e.key==='Enter'&&draw){e.preventDefault();attempt(finishDrawing);}
 });
-$('perspective').addEventListener('change', () => {
-  observer = $('perspective').value;
-  closeInspector(); renderTree(); renderMap(); renderLegend();
-});
-$('basemap').addEventListener('change', () => { $('basemap-mobile').value = $('basemap').value; changeBase(); });
-$('basemap-mobile').addEventListener('change', () => { $('basemap').value = $('basemap-mobile').value; changeBase(); });
-$('fit').addEventListener('click', fitVisible);
-$('close-inspector').addEventListener('click', closeInspector);
-$('search').addEventListener('input', () => { renderTree(); renderMap(); });
-$('show-all').addEventListener('click', () => { setSelection(searchedFeatures(), selected, true); renderTree(); renderMap(); });
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape') { closeInspector(); if (matchMedia('(max-width: 720px)').matches) togglePanel(false); }
-});
-map.on('mousemove', event => { $('coordinates').textContent = formatCoordinates(event.latlng.lat, event.latlng.lng); });
-map.on('moveend', () => { const center = map.getCenter(); $('coordinates').textContent = formatCoordinates(center.lat, center.lng); });
-
-if (matchMedia('(max-width: 720px)').matches) {
-  togglePanel(false);
-  $('legend').hidden = true;
-  $('toggle-legend').setAttribute('aria-expanded', 'false');
-}
-renderTree(); renderMap(); renderLegend(); changeBase(); fitVisible();
+loadScene();refresh();changeBase();fit();setTool('hand',false);
+if(matchMedia('(max-width:720px)').matches){$('layers-panel').hidden=true;$('toggle-layers').setAttribute('aria-expanded','false');}
+// Explicit diagnostics are read-only and useful for support/automated verification.
+window.atlanticador={getState:()=>clone(history.scene),getSelection:()=>[...selection].map(clone),getTool:()=>tool,getBearing:()=>map.getBearing(),getPitch:()=>0,project,unproject};

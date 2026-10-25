@@ -1,63 +1,16 @@
 <!doctype html>
-<html lang="pt-BR">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b1426">
-  <title>ATLANTICADOR · Carta de situação</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%230b1426' d='M0 0h40v40H0z'/%3E%3Cpath stroke='%23d9b679' fill='none' d='M20 4v32M4 20h32M20 6l5 14-5 14-5-14z'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./vendor/leaflet/leaflet.css">
-  <link rel="stylesheet" href="./src/style.css">
-  <script defer src="./vendor/leaflet/leaflet.js"></script>
-  <script type="module" src="./src/app.mjs"></script>
-</head>
-<body>
-  <header class="masthead">
-    <div class="identity">
-      <svg class="brand-symbol" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19"/><path d="M24 1v46M1 24h46M24 6l5 18-5 18-5-18zM11 11l26 26M11 37l26-26"/></svg>
-      <div><h1>ATLANTICADOR</h1><p>Pacificar não é UMA solução.</p></div>
-    </div>
-    <div class="institution"><span>EGN · ECEME · ECEMAR</span><strong>CARTA DE SITUAÇÃO</strong></div>
-    <div class="demo-badge"><i></i> DEMONSTRAÇÃO<span>Dados fictícios · somente consulta</span></div>
-  </header>
-
-  <main>
-    <div id="map" aria-label="Mapa de demonstração do exercício"></div>
-    <div class="map-shade" aria-hidden="true"></div>
-
-    <section class="command-bar chrome" aria-label="Controles do mapa">
-      <button id="toggle-layers" class="layers-toggle" aria-controls="layers-panel" aria-expanded="true"><span aria-hidden="true">☷</span> Camadas</button>
-      <div class="control-field"><label for="perspective">Perspectiva de demonstração</label><select id="perspective"><option value="direx">DIREx</option><option value="azul">Partido Azul</option><option value="vermelho">Partido Vermelho</option></select></div>
-      <span class="bar-divider" aria-hidden="true"></span>
-      <div class="control-field basemap-field"><label for="basemap">Mapa-base</label><select id="basemap"><option value="topo">Topográfico</option><option value="streets">Ruas</option><option value="none">Sem mapa-base</option></select></div>
-      <button id="fit" class="icon-button" title="Enquadrar elementos visíveis" aria-label="Enquadrar elementos visíveis"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v6m0 8v6M2 12h6m8 0h6"/></svg></button>
-      <button id="toggle-legend" class="icon-button" title="Mostrar ou ocultar legenda" aria-label="Mostrar ou ocultar legenda" aria-controls="legend" aria-expanded="true">◈</button>
-    </section>
-
-    <aside id="layers-panel" class="layers-panel chrome" aria-label="Camadas da situação">
-      <div class="panel-heading"><div><span class="eyebrow">EXERCÍCIO · BASE FICTÍCIA</span><h2>Camadas da situação</h2></div><span class="status-pill">CONSULTA</span></div>
-      <label class="search-box"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Buscar elemento ou camada" aria-label="Buscar elemento ou camada" autocomplete="off"></label>
-      <div class="tree-toolbar"><span id="tree-count" aria-live="polite"></span><button id="show-all">Mostrar todos</button></div>
-      <div id="layer-tree" class="layer-tree"></div>
-      <div class="panel-footnote">A árvore controla a exibição. A troca de perspectiva demonstra a simbologia e não representa login ou autorização.</div>
-    </aside>
-
-    <section id="inspector" class="inspector chrome" aria-labelledby="inspector-title" hidden>
-      <div class="inspector-head"><span id="inspector-kind" class="eyebrow"></span><button id="close-inspector" aria-label="Fechar detalhes">×</button></div>
-      <h2 id="inspector-title"></h2><p id="inspector-description"></p><dl id="inspector-fields"></dl>
-      <p class="inspector-note">Objeto fictício para validação da interface. Sem valor operacional.</p>
-    </section>
-
-    <section id="legend" class="legend chrome" aria-label="Legenda">
-      <div class="legend-title"><span class="eyebrow">LEITURA DA CARTA</span><strong id="legend-perspective">Perspectiva DIREx</strong></div>
-      <div id="legend-items"></div>
-      <label class="mobile-basemap">Mapa-base<select id="basemap-mobile"><option value="topo">Topográfico</option><option value="streets">Ruas</option><option value="none">Sem mapa-base</option></select></label>
-      <p>Estimativas: preenchimento claro e hachuras. Passe o mouse ou toque para consultar.</p>
-    </section>
-
-    <div id="map-warning" class="map-warning" role="status" hidden></div>
-    <footer class="map-footer"><span id="coordinates">22,6500° S · 43,0500° O</span><span id="visible-count" aria-live="polite"></span><span>Base demonstrativa · sem sincronização</span></footer>
-  </main>
-  <noscript>Ative o JavaScript para abrir o mapa de demonstração.</noscript>
-</body>
-</html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b1426"><title>ATLANTICADOR · Editor cartográfico</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%230b1426' d='M0 0h40v40H0z'/%3E%3Cpath stroke='%23d9b679' fill='none' d='M20 4v32M4 20h32M20 6l5 14-5 14-5-14z'/%3E%3C/svg%3E"><link rel="stylesheet" href="./vendor/leaflet/leaflet.css"><link rel="stylesheet" href="./src/style.css"><script defer src="./vendor/leaflet/leaflet.js"></script><script defer src="./vendor/leaflet-rotate/leaflet-rotate.js"></script><script defer src="./vendor/polygon-clipping/polygon-clipping.js"></script><script type="module" src="./src/app.mjs"></script></head>
+<body><header class="masthead"><div class="identity"><svg class="brand-symbol" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19"/><path d="M24 1v46M1 24h46M24 6l5 18-5 18-5-18zM11 11l26 26M11 37l26-26"/></svg><div><h1>ATLANTICADOR</h1><p>Pacificar não é UMA solução.</p></div></div><div class="institution"><span>EGN · ECEME · ECEMAR</span><strong>EDITOR CARTOGRÁFICO</strong></div><div class="demo-badge"><i></i> RASCUNHO LOCAL<span>Dados fictícios · sem publicação</span></div></header>
+<main><div id="map" aria-label="Mapa do editor"></div>
+<nav id="tools" class="tool-rail chrome" aria-label="Ferramentas"><button data-tool="hand" aria-label="Mão" title="Mão"><svg width="24" height="26" viewBox="0 0 24 26" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 13V6a2 2 0 0 1 4 0v6-9a2 2 0 0 1 4 0v9-7a2 2 0 0 1 4 0v8-4a2 2 0 0 1 4 0v8c0 5-3 8-8 8-4 0-6-2-8-5l-4-5a2 2 0 0 1 3-3l3 3"/></svg></button><button data-tool="select" aria-label="Seleção" title="Seleção">↖</button><button data-tool="point" aria-label="Inserir símbolo" title="Inserir símbolo">⊙</button><button data-tool="line" aria-label="Inserir linha" title="Inserir linha">╱</button><button data-tool="area" aria-label="Inserir área" title="Inserir área">⬡</button><hr><button id="toggle-layers" aria-label="Camadas" title="Camadas" aria-expanded="true">☷</button><button id="undo" aria-label="Desfazer" title="Desfazer · Ctrl+Z">↶</button><button id="redo" aria-label="Refazer" title="Refazer · Ctrl+Y">↷</button><button id="export" aria-label="Exportar rascunho GeoJSON" title="Exportar rascunho GeoJSON">⇩</button></nav>
+<section id="subtools" class="subtools chrome" aria-label="Subferramentas" hidden></section>
+<section class="view-control chrome"><label for="perspective">Perspectiva demonstrativa</label><select id="perspective"><option value="direx">DIREx</option><option value="azul">Partido Azul</option><option value="vermelho">Partido Vermelho</option></select></section>
+<section class="navigation chrome" aria-label="Navegação"><button id="north" aria-label="Norte para cima" title="Norte para cima"><span id="compass-arrow">↑</span><small>N</small></button><div class="rotation-buttons"><button id="rotate-left" aria-label="Girar à esquerda">↶</button><button id="rotate-right" aria-label="Girar à direita">↷</button></div><label for="bearing">Giro <output id="bearing-label">0°</output></label><input id="bearing" type="range" min="0" max="360" value="0" aria-label="Giro do mapa"><button id="zoom-in" aria-label="Aproximar">+</button><button id="zoom-out" aria-label="Afastar">−</button><button id="fit" aria-label="Enquadrar elementos" title="Enquadrar elementos">⊞</button><span class="top-down">VISTA VERTICAL</span></section>
+<aside id="layers-panel" class="layers-panel chrome" aria-label="Camadas"><div class="panel-heading"><div><span class="eyebrow">RASCUNHOS NESTE NAVEGADOR</span><h2>Camadas</h2></div><button id="close-layers" aria-label="Fechar camadas">×</button></div><label class="search-box"><input id="search" type="search" placeholder="Buscar nome ou camada" aria-label="Buscar nome ou camada"></label><div class="tree-toolbar"><button id="group">Agrupar</button><button id="root-drop" title="Solte aqui para retirar de um grupo">Soltar na raiz</button></div><div id="layer-tree" class="layer-tree"></div><div class="panel-footnote">↑ fica por cima. Arraste camadas para ordenar ou agrupar. A perspectiva demonstra a interface, não autenticação.</div></aside>
+<section id="symbol-picker" class="floating-panel chrome" aria-label="Escolher símbolo" hidden><div class="panel-heading"><h2>Inserir símbolo</h2><button data-close="symbol-picker" aria-label="Fechar símbolos">×</button></div><form id="symbol-form"><label>Representação<select id="symbol-kind"><option value="calunga">Calunga</option><option value="circle">Pontos · círculo</option><option value="image">Pontos · SVG ou PNG</option></select></label><label>Nome<input id="symbol-name" value="Nova calunga" maxlength="120" required></label><label>Natureza<select id="symbol-nature"><option>Infantaria</option><option>Logística</option></select></label><label>Escalão<input id="symbol-echelon" value="II" maxlength="12"></label><label>Cor<input id="symbol-color" type="color" value="#367eb3"></label><label>SVG ou PNG<input id="symbol-file" type="file" accept=".svg,.png,image/png,image/svg+xml"></label><p id="symbol-file-status" class="hint">Imagens são opcionais para calungas e obrigatórias no modo SVG/PNG.</p><label class="check-label"><input id="symbol-multiple" type="checkbox"> Calungas em multiponto · experimental</label><button class="primary" type="submit">Usar símbolo</button></form></section>
+<section id="properties" class="properties floating-panel chrome" aria-label="Alterar propriedades" hidden><div class="panel-heading"><h2>Alterar</h2><button id="cancel-properties-x" aria-label="Cancelar alterações">×</button></div><form id="properties-form"><div id="property-fields"></div><p class="hint">Prévia no mapa. Aplicar mantém apenas o rascunho.</p><div class="form-actions"><button id="cancel-properties" type="button">Cancelar</button><button class="primary" type="submit">Aplicar</button></div></form></section>
+<div id="context-menu" class="context-menu chrome" role="menu" aria-label="Opções locais" hidden></div>
+<section id="help" class="help chrome"><strong id="tool-title">Mão</strong><span id="tool-hint">Arraste para navegar. Clique numa feição para selecionar.</span><div id="draw-actions" hidden><button id="finish">Concluir</button><button id="undo-point">Desfazer ponto</button><button id="cancel-draw">Cancelar</button></div></section>
+<div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+<footer class="map-footer"><label for="basemap">Base <select id="basemap"><option value="topo">Topográfica</option><option value="streets">Ruas</option><option value="none">Sem base</option></select></label><span id="coordinates"></span><span id="visible-count"></span><span id="save-status">Rascunho local · sem sincronização</span></footer>
+</main><noscript>Ative JavaScript para usar o editor.</noscript></body></html>

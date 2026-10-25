@@ -1,8 +1,8 @@
 import { escapeMarkup, presentation } from './model.mjs';
 
 // Simplified symbols for visual validation; not a certified military catalogue.
-export function symbolSVG(feature, observer) {
-  const style = presentation(feature, observer);
+export function symbolSVG(feature, observer, override = {}) {
+  const style = { ...presentation(feature, observer), ...override };
   const patternId = `estimate-${feature.id.replace(/[^a-zA-Z0-9_-]/g, '-')}-${observer}`;
   const shape = style.shape === 'rectangle' ? 'M12 20H60V50H12Z' : 'M36 12L66 35L36 58L6 35Z';
   const fill = style.estimated ? `url(#${patternId})` : style.fill;

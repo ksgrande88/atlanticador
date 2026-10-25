@@ -2,7 +2,7 @@
 
 Consolidação das decisões de interação de 24 de outubro de 2026. Esta especificação complementa os requisitos gerais e o levantamento do groundstation. Onde detalha ou corrige uma proposta anterior, prevalece a decisão aqui registrada.
 
-**Estado:** definição anterior à implementação. A demonstração existente permanece somente consulta. Desenho, edição, giro do mapa e os novos menus não estão implementados por consequência deste documento.
+**Estado:** implementada na interface local 0.2, com dados fictícios e rascunhos neste navegador. O backend decisório e a publicação compartilhada não fazem parte desta entrega. Calungas em multiponto permanecem experimentais. Consulte os [controles e limites da versão](EDITOR-LOCAL.md).
 
 ## 1. Organização visual e navegação
 
@@ -10,8 +10,8 @@ Consolidação das decisões de interação de 24 de outubro de 2026. Esta espec
 - Subferramentas expandem lateralmente à direita, na altura da ferramenta ativa.
 - A organização funcional aproveita a referência dos menus do groundstation; o acabamento também incorpora a estética do Card DIREx.
 - Navegação no canto superior direito, inspirada nos controles do Google Earth Pro, para zoom e giro.
-- **Proposta complementar:** bússola com ação de retornar o norte ao topo.
-- **Pendente:** esclarecer se a visão oblíqua deve ser bloqueada ou oferecida como opção. Giro no plano e inclinação são controles distintos.
+- Bússola com ação de retornar o norte ao topo.
+- Visão oblíqua bloqueada; giro no plano permitido. A vista é sempre de cima.
 
 As subferramentas precisam permanecer acessíveis em telas pequenas. O comportamento quando o espaço disponível não comportar sua largura/altura ainda precisa de validação visual, preservando a relação com a ferramenta de origem.
 
@@ -209,4 +209,4 @@ A proteção das camadas da DIREx e a exceção de tentativa de recriação de i
 - [Google Earth Pro — controles no canto superior direito e retorno ao norte](https://support.google.com/earth/answer/148186?hl=pt-BR).
 - [MapLibre — referência técnica de controles independentes de rotação e inclinação](https://maplibre.org/maplibre-gl-js/docs/API/type-aliases/MapOptions/).
 
-MapLibre é apenas uma referência de viabilidade nesta pesquisa. Não foi tomada uma decisão de substituir o Leaflet da demonstração.
+MapLibre foi uma referência de viabilidade na pesquisa. O editor 0.2 mantém Leaflet, com a extensão leaflet-rotate para giro no plano; não há controle de inclinação.
