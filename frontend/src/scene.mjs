@@ -16,16 +16,17 @@ export function initialScene(features, observer = 'direx') {
     const parts = [origin, ...source.folders]; let key = '';
     for (const name of parts) {
       key += '/' + name;
-      if (!folders.has(key)) { const id = uid(); folders.set(key, id); scene.nodes.push({ id, name, type: 'group', parent, visible: true }); }
+      if (!folders.has(key)) { const id = `initial-${observer}-group-${encodeURIComponent(key)}`; folders.set(key, id); scene.nodes.push({ id, name, type: 'group', parent, visible: true }); }
       parent = folders.get(key);
     }
-    const id = uid();
+    const id = `initial-${observer}-${source.id}`;
     const visual=presentation(source,observer);
     scene.nodes.push({ id, parent, name: source.name, type, visible: true, protected: source.kind === 'intervention', source: clone(source), style: { ...styleDefaults(), color:visual.color, fill:visual.fill, nature: source.nature, echelon: source.echelon } });
-    const f = { id: uid(), layerId: id, name: source.name, description: source.description, twist: null, badges: {} };
+    const f = { id: `initial-${observer}-feature-${source.id}`, layerId: id, name: source.name, description: source.description, twist: null, badges: {} };
     if (type === 'area') f.rings = source.geometry.coordinates.map(ring => ring.slice(0, -1).map(vertex));
     else f.vertices = (type === 'point' ? [source.geometry.coordinates] : source.geometry.coordinates).map(vertex);
     if (type === 'point') { const v = f.vertices[0]; f.badges[v.id] = [v.coord[0] + .018, v.coord[1] + .012]; }
+    let vi=0;const oldBadges=f.badges;f.badges={};for(const v of verticesOf(f)){const old=v.id;v.id=`${f.id}-vertex-${vi++}`;if(oldBadges[old])f.badges[v.id]=oldBadges[old];}
     scene.features.push(f);
   }
   return scene;
@@ -88,6 +89,7 @@ export function translateFeature(feature, dx, dy) {
 }
 export function moveNode(scene, id, parent, beforeId = null) {
   const node = scene.nodes.find(n => n.id === id);
+  if(node?.branch)throw Error('Os três ramos principais são fixos.');
   if (!node || id === parent || nodeIdsBelow(scene, id).includes(parent)) throw Error('Não é possível colocar um grupo dentro dele mesmo.');
   if (parent && scene.nodes.find(n => n.id === parent)?.type !== 'group') throw Error('Destino deve ser um grupo.');
   scene.nodes.splice(scene.nodes.indexOf(node), 1); node.parent = parent;
@@ -120,6 +122,6 @@ export function geometry(feature, type) {
 export function toGeoJSON(scene) {
   return { type: 'FeatureCollection', properties: { state: 'local-draft', warning: 'Rascunho local, sem aprovação ou publicação', version: 2, layers: scene.nodes.map(clone) }, features: scene.features.map(f => {
     const layer = scene.nodes.find(n => n.id === f.layerId);
-    return { type: 'Feature', id: f.id, properties: { name: f.name, description: f.description, layerId: f.layerId, style: layer.style, badges: f.badges, twist: f.twist, state: 'draft' }, geometry: geometry(f, layer.type) };
+    return { type: 'Feature', id: f.id, properties: { name: f.name, description: f.description, layerId: f.layerId, style: layer.style, badges: f.badges, twist: f.twist, editorVertices:f.rings||f.vertices, state: 'draft' }, geometry: geometry(f, layer.type) };
   }) };
 }

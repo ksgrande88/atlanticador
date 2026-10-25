@@ -4,15 +4,15 @@
 >
 > **EGN · ECEME · ECEMAR**
 
-## Abrir o editor local · versão 0.2
+## Abrir o aplicativo local · versão 0.3
 
-O editor local permite inserir e editar calungas, multipontos SVG/PNG, linhas e áreas; selecionar e mover feições; alterar propriedades com prévia; agrupar e ordenar camadas; e desfazer/refazer. O giro do mapa é permitido, com visão oblíqua bloqueada. Os exemplos são fictícios e o trabalho fica salvo neste navegador, separado por perspectiva.
+Quatro modos sempre visíveis: **Importar, Exportar, Editar e Mão Divina**. A edição detalhada permanece disponível; a troca de modo preserva o trabalho em andamento. A árvore é organizada em País Azul, País Vermelho e DIREx.
 
-Esta entrega implementa a interface de edição e seus rascunhos locais. Backend operacional, contas por função, fluxo de aprovação/publicação, importação de KMZ/GeoTIFF e sincronização entre computadores continuam nas etapas seguintes.
+A versão 0.3 acrescenta prévia/importação vetorial KMZ/KML/GeoJSON e rascunho portátil, desconflitação básica por feição, composição independente para PNG/PDF com recorte/grade/ajustes de símbolos e fontes, exportação KMZ/GeoJSON, revisão de proposta local congelada e rascunho isolado da Mão Divina. Todos os exemplos são fictícios. **Sem autenticação, encaminhamento a aprovadores, publicação compartilhada, sincronização ou reconhecimento de GeoTIFF.**
 
-No Windows com Python 3.12, execute `start-atlanticador.cmd` e abra <http://127.0.0.1:8787>. Ou use `py -3.12 serve.py`. Em Linux/macOS: `python3 serve.py`.
+No Windows com Python 3.12, execute `start-atlanticador.cmd` e abra <http://127.0.0.1:8787>. Ou use `py -3.12 serve.py`. Em Linux/macOS: `python3 serve.py`. Sem React ou instalação de pacotes para abrir o aplicativo.
 
-Veja [funcionalidades, controles e validação do editor](docs/EDITOR-LOCAL.md), a [especificação da interação](docs/ESPECIFICACAO-EDITOR.md) e o [registro histórico do primeiro mapa](docs/PRIMEIRO-MAPA.md). Os requisitos completos do projeto permanecem consolidados abaixo.
+Leia [modos, roteiro de teste e limites da versão 0.3](docs/MODOS-E-FLUXOS.md), [controles de edição](docs/EDITOR-LOCAL.md), [especificação geométrica](docs/ESPECIFICACAO-EDITOR.md) e [dependências](docs/DEPENDENCIAS.md). O [primeiro mapa](docs/PRIMEIRO-MAPA.md) é registro histórico. A consolidação abaixo descreve a visão do produto; a implementação verificável está discriminada no documento da versão atual.
 
 ## 1. Finalidade deste documento
 
@@ -20,7 +20,7 @@ Este Markdown consolida a concepção do ATLANTICADOR discutida para o exercíci
 
 É uma base de requisitos e decisões para o repositório. Não declara funcionalidades implementadas, capacidade comprovada de infraestrutura nem adoção institucional do sistema.
 
-**Data da consolidação:** 24 de outubro de 2026.
+**Data da consolidação:** 24 de outubro de 2026; atualização de modos, fluxos e implementação em 25 de outubro de 2026.
 
 **Repositório informado:** [ksgrande88/atlanticador](https://github.com/ksgrande88/atlanticador).
 

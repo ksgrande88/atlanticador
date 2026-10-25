@@ -1,4 +1,6 @@
-# Editor local 0.2
+# Editor local · base geométrica 0.2 / aplicativo 0.3
+
+Consulte [Modos e fluxos 0.3](MODOS-E-FLUXOS.md) para a organização atual, importação, exportação, propostas locais e Mão Divina. Os controles geométricos abaixo permanecem aplicáveis. Afirmações de ausência dessas funções neste registro descrevem a entrega 0.2.
 
 ## Resultado
 

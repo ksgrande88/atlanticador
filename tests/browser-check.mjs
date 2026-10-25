@@ -17,7 +17,7 @@ try{
  const pos=async(coord)=>p.evaluate(c=>window.atlanticador.project(c),coord);
  const hit=async(fid,part,vid)=>p.locator(`#vector-scene [data-fid="${fid}"][data-hit="${part}"]${vid?`[data-vid="${vid}"]`:''}`).last();
  async function drag(from,to){const b=await p.locator('#map').boundingBox();await p.mouse.move(b.x+from.x,b.y+from.y);await p.mouse.down();await p.mouse.move(b.x+to.x,b.y+to.y,{steps:8});await p.mouse.up();}
- await p.locator('#rotate-right').click();assert(Math.abs(await p.evaluate(()=>window.atlanticador.getBearing())-15)<1e-8);assert.equal(await p.evaluate(()=>window.atlanticador.getPitch()),0);assert.equal(await p.locator('#compass-arrow').evaluate(n=>n.style.transform),'rotate(15deg)');pass('giro com vista vertical');
+ await p.locator('#rotate-right').click();assert(Math.abs(await p.evaluate(()=>window.atlanticador.getBearing())-15)<1e-8);assert.equal(await p.evaluate(()=>window.atlanticador.getPitch()),0);await p.waitForFunction(()=>document.getElementById('compass-arrow').style.transform==='rotate(15deg)');pass('giro com vista vertical');
  const count=(await state()).features.length;
  await p.getByRole('button',{name:'Inserir símbolo',exact:true}).click();await p.locator('#symbol-name').fill('Calunga teste');await p.getByRole('button',{name:'Usar símbolo',exact:true}).click();
  await mapClick(650,420);await mapClick(730,370);let s=await state();assert.equal(s.features.length,count+1);let f=s.features.find(f=>f.name==='Calunga teste'),id=f.id,vid=f.vertices[0].id;
@@ -57,12 +57,12 @@ try{
  await p.getByRole('button',{name:'+ Vértice',exact:true}).click();let mid=await p.locator('#edit-overlay [data-hit=insert]').first().boundingBox();await p.mouse.click(mid.x+mid.width/2,mid.y+mid.height/2);
  let edited=(await state()).features.find(f=>f.id===freeLine.id);assert.equal(edited.vertices.length,freeLine.vertices.length+1);
  await p.getByRole('button',{name:'− Vértice',exact:true}).click();await p.locator('#edit-overlay [data-hit=vertex]').nth(1).click();edited=(await state()).features.find(f=>f.id===freeLine.id);assert.equal(edited.vertices.length,freeLine.vertices.length);pass('inclusão e exclusão de vértices');
- await p.keyboard.press('Escape');await p.getByRole('button',{name:'Inserir linha',exact:true}).click();await mapClick(900,330);await mapClick(1030,350);await mapClick(1100,330,{clickCount:2});s=await state();const doubleLine=s.features.at(-1);assert.equal(doubleLine.vertices.length,3);pass('duplo clique conclui sem vértice duplicado');
+ await p.keyboard.press('Escape');await p.getByRole('button',{name:'Inserir linha',exact:true}).click();await mapClick(900,480);await mapClick(1030,500);await mapClick(1100,480,{clickCount:2});s=await state();const doubleLine=s.features.at(-1);assert.equal(doubleLine.vertices.length,3);pass('duplo clique conclui sem vértice duplicado');
  await p.keyboard.press('Escape');await p.keyboard.press('Escape');await (await hit(doubleLine.id,'feature')).click();await p.keyboard.press('Delete');assert(!(await state()).features.some(f=>f.id===doubleLine.id));await p.keyboard.press('Control+z');assert((await state()).features.some(f=>f.id===doubleLine.id));pass('Delete e desfazer exclusão');
  if(!(await p.locator('#layers-panel').isVisible()))await p.getByRole('button',{name:'Camadas',exact:true}).click();
- const names=(await state()).nodes.filter(n=>n.parent===null&&n.type!=='group');assert(names.length>=2);
+ const names=(await state()).nodes.filter(n=>n.type!=='group'&&!n.source?.id);assert(names.length>=2);
  await p.locator(`.node-row[data-node-id="${names[0].id}"] .node-name`).click();await p.locator(`.node-row[data-node-id="${names[1].id}"] .node-name`).click({modifiers:['Control']});await p.getByRole('button',{name:'Agrupar',exact:true}).first().click();s=await state();const group=s.nodes.find(n=>n.name==='Novo grupo');assert(group);assert.equal(s.nodes.find(n=>n.id===names[0].id).parent,group.id);assert.equal(s.nodes.find(n=>n.id===names[1].id).parent,group.id);pass('agrupar pela árvore preserva feições');
- await p.locator(`.node-row[data-node-id="${names[0].id}"]`).dragTo(p.locator('#root-drop'));assert.equal((await state()).nodes.find(n=>n.id===names[0].id).parent,null);pass('arrasto retira camada do grupo');
+ await p.locator(`.node-row[data-node-id="${names[0].id}"]`).dragTo(p.locator('#root-drop'));assert.equal((await state()).nodes.find(n=>n.id===names[0].id).parent,'branch-direx');pass('arrasto retira camada do grupo');
  await p.locator('#close-layers').click();
  await p.getByRole('button',{name:'Inserir símbolo',exact:true}).click();
  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==','base64');

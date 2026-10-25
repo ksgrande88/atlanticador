@@ -2,7 +2,9 @@
 
 Consolidação das decisões de interação de 24 de outubro de 2026. Esta especificação complementa os requisitos gerais e o levantamento do groundstation. Onde detalha ou corrige uma proposta anterior, prevalece a decisão aqui registrada.
 
-**Estado:** implementada na interface local 0.2, com dados fictícios e rascunhos neste navegador. O backend decisório e a publicação compartilhada não fazem parte desta entrega. Calungas em multiponto permanecem experimentais. Consulte os [controles e limites da versão](EDITOR-LOCAL.md).
+**Estado:** base geométrica implementada desde a interface local 0.2, com dados fictícios e rascunhos neste navegador. O backend decisório e a publicação compartilhada não fazem parte desta entrega. Calungas em multiponto permanecem experimentais. Consulte os [controles e limites da versão](EDITOR-LOCAL.md).
+
+A organização em quatro modos e os fluxos posteriores estão consolidados em [Modos e fluxos 0.3](MODOS-E-FLUXOS.md). Esse documento prevalece para importação, exportação, troca de modo, propostas e rascunhos.
 
 ## 1. Organização visual e navegação
 
