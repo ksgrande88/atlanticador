@@ -1,6 +1,6 @@
-# Editor local · base geométrica 0.2 / aplicativo 0.3
+# Editor local · base geométrica 0.2 / aplicativo 0.4
 
-Consulte [Modos e fluxos 0.3](MODOS-E-FLUXOS.md) para a organização atual, importação, exportação, propostas locais e Mão Divina. Os controles geométricos abaixo permanecem aplicáveis. Afirmações de ausência dessas funções neste registro descrevem a entrega 0.2.
+Consulte [Modos e fluxos 0.4](MODOS-E-FLUXOS.md) para a organização atual, importação, exportação, propostas locais e Mão Divina. Os controles geométricos abaixo permanecem aplicáveis. Afirmações de ausência dessas funções neste registro descrevem a entrega 0.2.
 
 ## Resultado
 
@@ -26,7 +26,7 @@ Em Linux/macOS: `python3 serve.py`. Não é necessário instalar pacotes para ab
 | Linha | Cliques ou desenho livre por arrasto; botão direito, duplo clique ou Concluir encerram. |
 | Área | Cliques ou desenho livre; clicar no primeiro ponto fecha; dispõe das mesmas ações de conclusão. |
 
-Subferramentas se abrem à direita da ferramenta ativa. No celular elas podem ocupar mais de uma linha para manter a navegação acessível.
+Na revisão 0.4, ferramentas ficam na faixa superior e subferramentas se abrem abaixo da ferramenta ativa. Veja o [ambiente de camadas](MAPA-E-CAMADAS.md). No celular elas podem ocupar mais de uma linha para manter a navegação acessível.
 
 ### Calungas
 
@@ -112,3 +112,4 @@ As variáveis opcionais `ATLANTICADOR_PYTHON`, `ATLANTICADOR_PLAYWRIGHT_MODULE` 
 A troca de perspectiva é um demonstrador, não autenticação. A proteção das camadas DIREx é uma regra local de interface nesta entrega. O servidor de aprovação, permissões por função, distribuição de atualizações, importação de KMZ/GeoTIFF e reconhecimento de imagem ainda precisam ser implementados antes de uso operacional.
 
 Os mapas-base exigem Internet. SVGs, controles e bibliotecas do editor estão incluídos localmente. Consulte as [dependências e licenças](DEPENDENCIAS.md).
+

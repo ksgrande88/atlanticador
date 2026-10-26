@@ -1,6 +1,6 @@
-# Modos e fluxos · 0.3
+# Modos e fluxos · 0.4
 
-Decisões consolidadas em 25 de outubro de 2026. Este documento prevalece sobre formulações anteriores sobre a troca de modos, composição de exportação, ingresso e rascunhos. O restante da interação geométrica permanece em [Especificação do editor](ESPECIFICACAO-EDITOR.md).
+Decisões de modos de 25 de outubro, com revisão de interface/importação em 26 de outubro de 2026. Veja [Mapa e camadas](MAPA-E-CAMADAS.md) para o layout atual e [Raspberry](RASPBERRY.md) para a execução testada. Este documento prevalece sobre formulações anteriores sobre a troca de modos, composição de exportação, ingresso e rascunhos. O restante da interação geométrica permanece em [Especificação do editor](ESPECIFICACAO-EDITOR.md).
 
 ## O que esta versão entrega
 
@@ -33,11 +33,13 @@ O rascunho de trabalho fica salvo no navegador por perspectiva. É possível bai
 - Aplicar apenas as resolvidas é permitido. Pendências ficam fora da proposta.
 - Desconflitação incompleta não é salva. Sair ou trocar de arquivo avisa antes de descartá-la.
 
+A seleção para decidir a importação usa três árvores compactas no painel esquerdo: Pendente, Manter e Importar. Ctrl/Cmd e Shift selecionam blocos; arrasto ou os botões comuns transferem a decisão. Visibilidade é independente.
+
 ### Implementação e limites
 
 Leitura de **GeoJSON em WGS84, KML vetorial, KMZ contendo KML e rascunhos Atlanticador**. Limites: arquivo/descompactado de até 20 MB, 5.000 camadas, 20.000 feições e 200.000 vértices. Não há envio do arquivo a um serviço de processamento.
 
-KML/KMZ lê pastas, pontos, linhas, polígonos e buracos, nomes, descrições e cores/larguras básicas. Links de rede não são executados; imagens, ícones incorporados, GroundOverlay e estilos KML avançados não são reproduzidos nesta versão. Os avisos aparecem na prévia. O importador não promete equivalência visual integral com Google Earth Pro. GeoTIFF e reconhecimento de símbolos continuam especificados, sem implementação nesta entrega.
+KML/KMZ lê pastas, pontos, linhas, polígonos e buracos, nomes, descrições, StyleMap local, cores e transparências separadas, largura, opções de preenchimento/contorno e ícones PNG/SVG incorporados. Links de rede não são executados; GroundOverlay, ícones externos e parte dos estilos KML avançados não são reproduzidos nesta versão. Os avisos aparecem na prévia. O importador não promete equivalência visual integral com Google Earth Pro. GeoTIFF e reconhecimento de símbolos continuam especificados, sem implementação nesta entrega.
 
 No aproveitamento para camada existente, exige-se tipo geométrico compatível. A aparência compartilhada da camada de destino prevalece. Os pontos de uma camada formam uma feição MultiPoint. A edição mais profunda da combinação ocorre no modo Editar depois da aplicação das feições resolvidas. Não existe ainda uma ferramenta de edição geométrica embutida na própria tela de desconflitação.
 
@@ -91,10 +93,11 @@ No produto operacional, a intervenção seguirá o fluxo decisório da DIREx e s
 
 ## Validação automatizada
 
-**Resultado desta entrega:** 29 testes de regras e 44 fluxos de navegador (29 de edição e 15 de modos), todos aprovados.
+**Resultado desta entrega:** 34 testes de regras e 52 fluxos de navegador (29 de edição, 15 de modos e 8 de camadas/KML), todos aprovados.
 
 `npm test` cobre regras de edição, perspectivas, árvore por país, fidelidade de GeoJSON/rascunho, identidades, correspondências, congelamento parcial, validação e conversão UTM.
 
 `npm run test:browser` executa os fluxos anteriores do editor e os novos fluxos de modos no Chromium, desktop e celular emulado. Inclui geração real e leitura de PNG, PDF, KMZ, GeoJSON, rascunho e proposta local, recorte com dimensões verificadas, preservação de desenho ao trocar de modo e isolamento da Mão Divina.
 
 Os testes não demonstram carga de 300 usuários, aprovação real, fidelidade de todo KML/KMZ, funcionamento de mosaicos externos nem uso em aparelhos físicos.
+

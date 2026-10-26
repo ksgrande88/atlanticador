@@ -23,7 +23,7 @@ export class Renderer {
     for(const layer of [...layers].reverse()) {
       const base=layer.source?presentation(layer.source,observer):null;
       const s={...layer.style,...(base&&!layer.style.custom?{color:base.color,fill:base.fill}: {})};
-      const group=svg('g',{'data-layer':layer.id,opacity:s.opacity});this.root.append(group);
+      const group=svg('g',{'data-layer':layer.id,opacity:1});this.root.append(group);
       for(const f of scene.features.filter(f=>f.layerId===layer.id)) {
         if(filter&&!`${f.name} ${layer.name}`.toLocaleLowerCase().includes(filter.toLocaleLowerCase()))continue;
         const selected=selection.get(f.id),points=[];
@@ -32,17 +32,17 @@ export class Renderer {
         if(layer.type==='point') {
           for(const v of f.vertices) {
             const anchor=this.project(v.coord),badge=this.project(f.badges[v.id]||v.coord);
-            const w=pixelSize(v.coord,s.size,this.map),h=w/(s.symbol==='image'&&s.image?s.image.ratio:s.symbol==='circle'?1:72/70);
+            const w=s.sizeMode==='screen'?(s.screenSize??32)*s.size/6000:pixelSize(v.coord,s.size,this.map),h=w/(s.symbol==='image'&&s.image?s.image.ratio:s.symbol==='circle'?1:72/70);
             const angle=(Number(s.rotation)+this.map.getBearing())*Math.PI/180;
             const corner=[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]].map(([x,y])=>({x:badge.x+x*Math.cos(angle)-y*Math.sin(angle),y:badge.y+x*Math.sin(angle)+y*Math.cos(angle)}));
             points.push(...corner,anchor);
             if(s.symbol==='calunga') {
-              const leader=svg('path',{d:`M${anchor.x},${anchor.y}L${badge.x},${badge.y}`,stroke:s.color,'stroke-width':1.5,fill:'none',...common,'data-hit':'whole','data-vid':v.id});group.append(leader);
+              const leader=svg('path',{d:`M${anchor.x},${anchor.y}L${badge.x},${badge.y}`,stroke:s.color,'stroke-width':1.5,opacity:s.opacity,fill:'none',...common,'data-hit':'whole','data-vid':v.id});group.append(leader);
               const hit=svg('path',{d:leader.getAttribute('d'),stroke:'transparent','stroke-width':14,fill:'none',...common,'data-hit':'whole','data-vid':v.id});group.append(hit);
               group.append(svg('circle',{cx:anchor.x,cy:anchor.y,r:12,fill:'transparent',...common,'data-hit':'whole','data-vid':v.id}));
-              group.append(svg('circle',{cx:anchor.x,cy:anchor.y,r:4,fill:s.color,stroke:'#fff','stroke-width':1.5,...common,'data-hit':'whole','data-vid':v.id}));
+              group.append(svg('circle',{cx:anchor.x,cy:anchor.y,r:4,fill:s.color,opacity:s.opacity,stroke:'#fff','stroke-width':1.5,...common,'data-hit':'whole','data-vid':v.id}));
             }
-            const holder=svg('g',{transform:`translate(${badge.x} ${badge.y}) rotate(${Number(s.rotation)+this.map.getBearing()})`,...common,'data-hit':s.symbol==='calunga'?'symbol':'feature','data-vid':v.id});
+            const holder=svg('g',{opacity:s.opacity,transform:`translate(${badge.x} ${badge.y}) rotate(${Number(s.rotation)+this.map.getBearing()})`,...common,'data-hit':s.symbol==='calunga'?'symbol':'feature','data-vid':v.id});
             holder.append(title());
             if(s.symbol==='image'&&s.image)holder.append(svg('image',{href:this.imageURL(s.image,s.color),x:-w/2,y:-h/2,width:w,height:h,'pointer-events':'visiblePainted'}));
             else if(s.symbol==='circle')holder.append(svg('circle',{r:w/2,fill:s.color,stroke:'#fff','stroke-width':1.5}));
@@ -52,19 +52,19 @@ export class Renderer {
               icon.innerHTML=symbolSVG(source,observer,{color:s.color,fill:base?.estimated?'#f3f3ee':s.fill});holder.append(icon);
             }
             group.append(holder);
-            if(w>22&&f.vertices.length===1)group.append(svg('text',{x:badge.x,y:badge.y+h/2+12,'text-anchor':'middle',class:'scene-label'},f.name));
+            if(w>22&&f.vertices.length===1&&s.labelScale!==0)group.append(svg('text',{x:badge.x,y:badge.y+h/2+12,'text-anchor':'middle',class:'scene-label',style:`font-size:${10*(s.labelScale??1)}px;fill:${s.labelColor||'#162638'};opacity:${s.labelOpacity??1}`},f.name));
             if(selected) this.overlay.append(svg('circle',{cx:badge.x,cy:badge.y,r:Math.max(w,h)/2+5,fill:'none',stroke:'#f3c879','stroke-width':1.5,'stroke-dasharray':'3 3','pointer-events':'none'}));
             if(editId===f.id&&vertexMode==='move')this.handle(anchor,f.id,v.id,'vertex');
           }
         } else {
           const rings=f.rings||[f.vertices],screen=rings.map(r=>r.map(v=>this.project(v.coord)));
           points.push(...screen.flat());
-          let fill=layer.type==='area'?s.fill:'none';
-          if(base?.estimated&&layer.type==='area'){
+          let fill=layer.type==='area'&&s.fillEnabled!==false?s.fill:'none';
+          if(base?.estimated&&layer.type==='area'&&s.fillEnabled!==false){
             const pid='hatch-'+f.id,pattern=svg('pattern',{id:pid,width:9,height:9,patternUnits:'userSpaceOnUse'});
             pattern.append(svg('rect',{width:9,height:9,fill:'#f4f4f0'}),svg('path',{d:'M-2 2L7 11M7-2L11 2',stroke:s.color,'stroke-width':2}));defs.append(pattern);fill=`url(#${pid})`;
           }
-          const path=svg('path',{d:screen.map(p=>pathD(p,s.smooth,layer.type==='area')).join(' '),fill,'fill-opacity':s.fillOpacity,'fill-rule':'evenodd',stroke:s.color,'stroke-width':s.width,'stroke-dasharray':s.dash,'stroke-linejoin':'round','stroke-linecap':'round',...common});path.append(title());group.append(path);
+          const path=svg('path',{d:screen.map(p=>pathD(p,s.smooth,layer.type==='area')).join(' '),fill,'fill-opacity':s.fillOpacity,'fill-rule':'evenodd',stroke:s.outline===false?'none':s.color,'stroke-opacity':s.opacity,'stroke-width':s.width,'stroke-dasharray':s.dash,'stroke-linejoin':'round','stroke-linecap':'round',...common});path.append(title());group.append(path);
           // Wide transparent hit path without changing the visible style.
           if(layer.type==='line')group.append(svg('path',{d:path.getAttribute('d'),fill:'none',stroke:'transparent','stroke-width':Math.max(14,s.width+8),...common}));
           if(layer.type==='line'){
@@ -118,3 +118,4 @@ export class Renderer {
     for(const edge of edges)group.append(svg('path',{d:pathD(edge),fill:'none',stroke:s.color,'stroke-width':Math.max(1,s.width/2),'pointer-events':'none',class:'vertical-envelopment'}));
   }
 }
+

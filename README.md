@@ -4,7 +4,7 @@
 >
 > **EGN · ECEME · ECEMAR**
 
-## Abrir o aplicativo local · versão 0.3
+## Abrir o aplicativo local · versão 0.4
 
 Quatro modos sempre visíveis: **Importar, Exportar, Editar e Mão Divina**. A edição detalhada permanece disponível; a troca de modo preserva o trabalho em andamento. A árvore é organizada em País Azul, País Vermelho e DIREx.
 
@@ -12,7 +12,13 @@ A versão 0.3 acrescenta prévia/importação vetorial KMZ/KML/GeoJSON e rascunh
 
 No Windows com Python 3.12, execute `start-atlanticador.cmd` e abra <http://127.0.0.1:8787>. Ou use `py -3.12 serve.py`. Em Linux/macOS: `python3 serve.py`. Sem React ou instalação de pacotes para abrir o aplicativo.
 
-Leia [modos, roteiro de teste e limites da versão 0.3](docs/MODOS-E-FLUXOS.md), [controles de edição](docs/EDITOR-LOCAL.md), [especificação geométrica](docs/ESPECIFICACAO-EDITOR.md) e [dependências](docs/DEPENDENCIAS.md). O [primeiro mapa](docs/PRIMEIRO-MAPA.md) é registro histórico. A consolidação abaixo descreve a visão do produto; a implementação verificável está discriminada no documento da versão atual.
+Leia [modos, roteiro de teste e limites da versão 0.4](docs/MODOS-E-FLUXOS.md), [controles de edição](docs/EDITOR-LOCAL.md), [especificação geométrica](docs/ESPECIFICACAO-EDITOR.md) e [dependências](docs/DEPENDENCIAS.md). O [primeiro mapa](docs/PRIMEIRO-MAPA.md) é registro histórico. A consolidação abaixo descreve a visão do produto; a implementação verificável está discriminada no documento da versão atual.
+
+A versão 0.4 reorganiza o mapa: cabeçalho e rodapé compactos, ferramentas superiores, árvore retrátil à esquerda e importação em três divisões (Pendente, Manter e Importar), com seleção em bloco e arrasto. Corrige leitura de StyleMap, cores/transparências e ícones PNG/SVG incorporados de KMZ. Veja [mapa, camadas e roteiro de teste](docs/MAPA-E-CAMADAS.md) e [como abrir e atualizar no Raspberry](docs/RASPBERRY.md). O KMZ real precisa ser conferido novamente; não há promessa de fidelidade integral ao Earth.
+
+![Mapa ATLANTICADOR 0.4, com dados fictícios e árvore compacta](docs/mapa-0.4.jpg)
+
+*Mapa de demonstração, sem mapa-base externo na captura. Os três ramos e as estimativas usam dados fictícios.*
 
 ## 1. Finalidade deste documento
 
@@ -20,7 +26,7 @@ Este Markdown consolida a concepção do ATLANTICADOR discutida para o exercíci
 
 É uma base de requisitos e decisões para o repositório. Não declara funcionalidades implementadas, capacidade comprovada de infraestrutura nem adoção institucional do sistema.
 
-**Data da consolidação:** 24 de outubro de 2026; atualização de modos, fluxos e implementação em 25 de outubro de 2026.
+**Data da consolidação:** 24 de outubro de 2026; atualização do mapa, ambiente de camadas e instalação no Raspberry em 26 de outubro de 2026.
 
 **Repositório informado:** [ksgrande88/atlanticador](https://github.com/ksgrande88/atlanticador).
 
@@ -396,7 +402,7 @@ O desenho não deve expor ao usuário detalhes de infraestrutura que não ajudem
 
 ### 14.3. Posição das ferramentas e navegação
 
-Ferramentas principais à esquerda. Subferramentas expandem lateralmente à direita, na altura da ferramenta ativa. Navegação de zoom e giro no canto superior direito, inspirada nos controles do Google Earth Pro. A vista é sempre vertical, com visão oblíqua bloqueada e giro permitido. A bússola permite retornar o norte ao topo.
+Revisão após o teste: ferramentas principais na faixa superior do mapa; subferramentas abaixo da ferramenta ativa. Árvore compacta, retrátil e ajustável à esquerda. A importação substitui temporariamente essa árvore por Pendente, Manter e Importar. Navegação de zoom e giro no canto superior direito, inspirada nos controles do Google Earth Pro. A vista é sempre vertical, com visão oblíqua bloqueada e giro permitido. A bússola permite retornar o norte ao topo.
 
 A [especificação do editor](docs/ESPECIFICACAO-EDITOR.md) reúne as regras de seleção, desenho, multiponto, envolvimento vertical, propriedades, árvore, atalhos e toque. A versão local 0.2 implementa essa interação sobre rascunhos. As limitações e a validação estão no [registro da entrega](docs/EDITOR-LOCAL.md).
 
@@ -879,9 +885,10 @@ As referências abaixo registram os materiais associados à discussão. Elas nã
 | D-30 | Linha do tempo de consulta histórica pode ficar para depois; registro histórico permanece necessário agora. |
 | D-31 | Reaproveitar funcionalmente os menus e o fluxo de inserção do groundstation, adaptando waypoints para calungas, linhas e polígonos. |
 | D-32 | Clique na calunga seleciona só o desenho; clique na reta/círculo seleciona o conjunto. Arrastar o desenho muda sua apresentação; arrastar o conjunto move também a posição real. Há contorno tracejado da seleção. |
-| D-33 | Ferramentas à esquerda, subferramentas expandindo à direita na altura da ferramenta ativa, e navegação de zoom/giro no canto superior direito. |
+| D-33 | Revisado após teste: ferramentas superiores, subferramentas abaixo, árvore compacta/retrátil à esquerda e navegação menor no canto superior direito. |
 | D-34 | Visão oblíqua bloqueada, giro no plano permitido e bússola com retorno do norte ao topo. |
 
 ---
 
-**Situação desta versão:** consolidação de requisitos e propostas. O código, a infraestrutura e os critérios de qualidade ainda precisam ser implementados e validados. Novas decisões devem atualizar este documento e registrar o motivo quando substituírem uma regra anterior.
+**Situação desta versão:** requisitos consolidados e demonstração local implementada. Os documentos de implementação distinguem as funções verificadas das integrações, fluxos compartilhados e infraestrutura ainda pendentes. Novas decisões devem atualizar este documento e registrar o motivo quando substituírem uma regra anterior.
+

@@ -2,12 +2,14 @@ import {clone,uid,History,children,nodeIdsBelow,visibleNode} from './scene.mjs';
 import {ROOTS,ensureRoots,branchOf,nodePath,draftFile,diffScenes,freezeProposal,remapInto,matchImport} from './workflow.mjs';
 import {readMapFile,downloadFile,downloadData} from './exchange.mjs';
 import {Renderer,svg} from './renderer.mjs';
+import {LayerTree,moveLayers,setLayerVisibility,ungroupLayers,topSelection} from './layer-tree.mjs';
+import {groupNodes,stepNode} from './scene.mjs';
 import {gridLines} from './cartography.mjs';
 const $=id=>document.getElementById(id);
 const defaults=()=>({symbols:1,fonts:1,source:'draft',grid:'none',legend:false,scale:false,north:false,title:false,visibility:{},crop:null});
 export class Modes{
  constructor(api){
-  this.api=api;this.mode='edit';this.settings=defaults();this.imported=null;this.rows=[];this.divine=null;this.divineBase=null;this.divineActive=false;this.justification='';this.capture=false;this.compareMaps=[];
+  this.api=api;this.mode='edit';this.settings=defaults();this.imported=null;this.rows=[];this.divine=null;this.divineBase=null;this.divineActive=false;this.justification='';this.capture=false;this.compareMaps=[];this.importSelection=new Set();this.importLane=null;this.importExpanded=new Map();this.layersWasOpen=true;
   $('mode-bar').querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>this.attempt(()=>this.switchTo(b.dataset.mode))));
   this.deco=svg('svg',{id:'composition',class:'vector-scene composition','aria-label':'Composição de exportação'});api.map.getContainer().append(this.deco);
   this.comparison=document.createElement('div');this.comparison.id='comparison';this.comparison.hidden=true;api.map.getContainer().append(this.comparison);
@@ -17,6 +19,7 @@ export class Modes{
  editable(){return this.mode==='edit'||this.mode==='divine';}
  loadSettings(){try{this.settings={...defaults(),...JSON.parse(sessionStorage.getItem('atlanticador.export.'+this.api.observer()))};}catch{this.settings=defaults();}}
  saveSettings(){sessionStorage.setItem('atlanticador.export.'+this.api.observer(),JSON.stringify(this.settings));}
+ layerScene(){const out=clone(this.sourceScene());for(const n of out.nodes)if(Object.hasOwn(this.settings.visibility,n.id))n.visible=this.settings.visibility[n.id];return out;}
  resetPerspective(){if(this.imported&&!confirm('Descartar a desconflitação incompleta antes de trocar de perspectiva?'))return false;this.imported=null;this.rows=[];this.switchTo('edit',true);return true;}
  afterPerspective(){this.loadSettings();this.updateChrome();}
  sourceScene(){return this.mode==='export'&&this.settings.source==='published'?this.api.published():this.api.scene();}
@@ -29,7 +32,8 @@ export class Modes{
   if(next===this.mode)return;
   if(next==='divine'&&this.api.observer()!=='direx')throw Error('Mão Divina disponível apenas à perspectiva DIREx. Demonstração sem autenticação.');
   if(!force&&this.mode==='import'&&this.imported&&!confirm('Sair descarta a desconflitação incompleta. Continuar?'))return;
-  if(this.mode==='import'){this.imported=null;this.rows=[];this.destroyComparison();}
+  if(next==='import')this.layersWasOpen=!$('layers-panel').hidden;
+  if(this.mode==='import'){ $('layers-panel').hidden=!this.layersWasOpen;$('reopen-layers').hidden=this.layersWasOpen;this.imported=null;this.rows=[];this.destroyComparison();}
   if(this.mode==='divine')this.saveDivine();
   if(this.divineActive&&['edit','import'].includes(next)){this.saveDivine();this.api.suspendDivine();this.divineActive=false;}
   this.api.closeContext();
@@ -48,9 +52,10 @@ export class Modes{
   for(const id of ['tools','subtools','help'])$(id).hidden=!this.editable()||(id==='subtools'&&this.api.tool()==='hand');
   for(const id of ['properties','symbol-picker']){const el=$(id);if(!this.editable()){if(!el.hidden)el.dataset.suspended='true';el.hidden=true;}else if(el.dataset.suspended){el.hidden=false;delete el.dataset.suspended;}}
   $('mode-tools').hidden=this.editable();
-  if(!this.editable()){$('layers-panel').hidden=true;this.api.map.dragging.enable();this.api.map.touchZoom?.enable();}
+  if(this.mode==='import'){$('layers-panel').hidden=true;$('reopen-layers').hidden=true;}
+  if(!this.editable()){this.api.map.dragging.enable();this.api.map.touchZoom?.enable();}
   else this.api.restoreInteraction();
-  this.panel.hidden=false;this.panel.replaceChildren();
+  this.panel.classList.remove('inspector-covered');this.panel.classList.toggle('import-active',this.mode==='import');this.panel.hidden=false;this.panel.replaceChildren();
   if(this.mode==='export')this.exportPanel();else if(this.mode==='import')this.importPanel();else if(this.mode==='divine')this.divinePanel();else this.editPanel();
   this.modeRail();
  }
@@ -115,18 +120,41 @@ export class Modes{
   }finally{this.capturing=false;this.decorate();}
  }
  importPanel(){
-  this.heading('Importar · um arquivo');this.hint('Prévia local. KMZ/KML vetorial, GeoJSON ou rascunho Atlanticador. GeoTIFF e reconhecimento ainda pendentes.');
-  const file=this.field('Arquivo','file','',()=>{});file.id='map-file';file.accept='.kmz,.kml,.geojson,.json';file.addEventListener('change',()=>this.attempt(async()=>{if(!file.files[0])return;if(this.imported&&!confirm('Substituir e descartar a desconflitação atual?'))return;this.imported=await readMapFile(file.files[0]);this.importName=file.files[0].name;this.importBranch=this.api.observer()==='direx'?'direx':this.api.observer();this.prepareImport();}));
-  if(!this.imported)return;
-  this.hint(this.importName+' · '+this.imported.scene.features.length+' feições');for(const w of this.imported.warnings)this.hint(w);
+  const host=this.panel;host.classList.add('import-active');this.heading('Importar · camadas');
+  const config=document.createElement('details');config.className='import-config';config.open=!this.imported;const summary=document.createElement('summary');summary.textContent=this.imported?this.importName:'Escolher arquivo e destino';config.append(summary);const body=document.createElement('div');body.className='import-settings';config.append(body);host.append(config);this.panel=body;
+  const file=this.field('Arquivo','file','',()=>{});file.id='map-file';file.accept='.kmz,.kml,.geojson,.json';file.addEventListener('change',()=>this.attempt(async()=>{if(!file.files[0])return;if(this.imported&&!confirm('Substituir e descartar a desconflitação atual?'))return;const imported=await readMapFile(file.files[0]);this.imported=imported;this.importName=file.files[0].name;this.importBranch=this.api.observer()==='direx'?'direx':this.api.observer();this.importSelection.clear();this.importExpanded.clear();this.prepareImport();}));
+  if(!this.imported){this.hint('KMZ/KML, GeoJSON ou rascunho. Um arquivo por vez; prévia antes de aplicar.');this.panel=host;return;}
   if(this.api.observer()==='direx')this.field('Ramo de entrada','select',this.importBranch,v=>{this.importBranch=v;this.prepareImport();},Object.entries(ROOTS));
-  const view=this.field('Comparar','select',this.importView||'overlay',v=>{this.importView=v;this.updateComparison();this.api.render();},[['overlay','Sobrepor'],['before','Antes'],['after','Importação'],['side','Lado a lado']]);view.id='import-view';
   const destinations=[['new','Novo grupo · preservar estrutura'],...this.api.scene().nodes.filter(n=>n.type!=='group'&&branchOf(this.api.scene(),n.id)===this.importBranch).map(n=>[n.id,nodePath(this.api.scene(),n.id).join(' / ')])];
-  this.field('Destino do aproveitamento','select',this.importDestination||'new',v=>this.importDestination=v,destinations);
-  const list=document.createElement('div');list.className='import-rows';
-  for(const row of this.rows){const box=document.createElement('div');box.className='import-row';const label=document.createElement('span');label.textContent=row.incoming.name+(row.ambiguous?' · correspondência ambígua':row.targetId?' · substituição':' · nova');const s=document.createElement('select');for(const [v,t] of [['pending','Pendente'],['keep','Manter existente / não importar'],['accept','Aceitar importada']])s.append(new Option(t,v));s.value=row.action;s.addEventListener('change',()=>{row.action=s.value;this.api.render();});box.append(label,s);list.append(box);}this.panel.append(list);
-  this.panel.append(this.button('Aceitar todas',()=>{this.rows.forEach(r=>r.action='accept');this.importPanelRefresh();}),this.button('Manter todas',()=>{this.rows.forEach(r=>r.action='keep');this.importPanelRefresh();}),this.button('Aplicar resolvidas ao rascunho',()=>this.applyImport()),this.button('Descartar importação',()=>this.clearImport()));
-  this.hint('Ausência nunca exclui. Após aplicar, use Editar para combinar geometrias e revisar uma proposta. Pendências não entram.');
+  this.field('Destino do aproveitamento','select',this.importDestination||'new',v=>this.importDestination=v,destinations);for(const w of this.imported.warnings)this.hint(w);this.panel=host;
+  const controls=document.createElement('div');controls.className='import-controls';host.append(controls);this.panel=controls;
+  const view=this.field('Comparar','select',this.importView||'overlay',v=>{this.importView=v;this.updateComparison();this.api.render();},[['overlay','Sobrepor'],['before','Antes'],['after','Importação'],['side','Lado a lado']]);view.id='import-view';this.panel=host;
+  const toolbar=document.createElement('div');toolbar.className='tree-toolbar import-transfers';toolbar.setAttribute('aria-label','Mover seleção para decisão');for(const [action,title] of [['pending','Pendente'],['keep','Manter'],['accept','Importar']])toolbar.append(this.button('→ '+title,()=>this.transferImport(action)));host.append(toolbar);
+  const ops=document.createElement('div');ops.className='tree-toolbar';ops.append(this.button('Agrupar',()=>this.organizeImport('group')),this.button('Desagrupar',()=>this.organizeImport('ungroup')),this.button('↑',()=>this.organizeImport('up')),this.button('↓',()=>this.organizeImport('down')));host.append(ops);
+  this.board=document.createElement('div');this.board.className='import-board';host.append(this.board);this.renderImportBoard();
+  const footer=document.createElement('div');footer.className='import-footer';footer.append(this.button('Aplicar resolvidas ao rascunho',()=>this.applyImport()),this.button('Descartar',()=>this.clearImport()));host.append(footer);
+ }
+ renderImportBoard(){
+  if(!this.board||!this.imported)return;this.board.replaceChildren();const scene=this.imported.scene;
+  for(const [action,title] of [['pending','Pendente'],['keep','Manter'],['accept','Importar']]){
+   const rows=this.rows.filter(r=>r.action===action),eligible=new Set();for(const row of rows){let n=scene.nodes.find(n=>n.id===row.incoming.layerId);while(n){eligible.add(n.id);n=scene.nodes.find(x=>x.id===n.parent);}}
+   const section=document.createElement('section');section.className='decision-pane';section.dataset.decision=action;section.setAttribute('aria-label',title);const heading=document.createElement('div');heading.className='decision-heading';const name=document.createElement('strong');name.textContent=title;const count=document.createElement('span');count.textContent=String(new Set(rows.map(r=>r.incoming.layerId)).size);heading.append(name,count);section.append(heading);
+   const tree=document.createElement('div');tree.className='decision-tree';section.append(tree);this.board.append(section);
+   const expanded=this.importExpanded.get(action)||new Map();this.importExpanded.set(action,expanded);
+   new LayerTree(tree,{scene:()=>scene,scope:'import-'+action,expanded,fixedRoots:false,include:n=>eligible.has(n.id),selected:()=>this.importLane===action?this.importSelection:new Set(),select:(ids,id)=>{this.importLane=action;this.importSelection=ids;for(const other of this.board.querySelectorAll('.node-selected'))if(!other.closest(`[data-decision="${action}"]`)){other.classList.remove('node-selected');other.setAttribute('aria-selected','false');}},visibility:(id,v)=>{setLayerVisibility(scene,id,v);this.renderImportBoard();this.updateComparison();this.api.render();},
+    activate:()=>{},context:(id,e)=>{e.preventDefault();this.importLane=action;this.importSelection=new Set([id]);this.api.notice('Use → Pendente / Manter / Importar para transferir a seleção.');},
+    move:(ids,parent,before)=>{this.attempt(()=>moveLayers(scene,ids,parent,before));this.renderImportBoard();this.updateComparison();this.api.render();},foreignDrop:p=>this.transferImport(action,p.ids,p.scope.replace('import-',''))});
+   section.addEventListener('dragover',e=>{e.preventDefault();});section.addEventListener('drop',e=>{e.preventDefault();let p;try{p=JSON.parse(e.dataTransfer.getData('application/x-atlanticador-layers'));}catch{return;}if(p.scope?.startsWith('import-'))this.transferImport(action,p.ids,p.scope.replace('import-',''));});
+  }
+ }
+ transferImport(action,ids=[...this.importSelection],from=this.importLane){
+  if(!ids.length)throw Error('Selecione camadas ou grupos para transferir.');const scene=this.imported.scene,below=new Set(ids.flatMap(id=>nodeIdsBelow(scene,id)));for(const row of this.rows)if(row.action===from&&below.has(row.incoming.layerId))row.action=action;
+  this.importLane=action;this.importSelection=new Set(ids);this.renderImportBoard();this.api.render();
+ }
+ organizeImport(operation){
+  if(!this.importSelection.size)throw Error('Selecione camadas ou grupos.');const s=this.imported.scene,ids=topSelection(s,[...this.importSelection]);if(operation==='group'){const g=groupNodes(s,ids);this.importSelection=new Set([g.id]);this.importExpanded.get(this.importLane)?.set(g.id,true);}
+  else if(operation==='ungroup'){ungroupLayers(s,ids);this.importSelection.clear();}else for(const id of operation==='down'?[...ids].reverse():ids)stepNode(s,id,operation==='up'?-1:1);
+  this.renderImportBoard();this.updateComparison();this.api.render();
  }
  prepareImport(){this.rows=matchImport(this.api.scene(),this.imported.scene,this.importBranch);this.importDestination='new';this.importPanelRefresh();}
  importPanelRefresh(){this.panel.replaceChildren();this.importPanel();this.updateComparison();this.api.render();}
@@ -140,7 +168,7 @@ export class Modes{
   if(target!=='new'){const dest=this.api.scene().nodes.find(n=>n.id===target);for(const row of accepted){const src=incoming.nodes.find(n=>n.id===row.incoming.layerId);if(src.type!==dest.type)throw Error('A camada de destino precisa ter o mesmo tipo de todas as feições aceitas.');}if(dest.protected&&this.api.observer()!=='direx')throw Error('Camada protegida da DIREx.');if(dest.type==='point'&&accepted.length>1)throw Error('Combine multipontos no editor; importe uma feição por vez para destino existente.');}
   if(this.rows.some(r=>r.action==='pending')&&!confirm('Aplicar somente as resolvidas? As pendências ficarão fora e a prévia será encerrada.'))return;
   this.api.change(s=>{
-   const part=clone(incoming);part.features=part.features.filter(f=>accepted.some(r=>r.id===f.id));
+   const part=clone(incoming);part.features=part.features.filter(f=>accepted.some(r=>r.id===f.id));const required=new Set();for(const f of part.features){let n=part.nodes.find(n=>n.id===f.layerId);while(n){required.add(n.id);n=part.nodes.find(x=>x.id===n.parent);}}part.nodes=part.nodes.filter(n=>required.has(n.id));
    const wrapper=remapInto(s,part,this.importBranch,this.importName),importedIds=new Set(nodeIdsBelow(s,wrapper)),added=s.features.filter(f=>importedIds.has(f.layerId));
    accepted.forEach((row,index)=>{const newFeature=added[index],old=row.targetId&&s.features.find(f=>f.id===row.targetId);if(old){s.features=s.features.filter(f=>f.id!==old.id);newFeature.id=old.id;newFeature.layerId=target==='new'?old.layerId:target;}else if(target!=='new')newFeature.layerId=target;});
    for(const node of s.nodes.filter(n=>importedIds.has(n.id)&&n.type!=='group')){if(!s.features.some(f=>f.layerId===node.id))s.nodes=s.nodes.filter(n=>n.id!==node.id);}
@@ -159,3 +187,4 @@ export class Modes{
   }
  }
 }
+

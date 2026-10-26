@@ -108,7 +108,9 @@ export function groupNodes(scene, ids) {
   const top = distinct.filter(id => !distinct.some(other => other !== id && nodeIdsBelow(scene, other).includes(id)));
   if (!top.length) throw Error('Selecione camadas ou feições para agrupar.');
   const nodes = scene.nodes.filter(n => top.includes(n.id));
-  const parent = nodes.every(n => n.parent === nodes[0].parent) ? nodes[0].parent : null;
+  if(nodes.some(n=>n.branch))throw Error('Os três ramos principais são fixos.');
+  const ancestors=n=>{const out=[n.parent];while(out.at(-1)){const p=scene.nodes.find(x=>x.id===out.at(-1));out.push(p?.parent??null);}return out;};
+  const paths=nodes.map(ancestors),parent=paths[0].find(id=>paths.every(p=>p.includes(id)))??null;
   const first = nodes[0], group = { id: uid(), name: 'Novo grupo', type: 'group', parent, visible: true };
   scene.nodes.splice(scene.nodes.indexOf(first), 0, group);
   for (const node of nodes) node.parent = group.id;
@@ -125,3 +127,4 @@ export function toGeoJSON(scene) {
     return { type: 'Feature', id: f.id, properties: { name: f.name, description: f.description, layerId: f.layerId, style: layer.style, badges: f.badges, twist: f.twist, editorVertices:f.rings||f.vertices, state: 'draft' }, geometry: geometry(f, layer.type) };
   }) };
 }
+

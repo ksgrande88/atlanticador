@@ -23,7 +23,7 @@ try{
  await mapClick(650,420);await mapClick(730,370);let s=await state();assert.equal(s.features.length,count+1);let f=s.features.find(f=>f.name==='Calunga teste'),id=f.id,vid=f.vertices[0].id;
  const original=structuredClone(f);assert.notDeepEqual(f.vertices[0].coord,f.badges[vid]);await p.keyboard.press('Escape');pass('inserção de calunga em duas etapas');
  await (await hit(id,'symbol')).click();assert.equal((await p.evaluate(()=>window.atlanticador.getSelection()))[0][1].part,'symbol');
- let at=await pos(f.badges[vid]);await drag(at,{x:at.x+45,y:at.y+20});s=await state();f=s.features.find(f=>f.id===id);assert.deepEqual(f.vertices[0].coord,original.vertices[0].coord);assert.notDeepEqual(f.badges[vid],original.badges[vid]);pass('arrastar desenho preserva posição real');
+ let at=await pos(f.badges[vid]);await drag(at,{x:at.x+250,y:at.y+100});s=await state();f=s.features.find(f=>f.id===id);assert.deepEqual(f.vertices[0].coord,original.vertices[0].coord);assert.notDeepEqual(f.badges[vid],original.badges[vid]);pass('arrastar desenho preserva posição real');
  at=await pos(f.vertices[0].coord);await mapClick(at.x,at.y);assert.equal((await p.evaluate(()=>window.atlanticador.getSelection()))[0][1].part,'whole');
  const before=structuredClone(f);await drag(at,{x:at.x+30,y:at.y+25});s=await state();f=s.features.find(f=>f.id===id);
  const a=f.vertices[0].coord.map((v,i)=>v-before.vertices[0].coord[i]),b=f.badges[vid].map((v,i)=>v-before.badges[vid][i]);assert(a.every((v,i)=>Math.abs(v-b[i])<1e-9));pass('círculo seleciona e move conjunto');
@@ -92,3 +92,4 @@ try{
  if(process.env.ATLANTICADOR_SCREENSHOTS)await mobile.screenshot({path:process.env.ATLANTICADOR_SCREENSHOTS+'/editor-mobile.png'});
  assert.deepEqual(errors,[]);console.log(`${checks} fluxos aprovados; sem erro JavaScript e sem transbordamento horizontal no celular.`);
 }finally{if(browser)await browser.close();server.kill();}
+
