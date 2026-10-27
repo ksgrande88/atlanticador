@@ -78,4 +78,3 @@ Outras ausências: Maj JEREZ e Maj TORALES, da DIREx; Maj MALAVAUD, da FTC Azul.
 ## Situação
 
 Em 27 OUT foram implementados autenticação, layout e leitura periódica dos KMZ com preservação do último cache válido. Cadastro privado local: 52 DIREx e quatro tutores, incluindo majcasagrande. Sem contas dos partidos e sem implantação pública. Ver TESTE-RPI-1.0.md para instalação, critérios e limites.
-

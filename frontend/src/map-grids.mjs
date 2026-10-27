@@ -244,7 +244,7 @@ export function drawUtmGrid(map, svg) {
     }
 
     labels.forEach((l) => svg.appendChild(l))
-  
+
 }
 
 
@@ -448,5 +448,5 @@ export function drawGeographicGrid(map, svg) {
     }
 
     labels.forEach((label) => svg.appendChild(label))
-  
+
 }
