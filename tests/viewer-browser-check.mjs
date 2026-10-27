@@ -22,12 +22,14 @@ try{
  await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>reject(Error('Servidor não iniciou')),10000);server.stdout.once('data',()=>{clearTimeout(timeout);resolve();});server.once('error',reject);});
  browser=await chromium.launch({headless:true,...(process.env.ATLANTICADOR_BROWSER_PATH?{executablePath:process.env.ATLANTICADOR_BROWSER_PATH}:{})});
  const page=await browser.newPage({viewport:{width:1440,height:950}});page.on('pageerror',error=>errors.push(error.message));
- await page.route(/https:\/\/.*(?:opentopomap|openstreetmap)\.org\/.*\.png/,route=>route.abort());
+ const tileReferers=[];
+ await page.route(/https:\/\/.*(?:opentopomap|openstreetmap)\.org\/.*\.png/,async route=>{tileReferers.push((await route.request().allHeaders()).referer);await route.abort();});
  assert.equal((await page.request.get(`http://127.0.0.1:${port}/api/kmz/azul`)).status(),401);pass('KMZ não disponível sem login');
  await page.goto(`http://127.0.0.1:${port}`);assert(await page.locator('#login-form').isVisible());
  await loginEditor(page,port);await page.goto(`http://127.0.0.1:${port}/mapa`);
  await page.waitForFunction(()=>window.atlanticador?.getState().features.length===2);await page.selectOption('#basemap','none');
  assert.equal(await page.locator('.modes button:disabled').count(),4);assert.match(await page.locator('#user-name').textContent(),/TESTE/);pass('sessão real e quatro modos visíveis e inativos');
+ assert(tileReferers.length>0);assert(tileReferers.every(value=>value===`http://127.0.0.1:${port}/`));pass('referência válida enviada aos mapas, sem divulgar o caminho da página');
  assert.match(await page.locator('#sync-status').textContent(),/271435OUT2026/);pass('dois KMZ carregados e GDH de Brasília');
  await page.locator('[data-party=azul]').click();assert.equal(await page.locator('#layer-tree > .node-item').count(),1);
  await page.locator('[data-party=vermelho]').click();assert.equal(await page.locator('#layer-tree > .node-item').count(),1);

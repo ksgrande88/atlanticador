@@ -61,7 +61,7 @@ function schedule(){if(frame)return;frame=requestAnimationFrame(()=>{frame=null;
 function changeBase(){
  const generation=++baseGeneration;if(baseLayer)map.removeLayer(baseLayer);if($('basemap').value==='none')return;
  const topo=$('basemap').value==='topo';
- baseLayer=L.tileLayer(topo?'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png':'https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxNativeZoom:topo?17:19,maxZoom:19,attribution:topo?'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · SRTM | <a href="https://opentopomap.org/">OpenTopoMap</a> (CC-BY-SA)':'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+ baseLayer=L.tileLayer(topo?'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png':'https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxNativeZoom:topo?17:19,maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:topo?'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · SRTM | <a href="https://opentopomap.org/">OpenTopoMap</a> (CC-BY-SA)':'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
  let errors=0;baseLayer.on('tileerror',()=>{if(generation===baseGeneration&&++errors===4)notice('Mapa-base indisponível. Tente Ruas ou Sem base; o editor continua acessível.');});
 }
 function fit(){const points=[];for(const f of scene().features){const n=layer(f.layerId);if(visibleNode(scene(),n))for(const v of verticesOf(f))points.push([v.coord[1],v.coord[0]]);}

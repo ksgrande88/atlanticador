@@ -253,7 +253,7 @@ function changeBase() {
   if($('basemap').value==='none')return;
   const topo=$('basemap').value==='topo';
   baseLayer=L.tileLayer(topo?'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png':'https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
-    maxNativeZoom:topo?17:19,maxZoom:19,attribution:topo?'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · SRTM | <a href="https://opentopomap.org/">OpenTopoMap</a> (CC-BY-SA)':'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+    maxNativeZoom:topo?17:19,maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:topo?'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · SRTM | <a href="https://opentopomap.org/">OpenTopoMap</a> (CC-BY-SA)':'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
 }
 $('basemap').onchange=changeBase;changeBase();
 function geo(value,lat) {const absolute=Math.abs(value),degrees=Math.floor(absolute),minutes=(absolute-degrees)*60;return `${degrees}°${minutes.toFixed(3).padStart(6,'0')}′${lat?(value<0?'S':'N'):(value<0?'W':'E')}`;}

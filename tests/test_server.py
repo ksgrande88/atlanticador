@@ -117,6 +117,11 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(code,200)
         self.assertEqual(self.request('/api/kmz/azul',cookie=cookie,headers={'If-None-Match':headers['ETag']})[0],304)
 
+    def test_referrer_policy_sends_origin_to_tile_providers(self):
+        code,headers,_=self.request('/')
+        self.assertEqual(code,200)
+        self.assertEqual(headers['Referrer-Policy'],'strict-origin-when-cross-origin')
+
     def test_external_entities_rejected(self):
         output=io.BytesIO()
         with zipfile.ZipFile(output,'w') as archive:archive.writestr('doc.kml','<!DOCTYPE kml [<!ENTITY x SYSTEM "file:///etc/passwd">]><kml/>')
