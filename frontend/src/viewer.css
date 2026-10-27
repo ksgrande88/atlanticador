@@ -95,3 +95,43 @@ input[type=search],#layer-name{width:100%;min-height:34px;padding:6px 10px;borde
 }
 
 .map-grid.overview line,.map-grid.overview polyline{stroke-width:.8;opacity:.45}
+
+/* Compact status bar and separate transparency for banners versus the working tree. */
+:root {
+ --footer-height:36px;
+ --banner-fill:linear-gradient(45deg,rgba(255,0,0,.35) 0%,rgba(255,0,0,.35) 23%,rgba(112,116,124,.30) 43%,rgba(112,116,124,.30) 57%,rgba(24,43,76,.40) 78%,rgba(24,43,76,.40) 100%);
+ --working-panel-fill:linear-gradient(45deg,rgba(255,0,0,.88) 0%,rgba(255,0,0,.88) 23%,rgba(112,116,124,.92) 43%,rgba(112,116,124,.92) 57%,rgba(24,43,76,.94) 78%,rgba(24,43,76,.94) 100%);
+}
+.masthead,.map-footer {background:var(--banner-fill)!important}
+.layers-panel {background:var(--working-panel-fill)!important;backdrop-filter:blur(8px)}
+.map-controls {display:flex;flex-direction:column;align-items:center;gap:10px;width:49px;right:64px;top:38px}
+.navigation-shell {order:initial}
+.map-footer {height:var(--footer-height);display:grid;grid-template-columns:minmax(0,1fr) max-content minmax(0,1fr);justify-content:stretch;align-items:center;align-content:center;gap:12px;padding:3px 12px}
+.footer-options {display:flex;align-items:center;gap:9px;min-width:0;justify-self:start;white-space:nowrap}
+.footer-options label {font-size:10px}
+.footer-options .grid-toggle {grid-column:auto;width:62px;min-width:62px;height:25px;font-size:9px}
+.footer-options .grid-toggle::before {width:27px;height:19px}
+.footer-options .grid-toggle.is-geographic::before {transform:translateX(29px)}
+.footer-options .grid-modes {grid-column:auto;padding:2px;gap:1px;height:26px;width:95px;box-shadow:none}
+.footer-options .grid-modes button {padding:3px 4px;font-size:9px}
+.map-footer #coordinates {grid-row:1;grid-column:2;justify-self:center;gap:8px;min-width:58ch;font-size:10px}
+.map-footer #sync-status {grid-row:1;grid-column:3;justify-self:end;max-width:100%;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4;font-size:9px}
+.map-footer #visible-count {display:none}
+@media(max-width:1100px) and (min-width:901px) {
+ .map-footer {padding-inline:8px;gap:8px}
+ .footer-options {gap:5px}
+ .footer-options label,.map-footer #coordinates {font-size:9px}
+ .footer-options select {max-width:65px;font-size:9px}
+ .map-footer #sync-status {font-size:8px}
+}
+@media(max-width:900px) {
+ :root {--footer-height:72px}
+ .map-footer {grid-template-columns:minmax(0,1fr);grid-template-rows:26px 16px 13px;gap:2px;padding:4px 8px;justify-items:center}
+ .footer-options {grid-column:1;grid-row:1;justify-self:center;gap:6px}
+ .footer-options label {font-size:9px}
+ .footer-options select {font-size:9px;max-width:73px}
+ .map-footer #coordinates {grid-column:1;grid-row:2;grid-template-columns:28ch 29ch;min-width:58ch;gap:6px;font-size:9px;white-space:nowrap;justify-self:center}
+ .map-footer #coordinates span {font-size:inherit}
+ .map-footer #sync-status {grid-column:1;grid-row:3;justify-self:center;text-align:center;width:100%;font-size:8px}
+ .map-controls {display:flex;flex-direction:column;width:45px;right:64px;top:36px;gap:8px}
+}

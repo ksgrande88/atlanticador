@@ -73,3 +73,9 @@ npm test
 ```
 
 Os fluxos antigos de navegador continuam disponíveis por `npm run test:browser`, usando Playwright e as variáveis de runtime documentadas nos próprios testes.
+
+## Ajuste de largura na Logística Azul
+
+A fonte Azul possui 23 linhas em Logística com largura KML 100 (por exemplo, Limite ZA–ZI, EPT e EAT), enquanto as outras 34 linhas dessa camada usam 5. Na visualização, o Atlanticador limita essas larguras a 5. O KMZ e a largura original continuam preservados; a correção se aplica somente à apresentação da Logística Azul.
+
+No desktop, o rodapé usa uma linha: Mapa Base e controles UTM/GEO/grade à esquerda, coordenadas ao centro e sincronização à direita. Em telas pequenas, as informações se distribuem em linhas para permanecerem legíveis. O zoom fica acima dos controles de rotação, na coluna direita, com margem para as coordenadas da borda. Banners usam menor opacidade, e Camadas usa maior opacidade.

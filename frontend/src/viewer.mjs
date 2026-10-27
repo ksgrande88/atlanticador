@@ -1,3 +1,4 @@
+import {displayStyle} from './viewer-style.mjs';
 import {Renderer, svg} from './renderer.mjs';
 import {LayerTree, moveLayers, setLayerVisibility, ungroupLayers} from './layer-tree.mjs';
 import {groupNodes, stepNode, children, nodeIdsBelow, verticesOf, visibleNode, safeName} from './scene.mjs';
@@ -65,7 +66,7 @@ function displayScene() {
     const result = node.name.toLocaleLowerCase().includes(query) || match(nodes.get(node.parent));
     matches.set(node.id, result); return result;
   }
-  return {...scene,nodes:scene.nodes.map(node => ({...node,
+  return {...scene,nodes:scene.nodes.map(node => ({...node,style:displayStyle(node),
     visible:node.visible && (!node.branch || activeParty === 'direx' || node.branch === activeParty)
       && (!query || node.type === 'group' || match(node))}))};
 }
@@ -134,7 +135,7 @@ function stableScene(input,party) {
   function path(node){const parent=lookup.get(node.parent);return (parent?path(parent)+'/':'')+node.name;}
   const hash=text=>{let h=2166136261;for(const c of text)h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0).toString(36);};
   for(const n of input.nodes){const key=path(n)+'|'+n.type,ordinal=duplicates.get(key)||0;duplicates.set(key,ordinal+1);ids.set(n.id,`${party}-${hash(key)}-${ordinal}`);}
-  const nodes=input.nodes.map(n=>({...n,id:ids.get(n.id),parent:n.parent?ids.get(n.parent):'branch-'+party}));
+  const nodes=input.nodes.map(n=>({...n,id:ids.get(n.id),parent:n.parent?ids.get(n.parent):'branch-'+party,kmzParty:party,kmzPath:path(n)}));
   const features=input.features.map((f,index)=>{const vmap=new Map(verticesOf(f).map((v,i)=>[v.id,`${party}-f${index}-v${i}`]));const vertex=v=>({id:vmap.get(v.id),coord:v.coord});return {...f,id:`${party}-f${index}`,layerId:ids.get(f.layerId),
     ...(f.rings?{rings:f.rings.map(r=>r.map(vertex))}:{vertices:f.vertices.map(vertex)}),
     badges:Object.fromEntries(Object.entries(f.badges||{}).map(([id,c])=>[vmap.get(id),c]))};});
