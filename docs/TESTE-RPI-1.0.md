@@ -92,7 +92,7 @@ Ao lado de Tamanho, a barra Transparência varia de 0% (aparência original) a 1
 
 ## Dispersão de símbolos sobrepostos
 
-Ao clicar em símbolos próximos ou sobrepostos, eles se abrem em estrela, com linhas de ligação às posições originais. Grupos maiores usam disposição em espiral e se ajustam à área disponível. Clicar em um símbolo aberto mostra seu nome; clicar no mapa, pressionar Esc, mover o mapa ou mudar as camadas recolhe a dispersão. Somente a posição gráfica temporária é alterada: as coordenadas originais e o KMZ permanecem iguais.
+Ao clicar em símbolos próximos ou sobrepostos, eles se abrem em estrela, com linhas de ligação às posições originais. Todos os grupos usam setores iguais de 360°/N e se ajustam à área disponível. Clicar em um símbolo aberto mostra seu nome; clicar no mapa, pressionar Esc, mover o mapa ou mudar as camadas recolhe a dispersão. Somente a posição gráfica temporária é alterada: as coordenadas originais e o KMZ permanecem iguais.
 
 A escala gráfica usa três segmentos em preto e branco e o mesmo fundo dos botões de navegação.
 
@@ -109,3 +109,9 @@ Referência consultada: apresentação “Apres Regra do Jogo 2026 (versão para
 O slide associa 29 e 30 OUT reais às mesmas datas no jogo, faz pausa de 31 OUT a 2 NOV e associa 3, 4 e 5 NOV reais a 31 OUT, 1 e 2 NOV no jogo. O banner segue as referências do slide: 29 OUT = X−2; 30 OUT = X−1; 3 NOV = X+1; 4 NOV = X+2; 5 NOV = X+3. O “X figurado” em 2 NOV não é uma jornada de jogo e permanece na pausa. Antes das jornadas aparece “Pré-jogo”, durante a pausa “Pausa” e depois “Encerrado”. Datas e horários seguem Brasília; a página atualiza o relógio a cada segundo e ao voltar à aba.
 
 Conforme orientação do usuário, nas jornadas ativas a Hora no Jogo permanece 00:00 antes das 08h reais. De 08h até antes de 16h, cada minuto real equivale a três minutos de jogo: 08h → 00h, 09h → 03h, 12h → 12h e 15h → 21h. Às 16h volta a 00:00, permanecendo assim fora da jornada. Nos dias sem jornada prevista permanece 00:00.
+
+## Direção das feições na estrela e aviso
+
+O dispersor calcula o ponto médio das coordenadas de tela originais e ordena as feições pela direção em relação a ele. As posições expandidas dividem o círculo em setores de 360°/N. A associação preserva a ordem angular e escolhe a rotação com menor comprimento total das ligações; pares que ainda se cruzem por distâncias diferentes ou ajuste às bordas são trocados quando isso encurta as ligações. Em posições exatamente coincidentes, a chave da feição resolve os empates de forma estável. Isso não altera posições nem atributos dos KMZ.
+
+O aviso fica à esquerda da escala, no canto inferior direito. Avisos de dispersão e nomes de feições abertas desaparecem após três segundos ou imediatamente ao recolher a estrela. Mensagens de erro mantêm sua duração própria e não são apagadas pelo recolhimento.

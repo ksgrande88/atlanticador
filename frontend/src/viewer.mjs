@@ -63,9 +63,10 @@ function readPreference(key, fallback) {
 function writePreference(key, value) {
   try { localStorage.setItem(storagePrefix + key, JSON.stringify(value)); } catch { /* Session still works without storage. */ }
 }
-function notify(message) {
+function notify(message, {spider=false}={}) {
   $('notice').textContent = message; $('notice').hidden = false;
-  clearTimeout(noticeTimer); noticeTimer = setTimeout(() => $('notice').hidden = true, 6500);
+  $('notice').dataset.kind=spider?'spider':'general';
+  clearTimeout(noticeTimer); noticeTimer = setTimeout(() => $('notice').hidden = true, spider?3000:6500);
 }
 function branch(id, target = scene) {
   const nodes = new Map(target.nodes.map(n => [n.id,n])); let node = nodes.get(id), seen = new Set();
@@ -340,7 +341,10 @@ function updateScale() {
   $('scale-one').textContent=Number((segment/divisor).toPrecision(3));$('scale-two').textContent=Number((segment*2/divisor).toPrecision(3));$('scale-three').textContent=Number((segment*3/divisor).toPrecision(3));$('scale-unit').textContent=unit;
   $('scale-track').style.width=(width*segment*3/max)+'px';$('graphic-scale').style.width='auto';
 }
-function closeSpider(){if(spiderPositions.size){spiderPositions=new Map();schedule();}}
+function closeSpider(){
+  if($('notice').dataset.kind==='spider'){clearTimeout(noticeTimer);$('notice').hidden=true;}
+  if(spiderPositions.size){spiderPositions=new Map();schedule();}
+}
 function disperse(event){
   if(featureOpacity<=0)return;
   const keyboard=event.type==='keydown';
@@ -361,7 +365,7 @@ function disperse(event){
   if(!key)return;
   if(spiderPositions.has(key)){
     event.preventDefault();event.stopPropagation();
-    const feature=scene.features.find(f=>f.id===key.slice(0,key.indexOf('/')));if(feature)notify(feature.name);return;
+    const feature=scene.features.find(f=>f.id===key.slice(0,key.indexOf('/')));if(feature)notify(feature.name,{spider:true});return;
   }
   const points=symbols.map(n=>({key:n.dataset.pointKey,x:Number(n.dataset.originX),y:Number(n.dataset.originY),width:Number(n.dataset.pointWidth),height:Number(n.dataset.pointHeight),opacity:Number(n.dataset.pointOpacity)}));
   const group=overlappingPoints(points,key);
@@ -371,7 +375,7 @@ function disperse(event){
   const size=map.getSize(),mapRect=map.getContainer().getBoundingClientRect();
   const left=$('layers-panel').classList.contains('is-open')?Math.min(size.x-140,$('layers-panel').getBoundingClientRect().right-mapRect.left+18):18;
   spiderPositions=spiderLayout(group,{width:size.x,height:size.y,left:Math.max(18,left),right:110,top:34,bottom:32});
-  schedule();notify(`${group.length} feições dispersas. Clique no mapa para recolher.`);
+  schedule();notify(`${group.length} feições dispersas. Clique no mapa para recolher.`,{spider:true});
 }
 map.getContainer().addEventListener('click',disperse,true);
 root.addEventListener('keydown',disperse);
