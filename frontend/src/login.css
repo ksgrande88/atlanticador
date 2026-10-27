@@ -1,26 +1,36 @@
+/* Background, side emblems and metal/card finishes match the published Card-DIREx. */
 *{box-sizing:border-box}
 html{min-height:100%;background:#0b1426}
-body{margin:0;min-height:100svh;display:grid;place-items:center;padding:36px 130px;color:#f3f4f8;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;isolation:isolate}
+body{display:flow-root;margin:0;min-height:100svh;color:#f3f4f8;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;isolation:isolate}
 body::before,body::after{content:"";position:fixed;inset:0;pointer-events:none}
 body::before{z-index:-2;background:url("../assets/login/fundo-direx.webp") center/cover no-repeat}
-body::after{z-index:-1;background:#07101c66}
-.login-card{position:relative;width:min(540px,100%);padding:38px 38px 30px;border:6px solid transparent;border-radius:44px;background:linear-gradient(45deg,rgba(255,0,0,.65) 0%,rgba(255,0,0,.65) 23%,rgba(112,116,124,.57) 43%,rgba(112,116,124,.57) 57%,rgba(24,43,76,.69) 78%) padding-box;box-shadow:0 22px 65px #0008,0 2px 12px #0007}
-.login-card::before,button::before{content:"";position:absolute;pointer-events:none;border-radius:inherit;background:linear-gradient(135deg,#fdfefe 0%,#a7b1c1 10%,#4d596d 18%,#e5eaf3 27%,#fff 35%,#8995a9 44%,#dfe5ef 52%,#fdfefe 59%,#68768d 70%,#c7d0df 82%,#fff 91%,#8490a6 100%);mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude}
+body::after{z-index:-1;background:#07101c40}
+.login-card{width:min(540px,calc(100% - 40px));margin:24px auto;padding:20px 34px 18px;position:relative;border:6px solid transparent;border-radius:44px;background:linear-gradient(45deg,rgba(255,0,0,.65) 0%,rgba(255,0,0,.65) 23%,rgba(112,116,124,.57) 43%,rgba(112,116,124,.57) 57%,rgba(24,43,76,.69) 78%,rgba(24,43,76,.69) 100%) padding-box;box-shadow:0 22px 65px #0008,0 2px 12px #0007}
+.login-card::before,button::before{content:"";position:absolute;pointer-events:none;border-radius:inherit;background:linear-gradient(135deg,#fdfefe 0%,#a7b1c1 10%,#4d596d 18%,#e5eaf3 27%,#ffffff 35%,#8995a9 44%,#dfe5ef 52%,#fdfefe 59%,#68768d 70%,#c7d0df 82%,#fff 91%,#8490a6 100%);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
 .login-card::before{inset:-6px;padding:6px}
-header{text-align:center}.brand-symbol{width:72px;height:72px;color:#e0e4ee;filter:drop-shadow(0 2px 4px #0008)}
-h1{font-size:clamp(24px,3.4vw,36px);letter-spacing:3px;font-weight:500;margin:22px 0 12px}
-.subtitle{font-size:14px;line-height:1.8;letter-spacing:.5px;margin:0;color:#e0e4ee;text-wrap:balance}
-.heading-rule{height:1px;background:linear-gradient(90deg,transparent,#d9dfed99,transparent);margin:26px 0}
-form{display:grid;gap:10px}label{font-size:16px;text-shadow:0 1px 3px #0008}
-input{width:100%;min-height:52px;margin-bottom:10px;padding:12px 15px;border:1px solid #d8deeb80;border-radius:12px;background:#0b1426b3;color:#fff;font:inherit;box-shadow:inset 0 2px 5px #0003}
+header{text-align:center}
+.brand-symbol.direx-logo{display:block;width:210px;max-width:85%;height:235px;margin:0 auto;object-fit:contain}
+h1{font-size:40px;line-height:1.2;letter-spacing:3px;font-weight:500;margin:8px 0 6px}
+.subtitle{font-size:14.4px;letter-spacing:.5px;line-height:1.8;color:#e0e4ee;margin:0 0 12px;text-wrap:balance}
+.heading-rule{height:1px;background:linear-gradient(90deg,transparent,#d9dfed99,transparent);margin:0 0 12px}
+form{display:grid;gap:5px}
+label{font-size:15px;line-height:1.3;text-shadow:0 1px 3px #0008}
+input{width:100%;min-width:0;height:42px;margin:0 0 3px;padding:8px 12px;border:1px solid #d8deeb80;border-radius:12px;background:#0b1426b3;color:#fff;font:inherit;box-shadow:inset 0 2px 5px #0003}
 input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:4px}
-button{position:relative;min-height:54px;margin-top:6px;border:0;border-radius:15px;background:linear-gradient(135deg,#122341cf,#262631cf 52%,#5c0e18cf);color:#fff;font:inherit;font-size:18px;cursor:pointer;box-shadow:0 3px 9px #0005,inset 0 1px #ffffff30}
-button::before{inset:0;padding:2px}button:hover{background:#142347}button:active{transform:translateY(1px)}
-.password-help{display:block;width:fit-content;margin:24px auto 0;color:#edf0f6;font-size:14px;text-underline-offset:4px;line-height:1.6}.password-help:hover{color:white}
-#login-status{margin:8px 0 0;font-size:14px;line-height:1.6;text-align:center}
-.schools{position:fixed;top:24px;bottom:24px;display:grid;grid-template-rows:repeat(3,minmax(0,1fr));align-items:center;gap:12px;width:100px;pointer-events:none}
-.schools.left{right:calc(50% + 320px)}.schools.right{left:calc(50% + 320px)}.school{margin:0;text-align:center}.school img{display:block;object-fit:contain;width:100%;height:120px;max-height:19vh;filter:drop-shadow(0 4px 7px #0008)}.school figcaption{font-size:11px;letter-spacing:1px;margin-top:8px}
-@media(max-width:900px){body{padding:28px 86px}.schools{width:58px}.schools.left{right:auto;left:12px}.schools.right{left:auto;right:12px}.school img{height:82px}}
-@media(max-width:580px){body{padding:28px 20px}.schools{display:none}.login-card{padding:30px 22px 26px;border-radius:30px}h1{font-size:clamp(22px,6.2vw,32px);letter-spacing:2px}.brand-symbol{width:62px;height:62px}.subtitle{font-size:13px}}
-
-.brand-symbol.direx-logo{width:140px;height:156px;object-fit:contain}@media(max-width:580px){.brand-symbol.direx-logo{width:110px;height:123px}}
+button{position:relative;min-height:44px;margin-top:3px;border:3px solid transparent;border-radius:15px;background:linear-gradient(135deg,rgba(18,35,65,.49),rgba(38,38,49,.49) 52%,rgba(92,14,24,.49)) padding-box;color:#fff;font:inherit;font-size:18px;font-weight:400;text-shadow:0 1px 3px #0008;cursor:pointer;box-shadow:0 3px 9px #0005,inset 0 1px #ffffff30}
+button::before{inset:-3px;padding:3px}button:hover{background:linear-gradient(135deg,rgba(18,35,65,.60),rgba(38,38,49,.60) 52%,rgba(92,14,24,.60)) padding-box}button:active{transform:translateY(1px)}button:disabled{cursor:wait;opacity:.7}
+.password-help{display:block;width:fit-content;max-width:100%;margin:12px auto 0;color:#f0f2f8;font-size:14px;text-underline-offset:4px;line-height:1.5}.password-help:hover{color:white}
+#login-status{margin:3px 0 0;font-size:13px;line-height:1.4;text-align:center;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+/* These dimensions and breakpoints are the card's own side-emblem layout. */
+.schools{position:fixed;top:24px;bottom:24px;display:grid;grid-template-rows:repeat(3,minmax(0,1fr));align-items:center;gap:12px;width:118px;pointer-events:none}
+.schools.left{right:calc(50% + 320px)}.schools.right{left:calc(50% + 320px)}
+.school{margin:0;text-align:center}.school img{display:block;object-fit:contain;width:100%;height:130px;max-height:19vh;filter:drop-shadow(0 4px 7px #0008)}
+@media(max-width:900px){.login-card{width:min(520px,calc(100% - 154px));padding-left:24px;padding-right:24px}.schools{width:62px;top:18px;bottom:18px;gap:8px}.schools.left{right:auto;left:8px}.schools.right{left:auto;right:8px}.school img{height:85px}h1{font-size:clamp(24px,4.4vw,40px)}}
+@media(max-width:480px){.login-card{width:calc(100% - 112px);margin:18px auto;border-radius:30px;padding:16px 15px}.schools{width:43px;top:14px;bottom:14px;gap:6px}.schools.left{left:5px}.schools.right{right:5px}.school img{height:64px}.brand-symbol.direx-logo{width:150px;height:170px}h1{font-size:clamp(17px,5.6vw,26px);letter-spacing:1px}.subtitle{font-size:12px;letter-spacing:.5px;line-height:1.5}label{font-size:14px}.password-help{font-size:12px}}
+/* Reduce only the central panel when browser chrome/display scaling leaves less height. */
+@media(max-height:780px){.login-card{margin-top:12px;margin-bottom:12px;padding-top:14px;padding-bottom:14px}.brand-symbol.direx-logo{width:180px;height:202px}.subtitle{margin-bottom:8px}.heading-rule{margin-bottom:9px}.password-help{margin-top:9px}}
+@media(max-height:660px){.login-card{margin-top:10px;margin-bottom:10px;padding-top:10px;padding-bottom:10px}.brand-symbol.direx-logo{width:150px;height:168px}h1{font-size:32px;margin-top:5px;margin-bottom:4px}.subtitle{font-size:12px;line-height:1.5;margin-bottom:7px}.heading-rule{margin-bottom:7px}form{gap:4px}input{height:40px;margin-bottom:2px}button{min-height:40px;margin-top:2px;font-size:16px}.password-help{margin-top:8px;font-size:12px}}
+@media(max-width:480px) and (max-height:780px){.brand-symbol.direx-logo{width:140px;height:157px}h1{font-size:clamp(17px,5.6vw,26px)}}
+@media(max-height:540px){.brand-symbol.direx-logo{width:110px;height:123px}.login-card{margin-top:8px;margin-bottom:8px}h1{font-size:28px}.subtitle{font-size:11px}}
+@media(max-width:480px) and (max-height:540px){h1{font-size:clamp(17px,5.6vw,24px)}}

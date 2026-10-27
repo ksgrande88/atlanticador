@@ -121,3 +121,11 @@ O aviso fica à esquerda da escala, no canto inferior direito. Avisos de dispers
 A camada SVG de feições e as linhas da grade acompanham a transição do Leaflet (250 ms, com a mesma curva de aceleração). A animação transforma o desenho já existente; não reconstrói todas as feições a cada quadro. No término, as posições são redesenhadas na projeção final e os símbolos retomam seu tamanho de tela original. Durante a transição, o desenho completo aumenta ou diminui temporariamente. As coordenadas nas bordas e a interface permanecem fixas. Funciona também com o mapa girado e com “Sem base”. O zoom continua recolhendo a estrela. Os KMZ e suas coordenadas não são alterados.
 
 Validação: a medição em navegador confirmou posições intermediárias durante o zoom e restauração do tamanho dos ícones; os 24 fluxos de visualização passaram. O desempenho com os KMZ completos no Raspberry ainda depende de conferência no aparelho.
+
+## Login fiel ao Card-DIREx e compacto
+
+O login usa os mesmos arquivos de fundo e emblemas do card publicado (identidade dos oito arquivos conferida byte a byte), a mesma camada de escurecimento #07101c40, as mesmas dimensões/posições responsivas dos seis emblemas laterais e o mesmo degradê, transparência, sombra e borda metálica do painel central. Os emblemas laterais permanecem visíveis no celular, como no card. O botão Entrar usa o acabamento dos botões do card.
+
+Somente o conteúdo central é compactado: margens entre título, subtítulo, campos, botão e ajuda são menores, e o emblema central se adapta à altura útil do navegador. Não há bloqueio artificial da rolagem: o conteúdo efetivamente cabe nas resoluções conferidas. Em telas ainda menores ou com ampliação adicional, a página continua permitindo acesso ao restante do conteúdo.
+
+Validação em navegador: 1920×1080, 1366×768, 1366×650, 1280×600, 1093×550, 1093×530, 390×760, 360×640 e 320×568, incluindo a mensagem de erro e a autenticação. Comparação com o card publicado confirmou composição externa e acabamento em desktop, tablet e celular. Executar tests/login-browser-check.mjs com o ambiente de Playwright; ATLANTICADOR_CARD_REFERENCE pode apontar para uma cópia HTML do card para repetir a comparação visual de propriedades e posições.
