@@ -3,7 +3,7 @@ export function overlappingPoints(points, key) {
   const eligible=points.filter(p=>p.visible!==false&&(p.opacity??1)>0&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.width>0&&p.height>0);
   const target=eligible.find(p=>p.key===key);
   if(!target)return [];
-  return eligible.filter(p=>Math.abs(p.x-target.x)<=(p.width+target.width)/2+6&&Math.abs(p.y-target.y)<=(p.height+target.height)/2+6);
+  return eligible.filter(p=>Math.abs(p.x-target.x)<=Math.max(32,(p.width+target.width)/2+8)&&Math.abs(p.y-target.y)<=Math.max(32,(p.height+target.height)/2+8));
 }
 
 export function spiderLayout(points,{width,height,left=18,right=18,top=34,bottom=30}) {

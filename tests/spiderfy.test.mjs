@@ -22,3 +22,8 @@ test('grupos grandes se distribuem em espiral com identidades preservadas',()=>{
  assert.equal(layout.size,40);assert.deepEqual([...layout.keys()],points.map(p=>p.key));assert([...layout.values()].every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)));
  assert.equal(spiderLayout([point('unico')],{width:500,height:400}).size,0);
 });
+
+test('símbolos pequenos próximos também são dispersos',()=>{
+ const points=[point('a',100,100,10,10),point('b',126,100,10,10),point('longe',180,100,10,10)];
+ assert.deepEqual(overlappingPoints(points,'a').map(p=>p.key),['a','b']);
+});

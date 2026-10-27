@@ -78,11 +78,18 @@ try{
  await page.locator('#feature-size').focus();await page.keyboard.press('End');await page.reload();await page.waitForFunction(()=>window.atlanticador?.getState().features.length===2);assert.equal(await page.evaluate(()=>window.atlanticador.getFeatureScale()),1);assert.equal(await page.evaluate(()=>window.atlanticador.getFeatureOpacity()),1);await page.selectOption('#basemap','none');pass('recarregar restaura 100% sem gravar a ampliação');
  await page.evaluate(()=>window.atlanticador.setView([-22,-43.1],7));await page.waitForTimeout(400);
  const unmodified=await page.evaluate(()=>window.atlanticador.getState());
- await page.locator('#vector-scene .point-symbol').first().click();await page.waitForTimeout(100);
+ const pointClick=await page.locator('#vector-scene .point-symbol').first().evaluate(node=>{
+  const box=node.getBoundingClientRect(),root=document.getElementById('vector-scene'),cover=document.createElementNS('http://www.w3.org/2000/svg','rect');
+  cover.setAttribute('x',Number(node.dataset.originX)-30);cover.setAttribute('y',Number(node.dataset.originY)-30);cover.setAttribute('width','60');cover.setAttribute('height','60');cover.setAttribute('fill','#eee');cover.setAttribute('fill-opacity','.01');cover.setAttribute('pointer-events','all');cover.id='test-overlay';root.append(cover);
+  return {x:box.x+box.width/2,y:box.y+box.height/2};
+ });
+ assert.equal(await page.evaluate(p=>document.elementFromPoint(p.x,p.y).id,pointClick),'test-overlay');
+ await page.mouse.click(pointClick.x,pointClick.y);await page.waitForTimeout(100);
  assert.equal(await page.evaluate(()=>window.atlanticador.getSpiderCount()),2);assert.equal(await page.locator('.spider-expanded').count(),2);assert.equal(await page.locator('.spider-leg').count(),2);
  assert.deepEqual(await page.evaluate(()=>window.atlanticador.getState()),unmodified);assert.equal(await page.evaluate(()=>window.atlanticador.getZoom()),7);
  await page.locator('.spider-expanded .point-symbol').first().click();assert.equal(await page.evaluate(()=>window.atlanticador.getSpiderCount()),2);
- await page.locator('#map').click({position:{x:1000,y:500}});await page.waitForTimeout(100);assert.equal(await page.evaluate(()=>window.atlanticador.getSpiderCount()),0);assert.deepEqual(await page.evaluate(()=>window.atlanticador.getState()),unmodified);pass('símbolos próximos abrem em estrela e recolhem sem alterar coordenadas ou zoom');
+ await page.locator('#map').click({position:{x:1000,y:500}});await page.waitForTimeout(100);assert.equal(await page.evaluate(()=>window.atlanticador.getSpiderCount()),0);assert.deepEqual(await page.evaluate(()=>window.atlanticador.getState()),unmodified);pass('estrela funciona mesmo com outra feição sobre os símbolos, sem alterar coordenadas ou zoom');
+ const labelBox=await page.locator('.scene-label[data-point-key]').first().boundingBox();await page.mouse.click(labelBox.x+labelBox.width/2,labelBox.y+labelBox.height/2);await page.waitForTimeout(100);assert.equal(await page.evaluate(()=>window.atlanticador.getSpiderCount()),2);await page.keyboard.press('Escape');await page.waitForTimeout(100);assert.equal(await page.evaluate(()=>window.atlanticador.getSpiderCount()),0);pass('clicar no nome também abre a estrela e Esc recolhe');
  assert.equal(await page.locator('.scale-checker > span').count(),3);assert(await page.locator('#graphic-scale').evaluate(n=>getComputedStyle(n).backgroundImage.includes('linear-gradient')));pass('escala com três segmentos e fundo no tema dos botões');
  await page.locator('#layer-settings').click();await page.waitForTimeout(250);assert(await page.locator('#context-menu').isVisible());assert(await page.locator('#context-menu').evaluate(n=>n.scrollWidth<=n.clientWidth+1&&n.scrollHeight<=n.clientHeight+1));await page.keyboard.press('Escape');pass('engrenagem abre ações sem barras de rolagem');
  await page.locator('#close-layers').click();assert(await page.locator('#layers-panel').evaluate(n=>n.inert));await page.locator('#toggle-layers').click();

@@ -197,3 +197,5 @@ input[type=search],#layer-name{width:100%;min-height:34px;padding:6px 10px;borde
 .spider-leg,.spider-leg-halo{stroke-linecap:round}
 .spider-label{pointer-events:none;font-weight:600}
 .point-symbol{cursor:pointer}
+
+.scene-label[data-point-key]{pointer-events:visiblePainted;cursor:pointer}

@@ -95,3 +95,5 @@ Ao lado de Feições, a barra Transparência varia de 0% (aparência original) a
 Ao clicar em símbolos próximos ou sobrepostos, eles se abrem em estrela, com linhas de ligação às posições originais. Grupos maiores usam disposição em espiral e se ajustam à área disponível. Clicar em um símbolo aberto mostra seu nome; clicar no mapa, pressionar Esc, mover o mapa ou mudar as camadas recolhe a dispersão. Somente a posição gráfica temporária é alterada: as coordenadas originais e o KMZ permanecem iguais.
 
 A escala gráfica usa três segmentos em preto e branco e o mesmo fundo dos botões de navegação.
+
+A dispersão reconhece cliques nos símbolos e em seus nomes, mesmo quando uma linha ou outra feição intercepta o clique. Símbolos pequenos usam uma vizinhança mínima de 32 px para identificar agrupamentos próximos.

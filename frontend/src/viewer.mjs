@@ -328,21 +328,39 @@ function updateScale() {
 }
 function closeSpider(){if(spiderPositions.size){spiderPositions=new Map();schedule();}}
 function disperse(event){
-  const symbol=event.target.closest('.point-symbol');if(!symbol||featureOpacity<=0)return;
-  if(event.type==='keydown'&&!['Enter',' '].includes(event.key))return;
-  event.preventDefault();event.stopPropagation();
-  const key=symbol.dataset.pointKey;
-  if(spiderPositions.has(key)){const feature=scene.features.find(f=>f.id===symbol.dataset.fid);if(feature)notify(feature.name);return;}
-  const points=[...root.querySelectorAll('.point-symbol')].map(n=>({key:n.dataset.pointKey,x:Number(n.dataset.originX),y:Number(n.dataset.originY),width:Number(n.dataset.pointWidth),height:Number(n.dataset.pointHeight),opacity:Number(n.dataset.pointOpacity)}));
-  const group=overlappingPoints(points,key);closeSpider();
+  if(featureOpacity<=0)return;
+  const keyboard=event.type==='keydown';
+  if(keyboard&&!['Enter',' '].includes(event.key))return;
+  const symbols=[...root.querySelectorAll('.point-symbol')].filter(n=>Number(n.dataset.pointOpacity)>0);
+  const symbolKeys=new Set(symbols.map(n=>n.dataset.pointKey));
+  const direct=event.target.closest('[data-point-key]');
+  let key=direct&&root.contains(direct)?direct.dataset.pointKey:null;
+  if(!key&&!keyboard){
+    // SVG polygons, hit paths, and labels can lie above the actual image.
+    // Capture the physical map click and resolve the nearby visible symbol underneath.
+    const candidates=[...symbols,...root.querySelectorAll('.scene-label[data-point-key]')].map(node=>{
+      const box=node.getBoundingClientRect(),padding=node.classList.contains('scene-label')?5:9;
+      return {key:node.dataset.pointKey,box,padding,distance:Math.hypot(event.clientX-(box.left+box.width/2),event.clientY-(box.top+box.height/2))};
+    }).filter(p=>symbolKeys.has(p.key)&&event.clientX>=p.box.left-p.padding&&event.clientX<=p.box.right+p.padding&&event.clientY>=p.box.top-p.padding&&event.clientY<=p.box.bottom+p.padding).sort((a,b)=>a.distance-b.distance);
+    key=candidates[0]?.key;
+  }
+  if(!key)return;
+  if(spiderPositions.has(key)){
+    event.preventDefault();event.stopPropagation();
+    const feature=scene.features.find(f=>f.id===key.slice(0,key.indexOf('/')));if(feature)notify(feature.name);return;
+  }
+  const points=symbols.map(n=>({key:n.dataset.pointKey,x:Number(n.dataset.originX),y:Number(n.dataset.originY),width:Number(n.dataset.pointWidth),height:Number(n.dataset.pointHeight),opacity:Number(n.dataset.pointOpacity)}));
+  const group=overlappingPoints(points,key);
   if(group.length<2)return;
+  event.preventDefault();event.stopPropagation();closeSpider();
   if(innerWidth<800&&$('layers-panel').classList.contains('is-open'))setPanel(false);
   const size=map.getSize(),mapRect=map.getContainer().getBoundingClientRect();
   const left=$('layers-panel').classList.contains('is-open')?Math.min(size.x-140,$('layers-panel').getBoundingClientRect().right-mapRect.left+18):18;
   spiderPositions=spiderLayout(group,{width:size.x,height:size.y,left:Math.max(18,left),right:110,top:34,bottom:32});
   schedule();notify(`${group.length} feições dispersas. Clique no mapa para recolher.`);
 }
-root.addEventListener('click',disperse);root.addEventListener('keydown',disperse);
+map.getContainer().addEventListener('click',disperse,true);
+root.addEventListener('keydown',disperse);
 map.on('click movestart zoomstart rotate resize',closeSpider);
 map.on('move zoom rotate resize',schedule);
 addEventListener('resize',()=>map.invalidateSize());
