@@ -35,6 +35,7 @@ const renderer = new Renderer(map, root, overlay);
 let scene = {version:2,nodes:[],features:[]}, activeParty = 'direx', selected = new Set(), tree;
 let sources = new Map(), remoteStatus = [], sourceErrors = new Map(), expanded = new Map();
 let frame, baseLayer, noticeTimer, fitted = false, menuTarget = null, menuTimer;
+let featureScale=1; // Temporary display magnification; never written to storage or the source scene.
 let gridVisibility = readPreference('grid-visibility', 'auto');
 if(!['on','off','auto'].includes(gridVisibility))gridVisibility='auto';
 let gridMode = readPreference('grid', 'utm'), local = readPreference('layers', {}), undoStack = [];
@@ -72,7 +73,7 @@ function displayScene() {
 }
 function render() {
   const view = displayScene();
-  renderer.render(view, {observer:'direx',selection:new Map(),editId:null,vertexMode:null,cullOffscreen:true});
+  renderer.render(view, {observer:'direx',selection:new Map(),editId:null,vertexMode:null,cullOffscreen:true,featureScale});
   root.querySelectorAll('title').forEach(title => { title.textContent = title.textContent.replace(' · rascunho local', ''); });
   $('visible-count').textContent = `${renderer.bounds.size} feições`;
   const zoom = map.getZoom(); $('zoom-slider').value = zoom;grid.classList.toggle('overview',zoom<=7);
@@ -276,6 +277,16 @@ $('grid-toggle').onclick=()=>{gridMode=gridMode==='utm'?'geographic':'utm';write
 function updateGridVisibility(){document.querySelectorAll('[data-grid-visibility]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.gridVisibility===gridVisibility)));}
 document.querySelectorAll('[data-grid-visibility]').forEach(button=>button.onclick=()=>{gridVisibility=button.dataset.gridVisibility;writePreference('grid-visibility',gridVisibility);updateGridVisibility();schedule();});
 updateGridVisibility();
+function setFeatureScale(percent){
+  const value=Math.min(300,Math.max(50,Math.round(Number(percent)/10)*10));
+  if(!Number.isFinite(value))return;
+  featureScale=value/100;$('feature-size').value=value;$('feature-size-value').value=value+'%';
+  $('feature-size-less').disabled=value<=50;$('feature-size-more').disabled=value>=300;schedule();
+}
+$('feature-size').oninput=()=>setFeatureScale($('feature-size').value);
+$('feature-size-less').onclick=()=>setFeatureScale(featureScale*100-10);
+$('feature-size-more').onclick=()=>setFeatureScale(featureScale*100+10);
+$('feature-size-reset').onclick=()=>setFeatureScale(100);
 function changeBase() {
   if(baseLayer)map.removeLayer(baseLayer);
   if($('basemap').value==='none')return;
@@ -304,5 +315,5 @@ map.on('move zoom rotate resize',schedule);
 addEventListener('resize',()=>map.invalidateSize());
 renderTree();schedule();poll();
 // Support diagnostics never include credentials, cookies or hashes.
-window.atlanticador={getState:()=>structuredClone(scene),getBearing:()=>map.getBearing(),getGrid:()=>gridMode,getGridVisibility:()=>gridVisibility,
+window.atlanticador={getState:()=>structuredClone(scene),getFeatureScale:()=>featureScale,getZoom:()=>map.getZoom(),getBearing:()=>map.getBearing(),getGrid:()=>gridMode,getGridVisibility:()=>gridVisibility,
   getSources:()=>remoteStatus.map(s=>({...s})),getUser:()=>({...session.user}),refreshSources:poll,setView:(center,zoom)=>map.setView(center,zoom)};

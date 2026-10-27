@@ -16,7 +16,7 @@ export class Renderer {
   imageURL(asset,color){let cache=this.assetCache.get(asset);if(!cache||cache.color!==color){cache={color,url:asset.type==='svg'?svgURL(asset,color):asset.data};this.assetCache.set(asset,cache);}return cache.url;}
   project=c=>{const p=this.map.latLngToContainerPoint([c[1],c[0]]);return {x:p.x,y:p.y};};
   unproject=p=>{const c=this.map.containerPointToLatLng([p.x,p.y]);return [c.lng,c.lat];};
-  render(scene,{observer,selection,editId,vertexMode,filter='',activeVertex,preview=[],cullOffscreen=false}){
+  render(scene,{observer,selection,editId,vertexMode,filter='',activeVertex,preview=[],cullOffscreen=false,featureScale=1}){
     this.bounds.clear();this.root.replaceChildren();this.overlay.replaceChildren();
     const defs=svg('defs');this.root.append(defs);const viewport=this.map.getSize();
     const layers=orderedLayers(scene).filter(n=>visibleNode(scene,n));
@@ -33,7 +33,7 @@ export class Renderer {
         if(layer.type==='point') {
           for(const v of f.vertices) {
             const anchor=this.project(v.coord),badge=this.project(f.badges[v.id]||v.coord);
-            const naturalWidth=s.sizeMode==='screen'?(s.screenSize??32)*s.size/6000:pixelSize(v.coord,s.size,this.map),w=layer.kml&&!(s.symbol==='image'&&s.image)?Math.min(naturalWidth,12):naturalWidth,h=w/(s.symbol==='image'&&s.image?s.image.ratio:s.symbol==='circle'?1:72/70);
+            const naturalWidth=s.sizeMode==='screen'?(s.screenSize??32)*s.size/6000:pixelSize(v.coord,s.size,this.map),w=(layer.kml&&!(s.symbol==='image'&&s.image)?Math.min(naturalWidth,12):naturalWidth)*featureScale,h=w/(s.symbol==='image'&&s.image?s.image.ratio:s.symbol==='circle'?1:72/70);
             const margin=Math.max(w,h)/2+32;if(cullOffscreen&&(w<=0||badge.x < -margin||badge.y < -margin||badge.x > viewport.x+margin||badge.y > viewport.y+margin))continue;
             const angle=(Number(s.rotation)+this.map.getBearing())*Math.PI/180;
             const corner=[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]].map(([x,y])=>({x:badge.x+x*Math.cos(angle)-y*Math.sin(angle),y:badge.y+x*Math.sin(angle)+y*Math.cos(angle)}));
@@ -58,7 +58,7 @@ export class Renderer {
               icon.innerHTML=symbolSVG(source,observer,{color:s.color,fill:base?.estimated?'#f3f3ee':s.fill});holder.append(icon);
             }
             group.append(holder);
-            if(w>22&&f.vertices.length===1&&s.labelScale!==0)group.append(svg('text',{x:badge.x,y:badge.y+h/2+12,'text-anchor':'middle',class:'scene-label',style:`font-size:${10*(s.labelScale??1)}px;fill:${s.labelColor||'#162638'};opacity:${s.labelOpacity??1}`},f.name));
+            if(w>22&&f.vertices.length===1&&s.labelScale!==0)group.append(svg('text',{x:badge.x,y:badge.y+h/2+12*featureScale,'text-anchor':'middle',class:'scene-label',style:`font-size:${10*(s.labelScale??1)*featureScale}px;fill:${s.labelColor||'#162638'};opacity:${s.labelOpacity??1}`},f.name));
             if(selected) this.overlay.append(svg('circle',{cx:badge.x,cy:badge.y,r:Math.max(w,h)/2+5,fill:'none',stroke:'#f3c879','stroke-width':1.5,'stroke-dasharray':'3 3','pointer-events':'none'}));
             if(editId===f.id&&vertexMode==='move')this.handle(anchor,f.id,v.id,'vertex');
           }

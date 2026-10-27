@@ -302,8 +302,8 @@ export function drawGeographicGrid(map, svg, {visibility='auto'}={}) {
     const zoom=Math.floor(map.getZoom());
     const minimumSpacing=zoom<=5?300:zoom===6?120:zoom===7?60:zoom===8?30:zoom===9?15:zoom===10?5:zoom===11?2:1;
     // Lines and border coordinates share the same positions. Zoom 5 is exactly 5 degrees.
-    const longitudeLabelSpacing=zoom===5?300:Math.max(minimumSpacing,chooseLabelSpacingMinutes(east-west));
-    const latitudeLabelSpacing=zoom===5?300:Math.max(minimumSpacing,chooseLabelSpacingMinutes(north-south));
+    const sharedSpacing=zoom===5?300:Math.max(minimumSpacing,Math.min(chooseLabelSpacingMinutes(east-west),chooseLabelSpacingMinutes(north-south)));
+    const longitudeLabelSpacing=sharedSpacing,latitudeLabelSpacing=sharedSpacing;
     const ns = 'http://www.w3.org/2000/svg'
     const labels = []
 

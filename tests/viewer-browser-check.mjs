@@ -10,8 +10,8 @@ const server=startEditorServer(port,directory=>{
  const cache=join(directory,'kmz-cache');mkdirSync(cache);
  writeFileSync(join(directory,'sources.json'),JSON.stringify({sources:[{id:'azul',name:'Azul'},{id:'vermelho',name:'Vermelho'}]}));
  for(const [id,offset] of [['azul',0],['vermelho',.2]]){
-  const kml=`<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${id}</name><Placemark><name>Ponto ${id}</name><Point><coordinates>${-43-offset},-22,0</coordinates></Point></Placemark></Document></kml>`;
-  const data=zip.zipSync({'doc.kml':zip.strToU8(kml)}),version=createHash('sha256').update(data).digest('hex');
+  const kml=`<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${id}</name><Style id="symbol"><IconStyle><color>ffcc7744</color><Icon><href>symbol.svg</href></Icon></IconStyle></Style><Placemark><name>Ponto ${id}</name><styleUrl>#symbol</styleUrl><Point><coordinates>${-43-offset},-22,0</coordinates></Point></Placemark></Document></kml>`;
+  const data=zip.zipSync({'doc.kml':zip.strToU8(kml),'symbol.svg':zip.strToU8('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect x="1" y="1" width="38" height="38" fill="#4477cc"/></svg>')}),version=createHash('sha256').update(data).digest('hex');
   writeFileSync(join(cache,`${id}-${version}.kmz`),data);
   writeFileSync(join(cache,id+'.json'),JSON.stringify({id,version,status:'ok',count:1,updated_at:'2026-10-27T17:35:00Z',checked_at:'2026-10-27T17:35:00Z',time_kind:'source'}));
  }
@@ -45,10 +45,10 @@ try{
  await page.locator('#search').hover();assert.equal(await page.locator('#coordinates').textContent(),reading);assert.equal((await page.locator('#coordinates').boundingBox()).width,coordinateBox.width);pass('coordenadas preservadas ao usar menus, sem recolhimento dos campos');
  await page.waitForTimeout(450);
  const header=await page.locator('.masthead').boundingBox(),panel=await page.locator('#layers-panel').boundingBox(),footer=await page.locator('.map-footer').boundingBox();
- assert.equal(header.height,53);assert(Math.abs(footer.y-(panel.y+panel.height)-8)<2);
+ assert.equal(header.height,53);assert(Math.abs(footer.y-(panel.y+panel.height)-8)<2);assert.equal(await page.locator('#layers-panel').evaluate(n=>parseFloat(getComputedStyle(n).borderLeftWidth)),4);
  const handle=await page.locator('#layer-resize').boundingBox();await page.mouse.move(handle.x+3,handle.y+30);await page.mouse.down();await page.mouse.move(handle.x+83,handle.y+30);await page.waitForTimeout(20);assert(Math.abs((await page.locator('#layers-panel').boundingBox()).width-panel.width-80)<3);await page.mouse.up();pass('painel até o rodapé e redimensionamento acompanha o ponteiro');
- const controls=await page.locator('.map-controls').boundingBox(),zoom=await page.locator('.zoom-shell').boundingBox();assert(controls.x>1100&&controls.y<130);assert(zoom.height>zoom.width);
- const rotation=await page.locator('.navigation-shell').boundingBox();assert(rotation.y>=zoom.y+zoom.height+8);assert(controls.x+controls.width<1440-45);
+ const controls=await page.locator('.map-controls').boundingBox(),zoom=await page.locator('.zoom-shell').boundingBox();assert(controls.x>1100&&controls.y<130);assert(zoom.height>zoom.width);assert(await page.locator('.zoom-shell').evaluate(n=>Math.abs(Number(getComputedStyle(n).zoom)-.7)<.001));assert(await page.locator('.navigation-shell').evaluate(n=>Math.abs(Number(getComputedStyle(n).zoom)-.7)<.001));
+ const rotation=await page.locator('.navigation-shell').boundingBox();assert(rotation.y>=zoom.y+zoom.height+6);assert(controls.x+controls.width<1440-45);
  const footerItems=await Promise.all(['.footer-options','#coordinates','#sync-status'].map(selector=>page.locator(selector).boundingBox()));assert.equal(footer.height,36);assert(footerItems.every(box=>box.y>=footer.y&&box.y+box.height<=footer.y+footer.height));
  assert(await page.locator('.map-footer #grid-toggle').count());assert(await page.locator('.map-footer #grid-visibility').count());assert.match(await page.locator('.footer-options label').textContent(),/Mapa Base/);assert(Math.abs(footerItems[1].x+footerItems[1].width/2-720)<2);pass('rodapé em uma linha, controles da grade no rodapé e rotação abaixo do zoom');
  await page.locator('[data-grid-visibility=off]').click();await page.waitForTimeout(100);assert.equal(await page.locator('.map-grid line,.map-grid polyline').count(),0);
@@ -56,6 +56,19 @@ try{
  await page.evaluate(()=>window.atlanticador.setView([-23,-46],5));await page.waitForTimeout(350);assert(await page.locator('.map-grid line').count()>0);
  const labels=await page.locator('.map-grid text').allTextContents();assert(labels.every(value=>/°00′/.test(value)&&Number(value.split('°')[0])%5===0));
  await page.locator('[data-grid-visibility=on]').click();await page.evaluate(()=>window.atlanticador.setView([-23,-46],4));await page.waitForTimeout(350);assert(await page.locator('.map-grid line').count()>0);pass('grid On/Off/Auto e linhas de 5 graus no zoom 5');
+ await page.evaluate(()=>window.atlanticador.setView([-23,-46],8));await page.waitForTimeout(350);
+ const axisIntervals=await page.locator('.map-grid text').evaluateAll(nodes=>{
+ const labels=nodes.map(n=>n.textContent),angles=axis=>[...new Set(labels.filter(t=>axis.test(t)).map(t=>{const m=t.match(/(\d+)°(\d+)′/);return Number(m[1])*60+Number(m[2]);}))].sort((a,b)=>a-b);
+ const longitude=angles(/[WE]$/),latitude=angles(/[NS]$/);return [longitude[1]-longitude[0],latitude[1]-latitude[0]];
+ });assert.equal(axisIntervals[0],axisIntervals[1]);assert(axisIntervals[0]>0);assert(await page.locator('.footer-grade-label').textContent()==='Grades');assert(await page.locator('#coordinates').evaluate(n=>parseFloat(getComputedStyle(n).fontSize)>=12));pass('grade geográfica com o mesmo intervalo nos dois eixos e rodapé identificado com letras maiores');
+ const baselineScene=await page.evaluate(()=>window.atlanticador.getState()),baselineZoom=await page.evaluate(()=>window.atlanticador.getZoom());
+ const imageWidth=Number(await page.locator('#vector-scene image').first().getAttribute('width')),labelSize=await page.locator('#vector-scene .scene-label').first().evaluate(n=>parseFloat(n.style.fontSize));
+ await page.locator('#feature-size').focus();await page.keyboard.press('End');await page.waitForTimeout(100);
+ assert.equal(await page.evaluate(()=>window.atlanticador.getFeatureScale()),3);assert.equal(Number(await page.locator('#vector-scene image').first().getAttribute('width')),imageWidth*3);assert.equal(await page.locator('#vector-scene .scene-label').first().evaluate(n=>parseFloat(n.style.fontSize)),labelSize*3);
+ assert.deepEqual(await page.evaluate(()=>window.atlanticador.getState()),baselineScene);assert.equal(await page.evaluate(()=>window.atlanticador.getZoom()),baselineZoom);
+ await page.locator('#feature-size-reset').click();await page.waitForTimeout(100);assert.equal(Number(await page.locator('#vector-scene image').first().getAttribute('width')),imageWidth);
+ await page.locator('#feature-size-less').click();assert.equal(await page.evaluate(()=>window.atlanticador.getFeatureScale()),.9);await page.locator('#feature-size-more').click();assert.equal(await page.evaluate(()=>window.atlanticador.getFeatureScale()),1);pass('ampliação temporária de símbolos e letras, sem alterar coordenadas, mapa ou KMZ');
+ await page.locator('#feature-size').focus();await page.keyboard.press('End');await page.reload();await page.waitForFunction(()=>window.atlanticador?.getState().features.length===2);assert.equal(await page.evaluate(()=>window.atlanticador.getFeatureScale()),1);await page.selectOption('#basemap','none');pass('recarregar restaura 100% sem gravar a ampliação');
  await page.locator('#layer-settings').click();await page.waitForTimeout(250);assert(await page.locator('#context-menu').isVisible());assert(await page.locator('#context-menu').evaluate(n=>n.scrollWidth<=n.clientWidth+1&&n.scrollHeight<=n.clientHeight+1));await page.keyboard.press('Escape');pass('engrenagem abre ações sem barras de rolagem');
  await page.locator('#close-layers').click();assert(await page.locator('#layers-panel').evaluate(n=>n.inert));await page.locator('#toggle-layers').click();
  await page.setViewportSize({width:390,height:844});await page.waitForTimeout(500);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));pass('painéis animados e layout de celular sem transbordamento');

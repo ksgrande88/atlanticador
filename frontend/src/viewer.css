@@ -135,3 +135,48 @@ input[type=search],#layer-name{width:100%;min-height:34px;padding:6px 10px;borde
  .map-footer #sync-status {grid-column:1;grid-row:3;justify-self:center;text-align:center;width:100%;font-size:8px}
  .map-controls {display:flex;flex-direction:column;width:45px;right:64px;top:36px;gap:8px}
 }
+
+/* Independent, temporary visual magnification for calungas and their labels. */
+.feature-size-shell{align-self:flex-end;width:156px;padding:7px 8px;border:1px solid #8996a6;border-radius:12px;background:linear-gradient(#303a48f5,#0b111bf5);box-shadow:inset 0 1px #ffffff26,0 4px 12px #0008}
+.feature-size-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px;font-size:11px}
+.feature-size-heading label{color:#edf1f7}
+.feature-size-heading button{padding:2px 5px;border:1px solid #a7b1c166;border-radius:5px;background:#142438;color:#ffe0aa;min-width:45px;font:10px Consolas,monospace}
+.feature-size-controls{display:flex;align-items:center;gap:6px}
+.feature-size-controls .control{width:23px;height:23px;min-width:23px;min-height:23px;padding:3px;border-radius:50%}
+.feature-size-controls .control svg{width:13px;height:13px}
+.feature-size-controls input{width:100%;min-width:0;accent-color:#d9b679;height:18px;margin:0}
+@media(max-height:650px){.zoom-shell input{height:75px}.zoom-shell,.navigation-shell{gap:4px}.map-controls{gap:7px}}
+
+/* Larger footer text, with an explicit name for the grid state control. */
+.footer-grid-group{display:flex;align-items:center;gap:6px}
+.footer-grade-label{font-size:12px;color:#f1f3f7}
+.map-footer,.footer-options label,.map-footer select{font-size:12px}
+.footer-options .grid-toggle{font-size:11px;width:66px;min-width:66px}
+.footer-options .grid-toggle::before{width:29px}
+.footer-options .grid-toggle.is-geographic::before{transform:translateX(31px)}
+.footer-options .grid-modes{width:106px}
+.footer-options .grid-modes button{font-size:11px;padding:3px}
+.map-footer #coordinates{font-size:12px}
+.map-footer #sync-status{font-size:11px}
+@media(max-width:1280px) and (min-width:1101px){.footer-options{gap:6px}.footer-options label,.map-footer select,.map-footer #coordinates{font-size:11px}.map-footer select{max-width:73px}.footer-grade-label{font-size:11px}.footer-grid-group{gap:4px}.footer-options .grid-toggle{width:62px;min-width:62px}.footer-options .grid-toggle::before{width:27px}.footer-options .grid-toggle.is-geographic::before{transform:translateX(29px)}.footer-options .grid-modes{width:99px}}
+@media(max-width:1100px){
+ :root{--footer-height:80px}
+ .map-footer{grid-template-columns:minmax(0,1fr);grid-template-rows:28px 18px 15px;gap:2px;padding:4px 8px;justify-items:center}
+ .footer-options{grid-column:1;grid-row:1;justify-self:center;gap:6px}
+ .footer-options label,.map-footer select,.footer-grade-label{font-size:11px}
+ .map-footer select{max-width:73px}.footer-grid-group{gap:4px}
+ .footer-options .grid-toggle{width:62px;min-width:62px}
+ .footer-options .grid-toggle::before{width:27px}
+ .footer-options .grid-toggle.is-geographic::before{transform:translateX(29px)}
+ .footer-options .grid-modes{width:99px}
+ .map-footer #coordinates{grid-column:1;grid-row:2;grid-template-columns:28ch 29ch;min-width:58ch;gap:6px;font-size:10.5px;white-space:nowrap;justify-self:center}
+ .map-footer #coordinates span{font-size:inherit}
+ .map-footer #sync-status{grid-column:1;grid-row:3;justify-self:center;text-align:center;width:100%;font-size:10px}
+}
+
+/* Opaque border foundation prevents the working-panel fill from leaking past the metal. */
+.layers-panel{border:4px solid #9ca8ba;background-clip:padding-box!important}
+.layers-panel::before{inset:-4px;padding:4px;z-index:3}
+.map-controls{width:35px;gap:7px}
+.map-controls>.zoom-shell,.map-controls>.navigation-shell{zoom:.7}
+@media(max-width:900px){.map-controls{width:32px;gap:6px}}
