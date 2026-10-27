@@ -1,3 +1,4 @@
+import {installZoomTransition} from './zoom-transition.mjs';
 import {gameCalendar} from './game-calendar.mjs';
 import {overlappingPoints,spiderLayout} from './spiderfy.mjs';
 import {displayStyle} from './viewer-style.mjs';
@@ -50,6 +51,7 @@ let scene = {version:2,nodes:[],features:[]}, activeParty = 'direx', selected = 
 let sources = new Map(), remoteStatus = [], sourceErrors = new Map(), expanded = new Map();
 let frame, baseLayer, noticeTimer, fitted = false, menuTarget = null, menuTimer;
 let spiderPositions=new Map();
+let zoomTransition=null;
 let featureScale=1,featureOpacity=1; // Temporary display magnification; never written to storage or the source scene.
 let gridVisibility = readPreference('grid-visibility', 'auto');
 if(!['on','off','auto'].includes(gridVisibility))gridVisibility='auto';
@@ -101,7 +103,7 @@ function render() {
   gridLabels.setAttribute('width',grid.getAttribute('width'));gridLabels.setAttribute('height',grid.getAttribute('height'));gridLabels.replaceChildren(...grid.querySelectorAll('text'));
   updateScale();
 }
-function schedule() { if (!frame) frame = requestAnimationFrame(() => {frame=null;render();}); }
+function schedule() { if (zoomTransition?.active) return; if (!frame) frame = requestAnimationFrame(() => {frame=null;render();}); }
 function renderTree() {
   const lookup=new Map(scene.nodes.map(n=>[n.id,n])), branches=new Map();
   const party=n=>{if(!n)return null;if(branches.has(n.id))return branches.get(n.id);const value=n.branch||party(lookup.get(n.parent));branches.set(n.id,value);return value;};
@@ -377,6 +379,11 @@ function disperse(event){
   spiderPositions=spiderLayout(group,{width:size.x,height:size.y,left:Math.max(18,left),right:110,top:34,bottom:32});
   schedule();notify(`${group.length} feições dispersas. Clique no mapa para recolher.`,{spider:true});
 }
+function renderZoomBoundary() {
+  if(frame){cancelAnimationFrame(frame);frame=null;}
+  render();
+}
+zoomTransition=installZoomTransition(map,[root,overlay,grid],{beforeZoom:renderZoomBoundary,afterZoom:renderZoomBoundary});
 map.getContainer().addEventListener('click',disperse,true);
 root.addEventListener('keydown',disperse);
 map.on('click movestart zoomstart rotate resize',closeSpider);

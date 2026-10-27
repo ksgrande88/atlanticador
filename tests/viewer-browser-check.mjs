@@ -40,6 +40,32 @@ try{
  await page.locator('#ungroup').click();assert.equal((await page.evaluate(()=>window.atlanticador.getState())).nodes.filter(n=>n.localGroup).length,0);pass('linhas compactas e organização local sem alterar a fonte');
  await page.locator('#grid-toggle').click();assert.equal(await page.evaluate(()=>window.atlanticador.getGrid()),'geographic');
  await page.locator('#rotate-right').click();await page.waitForFunction(()=>Math.round(window.atlanticador.getBearing())===15);await page.locator('#north').click();pass('grade UTM/GEO e rotação');
+
+ // Compare actual frames, including a rotated map without a basemap layer.
+ for(const bearing of [0,15]) {
+  if(bearing)await page.locator('#rotate-right').click();
+  await page.waitForTimeout(120);
+  await page.evaluate(()=>{
+   const root=document.getElementById('vector-scene');
+   window.zoomProbe={frames:[],mutations:0};
+   const probe=window.zoomProbe;probe.observer=new MutationObserver(()=>probe.mutations++);probe.observer.observe(root,{childList:true});
+   const sample=()=>{const n=root.querySelector('.point-symbol');if(!n)return;const b=n.getBoundingClientRect();probe.frames.push({x:b.x+b.width/2,y:b.y+b.height/2,width:b.width,active:root.classList.contains('is-zoom-animating'),transform:getComputedStyle(root).transform});if(!probe.done)requestAnimationFrame(sample);};requestAnimationFrame(sample);
+  });
+  const originalZoom=await page.evaluate(()=>window.atlanticador.getZoom());
+  await page.locator('#zoom-out').click();await page.waitForTimeout(380);
+  const probe=await page.evaluate(()=>{const p=window.zoomProbe;p.done=true;p.observer.disconnect();return {frames:p.frames,mutations:p.mutations};});
+  assert.equal(await page.evaluate(()=>window.atlanticador.getZoom()),originalZoom-1);
+  const moving=probe.frames.filter(f=>f.active),first=probe.frames[0],last=probe.frames.at(-1);
+  assert(moving.length>=3);assert(new Set(moving.map(f=>f.transform)).size>=3);
+  assert(Math.abs(first.width-last.width)<.1);assert(probe.mutations<=2);
+  const centerDistance=Math.hypot(last.x-first.x,last.y-first.y);
+  assert(centerDistance>2);
+  assert(moving.some(f=>Math.hypot(f.x-first.x,f.y-first.y)>centerDistance*.1&&Math.hypot(f.x-last.x,f.y-last.y)>centerDistance*.1));
+  assert.equal(await page.locator('#vector-scene').evaluate(n=>n.style.transform),'none');
+  await page.locator('#zoom-in').click();await page.waitForTimeout(380);
+  if(bearing)await page.locator('#north').click();
+ }
+ pass('zoom animado move as feições em vários quadros, inclusive girado e sem base, restaura tamanho e redesenha só nos limites');
  await page.mouse.move(900,450);assert.match(await page.locator('#coordinates').textContent(),/GEO .*UTM \d+[NS] \d+E \d+N/);pass('cursor com coordenadas GEO e UTM simultâneas');
  const coordinateBox=await page.locator('#coordinates').boundingBox(),reading=await page.locator('#coordinates').textContent();
  await page.locator('#search').hover();assert.equal(await page.locator('#coordinates').textContent(),reading);assert.equal((await page.locator('#coordinates').boundingBox()).width,coordinateBox.width);pass('coordenadas preservadas ao usar menus, sem recolhimento dos campos');

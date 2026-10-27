@@ -115,3 +115,9 @@ Conforme orientação do usuário, nas jornadas ativas a Hora no Jogo permanece 
 O dispersor calcula o ponto médio das coordenadas de tela originais e ordena as feições pela direção em relação a ele. As posições expandidas dividem o círculo em setores de 360°/N. A associação preserva a ordem angular e escolhe a rotação com menor comprimento total das ligações; pares que ainda se cruzem por distâncias diferentes ou ajuste às bordas são trocados quando isso encurta as ligações. Em posições exatamente coincidentes, a chave da feição resolve os empates de forma estável. Isso não altera posições nem atributos dos KMZ.
 
 O aviso fica à esquerda da escala, no canto inferior direito. Avisos de dispersão e nomes de feições abertas desaparecem após três segundos ou imediatamente ao recolher a estrela. Mensagens de erro mantêm sua duração própria e não são apagadas pelo recolhimento.
+
+## Animação do zoom
+
+A camada SVG de feições e as linhas da grade acompanham a transição do Leaflet (250 ms, com a mesma curva de aceleração). A animação transforma o desenho já existente; não reconstrói todas as feições a cada quadro. No término, as posições são redesenhadas na projeção final e os símbolos retomam seu tamanho de tela original. Durante a transição, o desenho completo aumenta ou diminui temporariamente. As coordenadas nas bordas e a interface permanecem fixas. Funciona também com o mapa girado e com “Sem base”. O zoom continua recolhendo a estrela. Os KMZ e suas coordenadas não são alterados.
+
+Validação: a medição em navegador confirmou posições intermediárias durante o zoom e restauração do tamanho dos ícones; os 24 fluxos de visualização passaram. O desempenho com os KMZ completos no Raspberry ainda depende de conferência no aparelho.

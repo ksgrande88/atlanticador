@@ -239,3 +239,8 @@ main:has(#grid-toggle.is-geographic) .map-controls{right:64px}
 .map-feedback .graphic-scale{position:static;flex-shrink:0}
 .map-feedback #notice{position:static;transform:none;min-width:0;max-width:360px;padding:9px 12px;border:1px solid #8996a6;border-radius:10px;background:linear-gradient(#303a48ed,#101722ed);box-shadow:inset 0 1px #ffffff26,0 3px 9px #0007;font-size:11px;line-height:1.4;overflow-wrap:anywhere}
 @media(max-width:600px){.map-feedback{right:12px;gap:7px;max-width:calc(100% - 24px)}.map-feedback #notice{padding:7px 8px;font-size:10px}}
+
+/* Match Leaflet's own zoom duration and easing, using the existing SVG scene. */
+.vector-scene,.map-grid{transform-origin:0 0}
+.vector-scene.is-zoom-animating,.map-grid.is-zoom-animating{transition:transform .25s cubic-bezier(0,0,.25,1);will-change:transform}
+@media(prefers-reduced-motion:reduce){.vector-scene.is-zoom-animating,.map-grid.is-zoom-animating{transition:none}}
