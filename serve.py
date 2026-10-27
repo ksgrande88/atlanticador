@@ -21,7 +21,7 @@ class Handler(SimpleHTTPRequestHandler):
         super().__init__(*args, directory=str(ROOT / 'frontend'), **kwargs)
 
     def end_headers(self):
-        self.send_header('Cache-Control', 'no-store, private')
+        self.send_header('Cache-Control', getattr(self,'resource_cache','no-store, private'))
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Referrer-Policy', 'strict-origin-when-cross-origin')
         self.send_header('X-Frame-Options', 'DENY')
@@ -49,6 +49,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.do_GET()
 
     def do_GET(self):
+        self.resource_cache = 'no-store, private'
         path = posixpath.normpath(unquote(urlsplit(self.path).path))
         session = self.auth.session(self.headers)
         if path == '/api/session':
@@ -58,6 +59,28 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.reply(401, {'error': 'Entre para acessar.'})
             if path == '/api/sources':
                 return self.reply(200, {'sources': self.sources.status()})
+            if path.startswith('/api/icon-manifest/'):
+                key = path.rsplit('/',1)[-1]
+                if key not in ('azul','vermelho'):
+                    return self.reply(404, {'error':'Fonte desconhecida.'})
+                return self.reply(200, {'icons':[{'key':token,'href':href} for token,href in self.sources.icon_manifest(key).items()]})
+            if path.startswith('/api/icons/'):
+                parts = path.strip('/').split('/')
+                if len(parts) != 4 or parts[2] not in ('azul','vermelho'):
+                    return self.reply(404, {'error':'Símbolo desconhecido.'})
+                data = self.sources.icon(parts[2],parts[3])
+                if data is None:
+                    return self.reply(404, {'error':'Símbolo não consta do KMZ.'})
+                if not data:
+                    return self.reply(502, {'error':'Imagem indisponível na fonte.'})
+                self.send_response(200)
+                self.resource_cache = 'private, max-age=3600'
+                self.send_header('Content-Type','image/png')
+                self.send_header('Content-Length',str(len(data)))
+                self.end_headers()
+                if self.command != 'HEAD':
+                    self.wfile.write(data)
+                return
             if path.startswith('/api/kmz/'):
                 key = path.rsplit('/', 1)[-1]
                 if key not in ('azul', 'vermelho'):
@@ -97,6 +120,7 @@ class Handler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_POST(self):
+        self.resource_cache = 'no-store, private'
         path = urlsplit(self.path).path
         origin = self.headers.get('Origin', '')
         parsed = urlsplit(origin)

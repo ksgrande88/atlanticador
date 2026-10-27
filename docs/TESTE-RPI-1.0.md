@@ -55,6 +55,16 @@ O leitor exibe as geometrias e estilos suportados; não executa NetworkLinks nem
 
 Para publicar por HTTPS, configure um proxy com o cabeçalho Host preservado e execute com `--secure-cookie`. A implantação pública, TLS, serviço automático e contas dos partidos não estão incluídos nesta rodada.
 
+## Refinamentos de layout e símbolos
+
+- Menus usam o mesmo degradê RGBA do painel central do Card-DIREx; cabeçalho reduzido em 20%.
+- Camadas ocupa a altura até o rodapé, e o arrasto de largura não aplica a transição de abertura.
+- GEO/UTM mantêm campos de largura fixa e a última posição quando o cursor entra nos menus.
+- Zoom e navegação ficam verticais no alto à direita, com margem para as coordenadas da borda.
+- A grade tem On/Off/Auto, além da seleção UTM/GEO. Off mantém as coordenadas nas bordas; Auto mostra linhas a partir do zoom 5. Em GEO, zoom 5 usa intervalos de 5°, e as linhas acompanham a graduação da borda.
+- Símbolos PNG de links Google Drive e Google Maps presentes nos próprios KMZ podem ser carregados pelo servidor. A lista de referências é derivada do arquivo validado, exige login e não aceita endereços arbitrários. O cache privado fica em `data/icon-cache`, com revalidação após 24 horas; o navegador pode reutilizá-los por uma hora.
+- Apenas os símbolos na área visível são solicitados. Uma imagem realmente ausente na fonte recebe um pequeno marcador de contorno, nunca o círculo branco ampliado usado anteriormente. Passe o cursor sobre ele para identificar a indisponibilidade.
+
 ## Validação
 
 ```bash

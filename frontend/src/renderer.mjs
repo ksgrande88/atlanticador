@@ -16,9 +16,9 @@ export class Renderer {
   imageURL(asset,color){let cache=this.assetCache.get(asset);if(!cache||cache.color!==color){cache={color,url:asset.type==='svg'?svgURL(asset,color):asset.data};this.assetCache.set(asset,cache);}return cache.url;}
   project=c=>{const p=this.map.latLngToContainerPoint([c[1],c[0]]);return {x:p.x,y:p.y};};
   unproject=p=>{const c=this.map.containerPointToLatLng([p.x,p.y]);return [c.lng,c.lat];};
-  render(scene,{observer,selection,editId,vertexMode,filter='',activeVertex,preview=[]}){
+  render(scene,{observer,selection,editId,vertexMode,filter='',activeVertex,preview=[],cullOffscreen=false}){
     this.bounds.clear();this.root.replaceChildren();this.overlay.replaceChildren();
-    const defs=svg('defs');this.root.append(defs);
+    const defs=svg('defs');this.root.append(defs);const viewport=this.map.getSize();
     const layers=orderedLayers(scene).filter(n=>visibleNode(scene,n));
     const featuresByLayer=new Map();for(const f of scene.features){if(!featuresByLayer.has(f.layerId))featuresByLayer.set(f.layerId,[]);featuresByLayer.get(f.layerId).push(f);}
     for(const layer of [...layers].reverse()) {
@@ -33,7 +33,8 @@ export class Renderer {
         if(layer.type==='point') {
           for(const v of f.vertices) {
             const anchor=this.project(v.coord),badge=this.project(f.badges[v.id]||v.coord);
-            const w=s.sizeMode==='screen'?(s.screenSize??32)*s.size/6000:pixelSize(v.coord,s.size,this.map),h=w/(s.symbol==='image'&&s.image?s.image.ratio:s.symbol==='circle'?1:72/70);
+            const naturalWidth=s.sizeMode==='screen'?(s.screenSize??32)*s.size/6000:pixelSize(v.coord,s.size,this.map),w=layer.kml&&!(s.symbol==='image'&&s.image)?Math.min(naturalWidth,12):naturalWidth,h=w/(s.symbol==='image'&&s.image?s.image.ratio:s.symbol==='circle'?1:72/70);
+            const margin=Math.max(w,h)/2+32;if(cullOffscreen&&(w<=0||badge.x < -margin||badge.y < -margin||badge.x > viewport.x+margin||badge.y > viewport.y+margin))continue;
             const angle=(Number(s.rotation)+this.map.getBearing())*Math.PI/180;
             const corner=[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]].map(([x,y])=>({x:badge.x+x*Math.cos(angle)-y*Math.sin(angle),y:badge.y+x*Math.sin(angle)+y*Math.cos(angle)}));
             points.push(...corner,anchor);
@@ -45,8 +46,12 @@ export class Renderer {
             }
             const holder=svg('g',{opacity:s.opacity,transform:`translate(${badge.x} ${badge.y}) rotate(${Number(s.rotation)+this.map.getBearing()})`,...common,'data-hit':s.symbol==='calunga'?'symbol':'feature','data-vid':v.id});
             holder.append(title());
-            if(s.symbol==='image'&&s.image)holder.append(svg('image',{href:this.imageURL(s.image,s.color),x:-w/2,y:-h/2,width:w,height:h,'pointer-events':'visiblePainted'}));
-            else if(s.symbol==='circle')holder.append(svg('circle',{r:w/2,fill:s.color,stroke:'#fff','stroke-width':1.5}));
+            if(s.symbol==='image'&&s.image){
+              const image=svg('image',{href:this.imageURL(s.image,s.color),x:-w/2,y:-h/2,width:w,height:h,'pointer-events':'visiblePainted'});
+              if(s.image.data.startsWith('/api/icons/'))image.addEventListener('error',()=>{image.remove();holder.append(svg('path',{d:'M0-5 5 0 0 5-5 0Z',fill:'none',stroke:'#314c65','stroke-width':1.5}));holder.querySelector('title').textContent+=' · símbolo indisponível na origem';},{once:true});
+              holder.append(image);
+            }
+            else if(s.symbol==='circle')holder.append(svg('circle',{r:w/2,fill:layer.kml?'none':s.color,stroke:layer.kml?'#314c65':'#fff','stroke-width':1.5}));
             else {
               const icon=svg('g',{transform:`translate(${-w/2} ${-h/2}) scale(${w/72} ${h/70})`});
               const source={id:f.id+'-'+v.id,party:layer.source?.party||observer,kind:layer.source?.kind||(observer==='direx'?'intervention':'position'),nature:s.nature,echelon:s.echelon};
@@ -82,7 +87,7 @@ export class Renderer {
             }
           }
         }
-        this.bounds.set(f.id,points);
+        if(!cullOffscreen||points.length)this.bounds.set(f.id,points);
       }
     }
     if(selection.size){

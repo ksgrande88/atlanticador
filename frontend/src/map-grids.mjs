@@ -57,67 +57,10 @@ function priorityStyle(kmValue) {
 }
 
 /**
- * Renders an adaptive worldwide WGS84 UTM grid overlay on the map, with
- * whole-kilometer edge labels. In Brazil this remains compatible with the
- * former SIRGAS2000 display at the grid's meter-level precision.
- *
- * Consulta: nothing as props -- reads everything it needs from Leaflet's
- * map instance (via useMap()) and re-triggers its own redraw whenever the
- * map moves, zooms, or resizes (via useMapEvents()).
- *
- * Como opera, at a high level: this draws directly into a raw SVG element
- * (via the DOM API -- createElementNS, setAttribute, etc.) rather than
- * using react-leaflet's declarative <Polyline>/<Marker> components. That's
- * a deliberate choice: the grid needs to fully rebuild on every single
- * pan/zoom (dozens of lines and labels, recalculated from scratch each
- * time), and manipulating one persistent SVG element imperatively is
- * simpler and faster here than having React reconcile potentially dozens
- * of line/text component instances every frame.
- *
- * draw() does the real work, in order:
- * 1. Resizes the SVG canvas to match the current map viewport pixel size.
- * 2. Clears any previously-drawn lines/labels (redraw from scratch each
- *    time -- simpler than trying to diff/update existing SVG elements).
- * 3. Determines which UTM zone and hemisphere apply from the viewport's
- *    center, then converts every corner with that SAME pair. A shared zone
- *    prevents discontinuities at zone boundaries; a shared hemisphere does
- *    the same at the equator, where north and south use different false-
- *    northing conventions. Polar portions outside standard UTM coverage
- *    (80°S to 84°N) are clipped, and the grid is hidden if the center itself
- *    is outside that domain.
- * 4. Picks a grid spacing via niceSpacingKm() based on the viewport's
- *    width. In the far half of the map's zoom range, only edge labels are
- *    retained so a regional overview stays readable; internal grid lines
- *    appear from the midpoint through the near half of the range.
- * 5. For each grid line (vertical = constant easting, horizontal =
- *    constant northing) that falls within the visible UTM bounds: samples
- *    SAMPLE_STEPS points along that line in UTM space, converts each
- *    sample point back to lat/lon (via utmToWgs84), then to a screen pixel
- *    (via Leaflet's map.latLngToContainerPoint), and draws a polyline
- *    through those pixels. Multiple sample points are used (not just the
- *    two line endpoints) because a straight UTM line doesn't reproject as
- *    a perfectly straight line once converted to the map's Web Mercator
- *    display -- more samples = a more accurate curve. Each line's stroke
- *    width/opacity comes from priorityStyle() (own docstring above),
- *    a 4-tier visual hierarchy by the line's km value: multiples of 10
- *    thickest, then 4, then 2, everything else baseline.
- * 6. For each grid line, also computes and queues a text label showing
- *    its whole-kilometer coordinate value, positioned where that line
- *    crosses the relevant screen edge (vertical lines labeled top+bottom
- *    with their easting; horizontal lines labeled left+right with their
- *    northing). Labels are collected into a separate `labels` array and
- *    appended to the SVG only after all lines are drawn, so label text
- *    always renders visually on top of the grid lines, never underneath.
- *
- * Retorna: a portal containing one absolutely-positioned <svg> in a custom
- * Leaflet pane above imagery and below markers/tooltips, with pointerEvents
- * disabled so it never blocks map dragging/clicking.
- * Usado em: App.jsx, rendered as a child of <MapContainer> (needs
- * useMap()'s map context) in a dedicated z450 pane so grid lines sit above
- * map imagery but below the breadcrumb, markers, and drawing instructions.
+ * Draws UTM in the viewport center zone. Border labels remain visible.
+ * On draws lines at any zoom; Auto starts at zoom 5; Off suppresses lines.
  */
-
-export function drawUtmGrid(map, svg) {
+export function drawUtmGrid(map, svg, {visibility='auto'}={}) {
 
     if (!svg) return
     const size = map.getSize()
@@ -152,8 +95,7 @@ export function drawUtmGrid(map, svg) {
 
     const viewportKm = (maxX - minX) / 1000
     const spacingM = niceSpacingKm(viewportKm) * 1000
-    const nearHalfStartsAt = Math.ceil((map.getMinZoom() + map.getMaxZoom()) / 2)
-    const showInternalGrid = map.getZoom() >= nearHalfStartsAt
+    const showInternalGrid = visibility === 'on' || (visibility === 'auto' && map.getZoom() >= 5)
 
     const ns = 'http://www.w3.org/2000/svg'
     const labels = []
@@ -180,7 +122,7 @@ export function drawUtmGrid(map, svg) {
       const t = document.createElementNS(ns, 'text')
       t.setAttribute('x', x)
       t.setAttribute('y', y)
-      t.setAttribute('font-size', '16')
+      t.setAttribute('font-size', '13')
       t.setAttribute('font-family', 'monospace')
       t.setAttribute('font-weight', 'bold')
       t.setAttribute('fill', 'black')
@@ -249,7 +191,6 @@ export function drawUtmGrid(map, svg) {
 
 
 const WEB_MERCATOR_MAX_LATITUDE = 85.05112878
-const ONE_MINUTE_DETAIL_ZOOM = 10
 const ARC_MINUTES_PER_DEGREE = 60
 const FULL_CIRCLE_MINUTES = 360 * ARC_MINUTES_PER_DEGREE
 const HALF_CIRCLE_MINUTES = FULL_CIRCLE_MINUTES / 2
@@ -335,20 +276,10 @@ function formatMinutes(totalMinutes, axis) {
 }
 
 /**
- * Renders a latitude/longitude grid independently from the UTM projection.
- *
- * Reads: Leaflet's current bounds, zoom range, and viewport size. The parent
- * mounts this component only when geographic mode is selected.
- * How: distant zooms retain adaptive border labels but omit internal lines,
- * matching the UTM overview behavior. In the near half of the zoom range,
- * zoom 9 draws through the 5' tier and zoom 10+ adds every 1' line. Whole
- * degrees are strongest, followed by 30', 5', and 1'. Labels remain adaptive
- * so the border stays readable and use degrees plus whole minutes only.
- * Returns: a portal containing a pointer-transparent SVG in a Leaflet pane.
- * Used in: App.jsx as the alternative to UTMGrid.
+ * Draws geographic lines at the same intervals as border labels.
+ * Auto starts at zoom 5 with 5-degree spacing, then refines with zoom.
  */
-
-export function drawGeographicGrid(map, svg) {
+export function drawGeographicGrid(map, svg, {visibility='auto'}={}) {
 
     if (!svg) return
 
@@ -367,11 +298,12 @@ export function drawGeographicGrid(map, svg) {
     const north = Math.min(bounds.getNorth(), WEB_MERCATOR_MAX_LATITUDE)
     if (west > east || south > north) return
 
-    const nearHalfStartsAt = Math.ceil((map.getMinZoom() + map.getMaxZoom()) / 2)
-    const showInternalGrid = map.getZoom() >= nearHalfStartsAt
-    const internalSpacingMinutes = map.getZoom() >= ONE_MINUTE_DETAIL_ZOOM ? 1 : 5
-    const longitudeLabelSpacing = chooseLabelSpacingMinutes(east - west)
-    const latitudeLabelSpacing = chooseLabelSpacingMinutes(north - south)
+    const showInternalGrid = visibility === 'on' || (visibility === 'auto' && map.getZoom() >= 5)
+    const zoom=Math.floor(map.getZoom());
+    const minimumSpacing=zoom<=5?300:zoom===6?120:zoom===7?60:zoom===8?30:zoom===9?15:zoom===10?5:zoom===11?2:1;
+    // Lines and border coordinates share the same positions. Zoom 5 is exactly 5 degrees.
+    const longitudeLabelSpacing=zoom===5?300:Math.max(minimumSpacing,chooseLabelSpacingMinutes(east-west));
+    const latitudeLabelSpacing=zoom===5?300:Math.max(minimumSpacing,chooseLabelSpacingMinutes(north-south));
     const ns = 'http://www.w3.org/2000/svg'
     const labels = []
 
@@ -392,7 +324,7 @@ export function drawGeographicGrid(map, svg) {
       const label = document.createElementNS(ns, 'text')
       label.setAttribute('x', String(x))
       label.setAttribute('y', String(y))
-      label.setAttribute('font-size', '16')
+      label.setAttribute('font-size', '13')
       label.setAttribute('font-family', 'monospace')
       label.setAttribute('font-weight', 'bold')
       label.setAttribute('fill', 'black')
@@ -402,9 +334,9 @@ export function drawGeographicGrid(map, svg) {
     }
 
     if (showInternalGrid) {
-      const firstLongitudeMinute = firstAlignedMinute(west, internalSpacingMinutes)
+      const firstLongitudeMinute = firstAlignedMinute(west, longitudeLabelSpacing)
       const eastMinute = east * ARC_MINUTES_PER_DEGREE
-      for (let minute = firstLongitudeMinute; minute <= eastMinute + 1e-9; minute += internalSpacingMinutes) {
+      for (let minute = firstLongitudeMinute; minute <= eastMinute + 1e-9; minute += longitudeLabelSpacing) {
         const longitude = minute / ARC_MINUTES_PER_DEGREE
         drawLine(
           map.latLngToContainerPoint([north, longitude]),
@@ -413,9 +345,9 @@ export function drawGeographicGrid(map, svg) {
         )
       }
 
-      const firstLatitudeMinute = firstAlignedMinute(south, internalSpacingMinutes)
+      const firstLatitudeMinute = firstAlignedMinute(south, latitudeLabelSpacing)
       const northMinute = north * ARC_MINUTES_PER_DEGREE
-      for (let minute = firstLatitudeMinute; minute <= northMinute + 1e-9; minute += internalSpacingMinutes) {
+      for (let minute = firstLatitudeMinute; minute <= northMinute + 1e-9; minute += latitudeLabelSpacing) {
         const latitude = minute / ARC_MINUTES_PER_DEGREE
         drawLine(
           map.latLngToContainerPoint([latitude, west]),

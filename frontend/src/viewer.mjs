@@ -34,6 +34,8 @@ const renderer = new Renderer(map, root, overlay);
 let scene = {version:2,nodes:[],features:[]}, activeParty = 'direx', selected = new Set(), tree;
 let sources = new Map(), remoteStatus = [], sourceErrors = new Map(), expanded = new Map();
 let frame, baseLayer, noticeTimer, fitted = false, menuTarget = null, menuTimer;
+let gridVisibility = readPreference('grid-visibility', 'auto');
+if(!['on','off','auto'].includes(gridVisibility))gridVisibility='auto';
 let gridMode = readPreference('grid', 'utm'), local = readPreference('layers', {}), undoStack = [];
 const storagePrefix = `atlanticador.viewer.${session.user.login}.`;
 // Preferences contain only layer organization/visibility; credentials and KMZ bytes are never stored here.
@@ -69,15 +71,15 @@ function displayScene() {
 }
 function render() {
   const view = displayScene();
-  renderer.render(view, {observer:'direx',selection:new Map(),editId:null,vertexMode:null});
+  renderer.render(view, {observer:'direx',selection:new Map(),editId:null,vertexMode:null,cullOffscreen:true});
   root.querySelectorAll('title').forEach(title => { title.textContent = title.textContent.replace(' · rascunho local', ''); });
   $('visible-count').textContent = `${renderer.bounds.size} feições`;
-  const zoom = map.getZoom(); $('zoom-slider').value = zoom;
+  const zoom = map.getZoom(); $('zoom-slider').value = zoom;grid.classList.toggle('overview',zoom<=7);
   $('zoom-slider').style.setProperty('--zoom-fill', `${(zoom-3)/16*100}%`);
   $('zoom-out').disabled = zoom <= 3; $('zoom-in').disabled = zoom >= 19;
   const bearing = ((Math.round(map.getBearing())%360)+360)%360;
   $('bearing-label').value = `${bearing}°`; $('compass').style.transform = `rotate(${bearing}deg)`;
-  (gridMode === 'geographic' ? drawGeographicGrid : drawUtmGrid)(map, grid);
+  (gridMode === 'geographic' ? drawGeographicGrid : drawUtmGrid)(map, grid, {visibility:gridVisibility});
   updateScale();
 }
 function schedule() { if (!frame) frame = requestAnimationFrame(() => {frame=null;render();}); }
@@ -145,6 +147,18 @@ async function loadSource(state) {
     if(response.status===401){location.replace('/');return;}
     if(!response.ok)throw Error('Fonte indisponível');
     const {scene:incoming,warnings}=await readMapFile(new File([await response.blob()],state.id+'.kmz'));
+    // External symbols are served only through a session-protected allowlist derived from this KMZ.
+    try {
+      const manifestResponse=await fetch('/api/icon-manifest/'+state.id);
+      if(manifestResponse.ok){
+        const manifest=new Map((await manifestResponse.json()).icons.map(item=>[item.href,item.key])),assets=new Map();
+        for(const node of incoming.nodes){const key=manifest.get(node.style?.iconHref);if(key){
+          if(!assets.has(key))assets.set(key,{type:'png',data:`/api/icons/${state.id}/${key}`,ratio:1,monochrome:false});node.style.image=assets.get(key);node.style.symbol='image';
+        }}
+        for(let i=warnings.length-1;i>=0;i--)if(warnings[i].startsWith('Ícone externo ou ausente não carregado: ')&&[...manifest.keys()].some(href=>warnings[i].endsWith(href.slice(0,180))))warnings.splice(i,1);
+      }
+    } catch { warnings.push('Não foi possível consultar os símbolos externos.'); }
+
     // ETag binds the bytes to their actual snapshot even if the server updated after the manifest response.
     const version=response.headers.get('ETag')?.replaceAll('"','')||state.version;
     sources.set(state.id,{version,scene:stableScene(incoming,state.id),warnings});
@@ -236,11 +250,21 @@ document.addEventListener('pointerdown',e=>{if(!e.target.closest('#context-menu'
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();if($('rename-dialog').open)$('rename-dialog').close();}});
 $('rename-dialog').addEventListener('close',()=>{if($('rename-dialog').returnValue==='save')mutate(s=>{const n=s.nodes.find(n=>n.id===menuTarget);if(n&&!n.branch)n.name=safeName($('layer-name').value);});});
 let resizeStart;
-function applyWidth(width) {width=Math.max(290,Math.min(560,innerWidth-20,width));document.documentElement.style.setProperty('--layer-width',width+'px');writePreference('width',width);}
+function applyWidth(width,save=true) {
+  width=Math.max(250,Math.min(560,innerWidth-20,width));
+  document.documentElement.style.setProperty('--layer-width',width+'px');
+  if(save)writePreference('width',width);
+}
 applyWidth(readPreference('width',330));
-$('layer-resize').onpointerdown=e=>{resizeStart=e.clientX;$('layer-resize').setPointerCapture(e.pointerId);e.preventDefault();};
-$('layer-resize').onpointermove=e=>{if(resizeStart!==undefined){applyWidth($('layers-panel').offsetWidth+e.clientX-resizeStart);resizeStart=e.clientX;}};
-$('layer-resize').onpointerup=$('layer-resize').onpointercancel=()=>resizeStart=undefined;
+$('layer-resize').onpointerdown=e=>{
+  resizeStart={x:e.clientX,width:$('layers-panel').getBoundingClientRect().width};
+  $('layers-panel').classList.add('is-resizing');$('layer-resize').setPointerCapture(e.pointerId);e.preventDefault();
+};
+$('layer-resize').onpointermove=e=>{if(resizeStart)applyWidth(resizeStart.width+e.clientX-resizeStart.x,false);};
+$('layer-resize').onpointerup=$('layer-resize').onpointercancel=()=>{
+  if(resizeStart)writePreference('width',$('layers-panel').getBoundingClientRect().width);
+  resizeStart=null;$('layers-panel').classList.remove('is-resizing');
+};
 $('layer-resize').onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();applyWidth($('layers-panel').offsetWidth+(e.key==='ArrowLeft'?-20:20));}};
 $('zoom-out').onclick=()=>map.zoomOut();$('zoom-in').onclick=()=>map.zoomIn();
 $('zoom-slider').oninput=()=>map.setZoom(Number($('zoom-slider').value));
@@ -248,6 +272,9 @@ $('rotate-left').onclick=()=>map.setBearing(map.getBearing()-15);$('rotate-right
 $('north').onclick=()=>map.setBearing(0);$('fit').onclick=fitAll;
 function updateGridToggle() {$('grid-toggle').classList.toggle('is-geographic',gridMode==='geographic');$('grid-toggle').setAttribute('aria-checked',String(gridMode==='geographic'));}
 $('grid-toggle').onclick=()=>{gridMode=gridMode==='utm'?'geographic':'utm';writePreference('grid',gridMode);updateGridToggle();schedule();};updateGridToggle();
+function updateGridVisibility(){document.querySelectorAll('[data-grid-visibility]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.gridVisibility===gridVisibility)));}
+document.querySelectorAll('[data-grid-visibility]').forEach(button=>button.onclick=()=>{gridVisibility=button.dataset.gridVisibility;writePreference('grid-visibility',gridVisibility);updateGridVisibility();schedule();});
+updateGridVisibility();
 function changeBase() {
   if(baseLayer)map.removeLayer(baseLayer);
   if($('basemap').value==='none')return;
@@ -260,12 +287,10 @@ function geo(value,lat) {const absolute=Math.abs(value),degrees=Math.floor(absol
 map.on('mousemove',e=>{
   const {lat,lng}=e.latlng,lon=((lng+180)%360+360)%360-180;
   const utm=isUtmLatitudeSupported(lat)?latLonToUtm(lat,lon):null;
-  const geographic=document.createElement('span'),projected=document.createElement('span');
-  geographic.textContent=`GEO ${geo(lat,true)} ${geo(lon,false)}`;
-  projected.textContent=`UTM ${utm?`${utm.zone}${utm.hemisphere} ${Math.round(utm.easting)}E ${Math.round(utm.northing)}N`:'fora de cobertura'}`;
-  $('coordinates').replaceChildren(geographic,document.createTextNode(' · '),projected);
+  $('geo-coordinate').textContent=`GEO ${geo(lat,true)} ${geo(lon,false)}`;
+  $('utm-coordinate').textContent=`UTM ${utm?`${utm.zone}${utm.hemisphere} ${Math.round(utm.easting)}E ${Math.round(utm.northing)}N`:'fora de cobertura'}`;
 });
-map.getContainer().addEventListener('mouseleave',()=>$('coordinates').textContent='GEO — · UTM —');
+// Menus preserve both the last reading and the fixed-width coordinate slots.
 function updateScale() {
   const width=innerWidth<=800?150:180,center=map.getSize().divideBy(2),a=map.containerPointToLatLng(center),b=map.containerPointToLatLng(center.add([width,0]));
   const max=map.distance(a,b),step=10**Math.floor(Math.log10(max/3));
@@ -278,5 +303,5 @@ map.on('move zoom rotate resize',schedule);
 addEventListener('resize',()=>map.invalidateSize());
 renderTree();schedule();poll();
 // Support diagnostics never include credentials, cookies or hashes.
-window.atlanticador={getState:()=>structuredClone(scene),getBearing:()=>map.getBearing(),getGrid:()=>gridMode,
-  getSources:()=>remoteStatus.map(s=>({...s})),getUser:()=>({...session.user}),refreshSources:poll};
+window.atlanticador={getState:()=>structuredClone(scene),getBearing:()=>map.getBearing(),getGrid:()=>gridMode,getGridVisibility:()=>gridVisibility,
+  getSources:()=>remoteStatus.map(s=>({...s})),getUser:()=>({...session.user}),refreshSources:poll,setView:(center,zoom)=>map.setView(center,zoom)};

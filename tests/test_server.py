@@ -1,5 +1,7 @@
 """Authentication, authorization and validated-KMZ failure regression checks."""
 import io
+import hashlib
+import base64
 import json
 import sys
 import tempfile
@@ -66,7 +68,7 @@ class ServerTests(unittest.TestCase):
         return headers['Set-Cookie'].split(';')[0],json.loads(body)['csrf']
 
     def test_private_routes_require_session(self):
-        for path in ['/api/session','/api/sources','/api/kmz/azul','/src/viewer.mjs','/assets/login/../../src/viewer.mjs']:
+        for path in ['/api/session','/api/sources','/api/kmz/azul','/api/icon-manifest/azul','/api/icons/azul/test','/src/viewer.mjs','/assets/login/../../src/viewer.mjs']:
             with self.subTest(path=path):self.assertEqual(self.request(path)[0],401)
 
     def test_accounts_never_served(self):
@@ -121,6 +123,28 @@ class ServerTests(unittest.TestCase):
         code,headers,_=self.request('/')
         self.assertEqual(code,200)
         self.assertEqual(headers['Referrer-Policy'],'strict-origin-when-cross-origin')
+
+    def test_external_icon_allowlist_and_cache(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            href='https://drive.google.com/uc?export=view&amp;id=ABCDEFGHIJK123'
+            text='<kml xmlns="http://www.opengis.net/kml/2.2"><Document><Style id="s"><IconStyle><Icon><href>'+href+'</href></Icon></IconStyle></Style><Placemark><styleUrl>#s</styleUrl><Point><coordinates>-43,-22,0</coordinates></Point></Placemark></Document></kml>'
+            output=io.BytesIO()
+            with zipfile.ZipFile(output,'w') as archive:archive.writestr('doc.kml',text)
+            path=root/'input.kmz';path.write_bytes(output.getvalue())
+            (root/'sources.json').write_text(json.dumps({'sources':[{'id':'azul','name':'Azul','path':str(path)}]}))
+            store=SourceStore(root);store.update(store.configured()[0])
+            manifest=store.icon_manifest('azul');self.assertEqual(len(manifest),1)
+            token=next(iter(manifest))
+            self.assertEqual(manifest[token],href.replace('&amp;','&'))
+            self.assertIsNone(store.icon('azul','arbitrary-image-id'))
+            png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII=')
+            (store.icon_cache/(token+'.png')).write_bytes(png)
+            self.assertEqual(store.icon('azul',token),png)
+
+    def test_external_icon_urls_reject_arbitrary_hosts(self):
+        for href in ['http://127.0.0.1/private.png','file:///etc/passwd','https://evil.test/a.png','https://maps.google.com/mapfiles/kml/../private.png','https://user:password@drive.google.com/uc?id=ABCDEFGHIJK123']:
+            self.assertIsNone(SourceStore.icon_url(href))
 
     def test_external_entities_rejected(self):
         output=io.BytesIO()

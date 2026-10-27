@@ -7,6 +7,8 @@ import re
 import threading
 import time
 import urllib.request
+import urllib.parse
+import struct
 import zipfile
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
@@ -59,6 +61,12 @@ class SourceStore:
         self.stop = threading.Event()
         self.states = {}
         self.worker = None
+        self.icon_indexes = {}
+        self.icon_locks = {}
+        self.icon_failures = {}
+        self.icon_download_slots = threading.Semaphore(6)
+        self.icon_cache = self.directory / "icon-cache"
+        self.icon_cache.mkdir(parents=True, exist_ok=True)
 
     def configured(self):
         if not self.config_path.exists():
@@ -85,6 +93,95 @@ class SourceStore:
                 return None
             path = self.cache / f"{key}-{state['version']}.kmz"
             return (path.read_bytes(), state['version']) if path.exists() else None
+
+    def icon_manifest(self, key):
+        """Return only supported image references present in this authorized KMZ snapshot."""
+        state = next((s for s in self.status() if s['id'] == key), None)
+        if not state or not state.get('version'):
+            return {}
+        version = state['version']
+        with self.lock:
+            cached = self.icon_indexes.get(key)
+            if cached and cached[0] == version:
+                return cached[1]
+        snapshot = self.snapshot(key)
+        if not snapshot:
+            return {}
+        with zipfile.ZipFile(io.BytesIO(snapshot[0])) as archive:
+            names = [n for n in archive.namelist() if n.lower().endswith('.kml')]
+            name = next((n for n in names if n.lower().split('/')[-1] == 'doc.kml'), names[0])
+            text = archive.read(name)
+        if re.search(br'</?ex:', text) and not re.search(br'xmlns:ex\s*=', text):
+            text = re.sub(br'<kml(?=[\s>])', b'<kml xmlns:ex="urn:atlanticador:earth-extension"', text, count=1)
+        doc = ET.fromstring(text)
+        index = {}
+        for node in doc.iter():
+            if node.tag.split('}')[-1] != 'Icon':
+                continue
+            href = next((c.text.strip() for c in node if c.tag.split('}')[-1] == 'href' and c.text), '')
+            if self.icon_url(href):
+                index[hashlib.sha256(href.encode()).hexdigest()] = href
+        with self.lock:
+            self.icon_indexes[key] = (snapshot[1], index)
+        return index
+
+    @staticmethod
+    def icon_url(href):
+        """Canonicalize supported Google image sources; reject arbitrary URLs and hosts."""
+        try:
+            url = urllib.parse.urlsplit(href)
+            if url.scheme not in ('http', 'https') or url.username or url.password or url.port not in (None,80,443):
+                return None
+            if url.hostname == 'drive.google.com':
+                file_id = urllib.parse.parse_qs(url.query).get('id', [''])[0]
+                match = re.match(r'^/file/d/([A-Za-z0-9_-]+)(?:/|$)', url.path)
+                if match:
+                    file_id = match[1]
+                if re.fullmatch(r'[A-Za-z0-9_-]{10,100}', file_id):
+                    return 'https://drive.google.com/uc?export=download&id=' + file_id
+            if url.hostname == 'maps.google.com' and re.fullmatch(r'/mapfiles/kml/[A-Za-z0-9_./-]+\.png',url.path) and '..' not in url.path:
+                return 'https://maps.google.com' + url.path
+        except (ValueError, TypeError):
+            pass
+        return None
+
+    def icon(self, key, token):
+        """Download a source-listed PNG once, retaining a private cache for subsequent views."""
+        href = self.icon_manifest(key).get(token)
+        if not href:
+            return None
+        url = self.icon_url(href)
+        with self.lock:
+            lock = self.icon_locks.setdefault(token, threading.Lock())
+        with lock:
+            path = self.icon_cache / (token + '.png')
+            if path.exists() and time.time() - path.stat().st_mtime < 86400:
+                return path.read_bytes()
+            if time.time() - self.icon_failures.get(token,0) < 300:
+                return path.read_bytes() if path.exists() else b''
+            try:
+                with self.icon_download_slots:
+                    request = urllib.request.Request(url, headers={'User-Agent':'Atlanticador/1.0'})
+                    with urllib.request.urlopen(request, timeout=20) as response:
+                        host = urllib.parse.urlsplit(response.url).hostname or ''
+                        if not (host == 'google.com' or host.endswith('.google.com') or host.endswith('.googleusercontent.com')):
+                            raise ValueError('Destino de imagem não autorizado')
+                        data = response.read(2 * 1024 * 1024 + 1)
+                if len(data) > 2 * 1024 * 1024 or len(data) < 24 or data[:8] != b'\x89PNG\r\n\x1a\n':
+                    raise ValueError('PNG inválido')
+                width, height = struct.unpack('>II',data[16:24])
+                if not width or not height or width*height > 16000000:
+                    raise ValueError('Dimensões de PNG inválidas')
+                temp = path.with_suffix('.tmp')
+                temp.write_bytes(data)
+                os.replace(temp,path)
+                self.icon_failures.pop(token,None)
+                return data
+            except Exception:
+                self.icon_failures[token] = time.time()
+                # A transient download failure does not discard an existing valid symbol.
+                return path.read_bytes() if path.exists() else b''
+
 
     def update(self, source):
         key = source['id']

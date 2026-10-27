@@ -41,6 +41,18 @@ try{
  await page.locator('#grid-toggle').click();assert.equal(await page.evaluate(()=>window.atlanticador.getGrid()),'geographic');
  await page.locator('#rotate-right').click();await page.waitForFunction(()=>Math.round(window.atlanticador.getBearing())===15);await page.locator('#north').click();pass('grade UTM/GEO e rotação');
  await page.mouse.move(900,450);assert.match(await page.locator('#coordinates').textContent(),/GEO .*UTM \d+[NS] \d+E \d+N/);pass('cursor com coordenadas GEO e UTM simultâneas');
+ const coordinateBox=await page.locator('#coordinates').boundingBox(),reading=await page.locator('#coordinates').textContent();
+ await page.locator('#search').hover();assert.equal(await page.locator('#coordinates').textContent(),reading);assert.equal((await page.locator('#coordinates').boundingBox()).width,coordinateBox.width);pass('coordenadas preservadas ao usar menus, sem recolhimento dos campos');
+ await page.waitForTimeout(450);
+ const header=await page.locator('.masthead').boundingBox(),panel=await page.locator('#layers-panel').boundingBox(),footer=await page.locator('.map-footer').boundingBox();
+ assert.equal(header.height,53);assert(Math.abs(footer.y-(panel.y+panel.height)-8)<2);
+ const handle=await page.locator('#layer-resize').boundingBox();await page.mouse.move(handle.x+3,handle.y+30);await page.mouse.down();await page.mouse.move(handle.x+83,handle.y+30);await page.waitForTimeout(20);assert(Math.abs((await page.locator('#layers-panel').boundingBox()).width-panel.width-80)<3);await page.mouse.up();pass('painel até o rodapé e redimensionamento acompanha o ponteiro');
+ const controls=await page.locator('.map-controls').boundingBox(),zoom=await page.locator('.zoom-shell').boundingBox();assert(controls.x>1100&&controls.y<130);assert(zoom.height>zoom.width);pass('controles verticais no alto à direita');
+ await page.locator('[data-grid-visibility=off]').click();await page.waitForTimeout(100);assert.equal(await page.locator('.map-grid line,.map-grid polyline').count(),0);
+ await page.locator('[data-grid-visibility=auto]').click();await page.evaluate(()=>window.atlanticador.setView([-23,-46],4));await page.waitForTimeout(350);assert.equal(await page.locator('.map-grid line,.map-grid polyline').count(),0);
+ await page.evaluate(()=>window.atlanticador.setView([-23,-46],5));await page.waitForTimeout(350);assert(await page.locator('.map-grid line').count()>0);
+ const labels=await page.locator('.map-grid text').allTextContents();assert(labels.every(value=>/°00′/.test(value)&&Number(value.split('°')[0])%5===0));
+ await page.locator('[data-grid-visibility=on]').click();await page.evaluate(()=>window.atlanticador.setView([-23,-46],4));await page.waitForTimeout(350);assert(await page.locator('.map-grid line').count()>0);pass('grid On/Off/Auto e linhas de 5 graus no zoom 5');
  await page.locator('#layer-settings').click();await page.waitForTimeout(250);assert(await page.locator('#context-menu').isVisible());assert(await page.locator('#context-menu').evaluate(n=>n.scrollWidth<=n.clientWidth+1&&n.scrollHeight<=n.clientHeight+1));await page.keyboard.press('Escape');pass('engrenagem abre ações sem barras de rolagem');
  await page.locator('#close-layers').click();assert(await page.locator('#layers-panel').evaluate(n=>n.inert));await page.locator('#toggle-layers').click();
  await page.setViewportSize({width:390,height:844});await page.waitForTimeout(500);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));pass('painéis animados e layout de celular sem transbordamento');
