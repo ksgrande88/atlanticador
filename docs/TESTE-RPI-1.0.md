@@ -82,8 +82,16 @@ No desktop, o rodapé usa uma linha: Mapa Base e controles UTM/GEO/grade à esqu
 
 ## Ampliação temporária das feições
 
-O controle Feições, abaixo da navegação, amplia símbolos e textos visíveis de 50% a 300%. Os botões −/+ ajustam em passos de 10%; clicar na porcentagem restaura 100%. O texto desenhado dentro dos PNGs das calungas aumenta junto com a imagem. O controle não desloca coordenadas, não amplia áreas geográficas, não muda as larguras das linhas nem o zoom do mapa e não grava alterações no KMZ. A ampliação vale durante a página atual e volta a 100% ao recarregar.
+O controle Feições, no rodapé do painel Camadas, amplia símbolos e textos visíveis de 50% a 300%. Os botões −/+ ajustam em passos de 10%; clicar na porcentagem restaura 100%. O texto desenhado dentro dos PNGs das calungas aumenta junto com a imagem. O controle não desloca coordenadas, não amplia áreas geográficas, não muda as larguras das linhas nem o zoom do mapa e não grava alterações no KMZ. A ampliação vale durante a página atual e volta a 100% ao recarregar.
 
 A grade geográfica usa o mesmo intervalo angular nas linhas verticais e horizontais. O rodapé identifica On/Off/Auto como Grades e usa fontes maiores.
 
 O painel Camadas usa borda metálica com base opaca de 4 px; os controles de zoom e rotação foram reduzidos proporcionalmente a 70% do tamanho anterior.
+
+Ao lado de Feições, a barra Transparência varia de 0% (aparência original) a 100% (feições ocultas). As opacidades originais são respeitadas. Clicar na porcentagem restaura 0%, e recarregar também restaura a aparência original. O mapa-base e a grade não são afetados.
+
+## Dispersão de símbolos sobrepostos
+
+Ao clicar em símbolos próximos ou sobrepostos, eles se abrem em estrela, com linhas de ligação às posições originais. Grupos maiores usam disposição em espiral e se ajustam à área disponível. Clicar em um símbolo aberto mostra seu nome; clicar no mapa, pressionar Esc, mover o mapa ou mudar as camadas recolhe a dispersão. Somente a posição gráfica temporária é alterada: as coordenadas originais e o KMZ permanecem iguais.
+
+A escala gráfica usa três segmentos em preto e branco e o mesmo fundo dos botões de navegação.

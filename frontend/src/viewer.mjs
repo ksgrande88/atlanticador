@@ -1,3 +1,4 @@
+import {overlappingPoints,spiderLayout} from './spiderfy.mjs';
 import {displayStyle} from './viewer-style.mjs';
 import {Renderer, svg} from './renderer.mjs';
 import {LayerTree, moveLayers, setLayerVisibility, ungroupLayers} from './layer-tree.mjs';
@@ -35,7 +36,8 @@ const renderer = new Renderer(map, root, overlay);
 let scene = {version:2,nodes:[],features:[]}, activeParty = 'direx', selected = new Set(), tree;
 let sources = new Map(), remoteStatus = [], sourceErrors = new Map(), expanded = new Map();
 let frame, baseLayer, noticeTimer, fitted = false, menuTarget = null, menuTimer;
-let featureScale=1; // Temporary display magnification; never written to storage or the source scene.
+let spiderPositions=new Map();
+let featureScale=1,featureOpacity=1; // Temporary display magnification; never written to storage or the source scene.
 let gridVisibility = readPreference('grid-visibility', 'auto');
 if(!['on','off','auto'].includes(gridVisibility))gridVisibility='auto';
 let gridMode = readPreference('grid', 'utm'), local = readPreference('layers', {}), undoStack = [];
@@ -73,7 +75,7 @@ function displayScene() {
 }
 function render() {
   const view = displayScene();
-  renderer.render(view, {observer:'direx',selection:new Map(),editId:null,vertexMode:null,cullOffscreen:true,featureScale});
+  renderer.render(view, {observer:'direx',selection:new Map(),editId:null,vertexMode:null,cullOffscreen:true,featureScale,featureOpacity,spiderPositions});
   root.querySelectorAll('title').forEach(title => { title.textContent = title.textContent.replace(' · rascunho local', ''); });
   $('visible-count').textContent = `${renderer.bounds.size} feições`;
   const zoom = map.getZoom(); $('zoom-slider').value = zoom;grid.classList.toggle('overview',zoom<=7);
@@ -107,11 +109,13 @@ function remember() {
   writePreference('layers',local);
 }
 function mutate(action) {
+  closeSpider();
   const previous = structuredClone(scene);
   try { action(scene); undoStack.push(previous); if(undoStack.length>12)undoStack.shift();remember();renderTree();schedule(); }
   catch(error) {scene=previous;notify(error.message);}
 }
 function assemble() {
+  closeSpider();
   scene={version:2,nodes:[],features:[]};
   for (const [party, entry] of sources) {
     scene.nodes.push({id:'branch-'+party,type:'group',name:party==='azul'?'País Azul':'País Vermelho',parent:null,visible:true,branch:party});
@@ -206,12 +210,12 @@ function fitFeatures(features) {
   if(points.length)map.fitBounds(L.latLngBounds(points),{paddingTopLeft:[innerWidth>800?$('layers-panel').offsetWidth+32:24,65],paddingBottomRight:[30,120],maxZoom:12});
 }
 function fitAll() {const view=displayScene();fitFeatures(view.features.filter(f=>visibleNode(view,view.nodes.find(n=>n.id===f.layerId))));}
-function setPanel(open) {$('layers-panel').classList.toggle('is-open',open);$('toggle-layers').setAttribute('aria-expanded',String(open));$('layers-panel').inert=!open;}
+function setPanel(open) {closeSpider();$('layers-panel').classList.toggle('is-open',open);$('toggle-layers').setAttribute('aria-expanded',String(open));$('layers-panel').inert=!open;}
 $('toggle-layers').onclick=()=>setPanel(!$('layers-panel').classList.contains('is-open'));
 $('close-layers').onclick=()=>setPanel(false);
-$('search').oninput=()=>{renderTree();schedule();};
+$('search').oninput=()=>{closeSpider();renderTree();schedule();};
 document.querySelectorAll('[data-party]').forEach(tab=>tab.onclick=()=>{
-  activeParty=tab.dataset.party;selected.clear();
+  closeSpider();activeParty=tab.dataset.party;selected.clear();
   document.querySelectorAll('[data-party]').forEach(t=>t.setAttribute('aria-selected',String(t===tab)));
   renderTree();schedule();syncLabel();
 });
@@ -249,7 +253,7 @@ function showMenu(id,x,y) {
 }
 $('layer-settings').onclick=()=>{const rect=$('layer-settings').getBoundingClientRect();showMenu([...selected][0],rect.left,rect.bottom+6);};
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#context-menu')&&!e.target.closest('#layer-settings'))closeMenu();});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();if($('rename-dialog').open)$('rename-dialog').close();}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeSpider();closeMenu();if($('rename-dialog').open)$('rename-dialog').close();}});
 $('rename-dialog').addEventListener('close',()=>{if($('rename-dialog').returnValue==='save')mutate(s=>{const n=s.nodes.find(n=>n.id===menuTarget);if(n&&!n.branch)n.name=safeName($('layer-name').value);});});
 let resizeStart;
 function applyWidth(width,save=true) {
@@ -280,13 +284,24 @@ updateGridVisibility();
 function setFeatureScale(percent){
   const value=Math.min(300,Math.max(50,Math.round(Number(percent)/10)*10));
   if(!Number.isFinite(value))return;
-  featureScale=value/100;$('feature-size').value=value;$('feature-size-value').value=value+'%';
+  closeSpider();featureScale=value/100;$('feature-size').value=value;$('feature-size-value').value=value+'%';
   $('feature-size-less').disabled=value<=50;$('feature-size-more').disabled=value>=300;schedule();
 }
 $('feature-size').oninput=()=>setFeatureScale($('feature-size').value);
 $('feature-size-less').onclick=()=>setFeatureScale(featureScale*100-10);
 $('feature-size-more').onclick=()=>setFeatureScale(featureScale*100+10);
 $('feature-size-reset').onclick=()=>setFeatureScale(100);
+function setFeatureTransparency(percent){
+  const value=Math.min(100,Math.max(0,Math.round(Number(percent)/5)*5));
+  if(!Number.isFinite(value))return;
+  if(value===100)closeSpider();featureOpacity=1-value/100;$('feature-opacity').value=value;$('feature-opacity-value').value=value+'%';
+  $('feature-opacity-less').disabled=value<=0;$('feature-opacity-more').disabled=value>=100;schedule();
+}
+$('feature-opacity').oninput=()=>setFeatureTransparency($('feature-opacity').value);
+$('feature-opacity-less').onclick=()=>setFeatureTransparency((1-featureOpacity)*100-5);
+$('feature-opacity-more').onclick=()=>setFeatureTransparency((1-featureOpacity)*100+5);
+$('feature-opacity-reset').onclick=()=>setFeatureTransparency(0);
+
 function changeBase() {
   if(baseLayer)map.removeLayer(baseLayer);
   if($('basemap').value==='none')return;
@@ -311,9 +326,27 @@ function updateScale() {
   $('scale-one').textContent=Number((segment/divisor).toPrecision(3));$('scale-two').textContent=Number((segment*2/divisor).toPrecision(3));$('scale-three').textContent=Number((segment*3/divisor).toPrecision(3))+' '+unit;
   $('graphic-scale').style.width=(width*segment*3/max+12)+'px';
 }
+function closeSpider(){if(spiderPositions.size){spiderPositions=new Map();schedule();}}
+function disperse(event){
+  const symbol=event.target.closest('.point-symbol');if(!symbol||featureOpacity<=0)return;
+  if(event.type==='keydown'&&!['Enter',' '].includes(event.key))return;
+  event.preventDefault();event.stopPropagation();
+  const key=symbol.dataset.pointKey;
+  if(spiderPositions.has(key)){const feature=scene.features.find(f=>f.id===symbol.dataset.fid);if(feature)notify(feature.name);return;}
+  const points=[...root.querySelectorAll('.point-symbol')].map(n=>({key:n.dataset.pointKey,x:Number(n.dataset.originX),y:Number(n.dataset.originY),width:Number(n.dataset.pointWidth),height:Number(n.dataset.pointHeight),opacity:Number(n.dataset.pointOpacity)}));
+  const group=overlappingPoints(points,key);closeSpider();
+  if(group.length<2)return;
+  if(innerWidth<800&&$('layers-panel').classList.contains('is-open'))setPanel(false);
+  const size=map.getSize(),mapRect=map.getContainer().getBoundingClientRect();
+  const left=$('layers-panel').classList.contains('is-open')?Math.min(size.x-140,$('layers-panel').getBoundingClientRect().right-mapRect.left+18):18;
+  spiderPositions=spiderLayout(group,{width:size.x,height:size.y,left:Math.max(18,left),right:110,top:34,bottom:32});
+  schedule();notify(`${group.length} feições dispersas. Clique no mapa para recolher.`);
+}
+root.addEventListener('click',disperse);root.addEventListener('keydown',disperse);
+map.on('click movestart zoomstart rotate resize',closeSpider);
 map.on('move zoom rotate resize',schedule);
 addEventListener('resize',()=>map.invalidateSize());
 renderTree();schedule();poll();
 // Support diagnostics never include credentials, cookies or hashes.
-window.atlanticador={getState:()=>structuredClone(scene),getFeatureScale:()=>featureScale,getZoom:()=>map.getZoom(),getBearing:()=>map.getBearing(),getGrid:()=>gridMode,getGridVisibility:()=>gridVisibility,
+window.atlanticador={getState:()=>structuredClone(scene),getFeatureScale:()=>featureScale,getFeatureOpacity:()=>featureOpacity,getSpiderCount:()=>spiderPositions.size,getZoom:()=>map.getZoom(),getBearing:()=>map.getBearing(),getGrid:()=>gridMode,getGridVisibility:()=>gridVisibility,
   getSources:()=>remoteStatus.map(s=>({...s})),getUser:()=>({...session.user}),refreshSources:poll,setView:(center,zoom)=>map.setView(center,zoom)};

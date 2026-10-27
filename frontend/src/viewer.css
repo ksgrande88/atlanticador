@@ -180,3 +180,20 @@ input[type=search],#layer-name{width:100%;min-height:34px;padding:6px 10px;borde
 .map-controls{width:35px;gap:7px}
 .map-controls>.zoom-shell,.map-controls>.navigation-shell{zoom:.7}
 @media(max-width:900px){.map-controls{width:32px;gap:6px}}
+
+/* Paired temporary appearance controls occupy the former hint at the tree's foot. */
+.layer-appearance-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;flex-shrink:0;margin-top:1px}
+.layer-appearance-controls .feature-size-shell{align-self:auto;min-width:0;width:auto;padding:6px}
+.layer-appearance-controls .feature-size-heading{font-size:10px;gap:4px}
+.layer-appearance-controls .feature-size-heading label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.layer-appearance-controls .feature-size-heading button{min-width:39px;padding:2px 3px;font-size:10px}
+.layer-appearance-controls .feature-size-controls{gap:4px}
+.layer-appearance-controls .feature-size-controls .control{width:20px;height:20px;min-width:20px;min-height:20px;padding:3px}
+
+.graphic-scale{color:#edf1f7;padding:6px 8px;border:2px solid #090b0d;outline:1px solid #8996a6;border-radius:10px;background:linear-gradient(#303a48f5,#0b111bf5);box-shadow:inset 0 1px #ffffff26,0 3px 9px #0007}
+.graphic-scale .scale-checker{display:grid;grid-template-columns:repeat(3,1fr);height:10px;border:1px solid #a7b1c1;background:none!important}
+.scale-checker>span{background:linear-gradient(#10151c 0 50%,#f4f5f7 50% 100%)}
+.scale-checker>span:nth-child(even){background:linear-gradient(#f4f5f7 0 50%,#10151c 50% 100%)}
+.spider-leg,.spider-leg-halo{stroke-linecap:round}
+.spider-label{pointer-events:none;font-weight:600}
+.point-symbol{cursor:pointer}
