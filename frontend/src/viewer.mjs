@@ -29,9 +29,10 @@ const map = L.map('map', {rotate:true, bearing:0, rotateControl:false, touchRota
   shiftKeyRotate:false, compassBearing:false, zoomControl:false, minZoom:3, maxZoom:19, zoomSnap:.25})
   .setView([-21.7, -44.7], 7);
 const grid = svg('svg', {class:'map-grid', 'aria-hidden':'true'});
+const gridLabels=svg('svg',{class:'map-grid-labels','aria-hidden':'true'});
 const root = svg('svg', {id:'vector-scene', class:'vector-scene', 'aria-label':'Feições dos KMZ'});
 const overlay = svg('svg', {class:'vector-scene edit-overlay', 'aria-hidden':'true'});
-map.getContainer().append(grid, root, overlay);
+map.getContainer().append(grid, root, overlay, gridLabels);
 const renderer = new Renderer(map, root, overlay);
 let scene = {version:2,nodes:[],features:[]}, activeParty = 'direx', selected = new Set(), tree;
 let sources = new Map(), remoteStatus = [], sourceErrors = new Map(), expanded = new Map();
@@ -84,6 +85,7 @@ function render() {
   const bearing = ((Math.round(map.getBearing())%360)+360)%360;
   $('bearing-label').value = `${bearing}°`; $('compass').style.transform = `rotate(${bearing}deg)`;
   (gridMode === 'geographic' ? drawGeographicGrid : drawUtmGrid)(map, grid, {visibility:gridVisibility});
+  gridLabels.setAttribute('width',grid.getAttribute('width'));gridLabels.setAttribute('height',grid.getAttribute('height'));gridLabels.replaceChildren(...grid.querySelectorAll('text'));
   updateScale();
 }
 function schedule() { if (!frame) frame = requestAnimationFrame(() => {frame=null;render();}); }
@@ -323,8 +325,8 @@ function updateScale() {
   const max=map.distance(a,b),step=10**Math.floor(Math.log10(max/3));
   const segment=[1,1.5,2,2.5,3,4,5,6,8,10].map(n=>n*step).reverse().find(n=>n*3<=max)||step;
   const unit=segment*3>=1000?'km':'m',divisor=unit==='km'?1000:1;
-  $('scale-one').textContent=Number((segment/divisor).toPrecision(3));$('scale-two').textContent=Number((segment*2/divisor).toPrecision(3));$('scale-three').textContent=Number((segment*3/divisor).toPrecision(3))+' '+unit;
-  $('graphic-scale').style.width=(width*segment*3/max+12)+'px';
+  $('scale-one').textContent=Number((segment/divisor).toPrecision(3));$('scale-two').textContent=Number((segment*2/divisor).toPrecision(3));$('scale-three').textContent=Number((segment*3/divisor).toPrecision(3));$('scale-unit').textContent=unit;
+  $('scale-track').style.width=(width*segment*3/max)+'px';$('graphic-scale').style.width='auto';
 }
 function closeSpider(){if(spiderPositions.size){spiderPositions=new Map();schedule();}}
 function disperse(event){

@@ -82,13 +82,13 @@ No desktop, o rodapé usa uma linha: Mapa Base e controles UTM/GEO/grade à esqu
 
 ## Ampliação temporária das feições
 
-O controle Feições, no rodapé do painel Camadas, amplia símbolos e textos visíveis de 50% a 300%. Os botões −/+ ajustam em passos de 10%; clicar na porcentagem restaura 100%. O texto desenhado dentro dos PNGs das calungas aumenta junto com a imagem. O controle não desloca coordenadas, não amplia áreas geográficas, não muda as larguras das linhas nem o zoom do mapa e não grava alterações no KMZ. A ampliação vale durante a página atual e volta a 100% ao recarregar.
+O controle Tamanho, no rodapé do painel Camadas, amplia símbolos e textos visíveis de 50% a 300%. Os botões −/+ ajustam em passos de 10%; clicar na porcentagem restaura 100%. O texto desenhado dentro dos PNGs das calungas aumenta junto com a imagem. O controle não desloca coordenadas, não amplia áreas geográficas, não muda as larguras das linhas nem o zoom do mapa e não grava alterações no KMZ. A ampliação vale durante a página atual e volta a 100% ao recarregar.
 
 A grade geográfica usa o mesmo intervalo angular nas linhas verticais e horizontais. O rodapé identifica On/Off/Auto como Grades e usa fontes maiores.
 
 O painel Camadas usa borda metálica com base opaca de 4 px; os controles de zoom e rotação foram reduzidos proporcionalmente a 70% do tamanho anterior.
 
-Ao lado de Feições, a barra Transparência varia de 0% (aparência original) a 100% (feições ocultas). As opacidades originais são respeitadas. Clicar na porcentagem restaura 0%, e recarregar também restaura a aparência original. O mapa-base e a grade não são afetados.
+Ao lado de Tamanho, a barra Transparência varia de 0% (aparência original) a 100% (feições ocultas). As opacidades originais são respeitadas. Clicar na porcentagem restaura 0%, e recarregar também restaura a aparência original. O mapa-base e a grade não são afetados.
 
 ## Dispersão de símbolos sobrepostos
 
@@ -97,3 +97,5 @@ Ao clicar em símbolos próximos ou sobrepostos, eles se abrem em estrela, com l
 A escala gráfica usa três segmentos em preto e branco e o mesmo fundo dos botões de navegação.
 
 A dispersão reconhece cliques nos símbolos e em seus nomes, mesmo quando uma linha ou outra feição intercepta o clique. Símbolos pequenos usam uma vizinhança mínima de 32 px para identificar agrupamentos próximos.
+
+As graduações da grade usam margens menores e uma camada visual acima das feições para manter os números legíveis nas bordas. A unidade da escala fica à direita da barra graduada.

@@ -118,10 +118,11 @@ export function drawUtmGrid(map, svg, {visibility='auto'}={}) {
     // wrong, not just unnecessary) and was removed per direct request
     // rather than debugged further, since plain text at this size/weight
     // is legible enough on its own against this map style.
-    function addLabel(x, y, text) {
+    function addLabel(x, y, text, anchor = 'start') {
       const t = document.createElementNS(ns, 'text')
       t.setAttribute('x', x)
       t.setAttribute('y', y)
+      t.setAttribute('text-anchor', anchor)
       t.setAttribute('font-size', '13')
       t.setAttribute('font-family', 'monospace')
       t.setAttribute('font-weight', 'bold')
@@ -154,10 +155,10 @@ export function drawUtmGrid(map, svg, {visibility='auto'}={}) {
       // down-shift below.
       const topLL = utmToWgs84(x, maxY, zone, hemisphere)
       const top = map.latLngToContainerPoint([topLL.lat, topLL.lon])
-      addLabel(top.x + 4, 20, kmLabel)
+      addLabel(top.x + 4, 13, kmLabel)
       const bottomLL = utmToWgs84(x, minY, zone, hemisphere)
       const bottom = map.latLngToContainerPoint([bottomLL.lat, bottomLL.lon])
-      addLabel(bottom.x + 4, size.y - 10, kmLabel)
+      addLabel(bottom.x + 4, size.y - 3, kmLabel)
     }
 
     // Horizontal lines -- constant northing, labeled left/right in whole km
@@ -179,10 +180,10 @@ export function drawUtmGrid(map, svg, {visibility='auto'}={}) {
       const kmLabel = String(kmValue)
       const leftLL = utmToWgs84(minX, y, zone, hemisphere)
       const left = map.latLngToContainerPoint([leftLL.lat, leftLL.lon])
-      addLabel(4, left.y + 20, kmLabel)
+      addLabel(2, left.y + 20, kmLabel)
       const rightLL = utmToWgs84(maxX, y, zone, hemisphere)
       const right = map.latLngToContainerPoint([rightLL.lat, rightLL.lon])
-      addLabel(size.x - 45, right.y + 20, kmLabel)
+      addLabel(size.x - 2, right.y + 20, kmLabel, 'end')
     }
 
     labels.forEach((l) => svg.appendChild(l))
@@ -364,8 +365,8 @@ export function drawGeographicGrid(map, svg, {visibility='auto'}={}) {
       const top = map.latLngToContainerPoint([north, longitude])
       const bottom = map.latLngToContainerPoint([south, longitude])
       const text = formatMinutes(minute, 'lon')
-      addLabel(top.x + 4, 20, text)
-      addLabel(bottom.x + 4, size.y - 10, text)
+      addLabel(top.x + 4, 13, text)
+      addLabel(bottom.x + 4, size.y - 3, text)
     }
 
     const firstLatitudeLabel = firstAlignedMinute(south, latitudeLabelSpacing)
@@ -375,8 +376,8 @@ export function drawGeographicGrid(map, svg, {visibility='auto'}={}) {
       const left = map.latLngToContainerPoint([latitude, west])
       const right = map.latLngToContainerPoint([latitude, east])
       const text = formatMinutes(minute, 'lat')
-      addLabel(4, left.y + 20, text)
-      addLabel(size.x - 4, right.y + 20, text, 'end')
+      addLabel(2, left.y + 20, text)
+      addLabel(size.x - 2, right.y + 20, text, 'end')
     }
 
     labels.forEach((label) => svg.appendChild(label))
