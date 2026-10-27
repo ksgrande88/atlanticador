@@ -18,10 +18,7 @@ export function gameCalendar(now = new Date()) {
   const entry=days.get(realDate);
   if (!entry) {
     const day=realDate<'2026-10-29'?'Pré-jogo':realDate>'2026-11-05'?'Encerrado':'Pausa';
-    const realMinutes=Number(parts.hour)*60+Number(parts.minute);
-  const gameMinutes=realMinutes>=480&&realMinutes<960?(realMinutes-480)*3:0;
-  const time=`${String(Math.floor(gameMinutes/60)).padStart(2,'0')}:${String(gameMinutes%60).padStart(2,'0')}`;
-  return {day,time,title:day==='Pausa'?'Sem jornada de jogo prevista nas Regras.':'Fora das jornadas previstas nas Regras.'};
+    return {day,time:'00:00',title:day==='Pausa'?'Sem jornada de jogo prevista nas Regras.':'Fora das jornadas previstas nas Regras.'};
   }
   const [gameDate,offset]=entry;
   const day=offset===0?'X':offset<0?`X−${-offset}`:`X+${offset}`;
