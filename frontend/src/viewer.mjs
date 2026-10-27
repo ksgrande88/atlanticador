@@ -15,10 +15,10 @@ function updateGameCalendar() {
   $('game-day').textContent=value.day;
   $('game-day').title=value.title;
   $('game-time').textContent=value.time;
-  $('game-time').title='Hora no jogo aguardando definição da DIREx.';
+  $('game-time').title='Brasília: 08h–16h reais equivalem a 00h–24h no jogo (3×). Fora da jornada, 00:00.';
 }
 updateGameCalendar();
-setInterval(updateGameCalendar, 30000);
+setInterval(updateGameCalendar, 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) updateGameCalendar(); });
 
 const sessionResponse = await fetch('/api/session');
