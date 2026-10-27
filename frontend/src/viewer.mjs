@@ -1,3 +1,4 @@
+import {gameCalendar} from './game-calendar.mjs';
 import {overlappingPoints,spiderLayout} from './spiderfy.mjs';
 import {displayStyle} from './viewer-style.mjs';
 import {Renderer, svg} from './renderer.mjs';
@@ -9,6 +10,17 @@ import {drawUtmGrid, drawGeographicGrid} from './map-grids.mjs';
 import {icon} from './viewer-icons.mjs';
 
 const $ = id => document.getElementById(id);
+function updateGameCalendar() {
+  const value=gameCalendar();
+  $('game-day').textContent=value.day;
+  $('game-day').title=value.title;
+  $('game-time').textContent=value.time;
+  $('game-time').title='Hora no jogo aguardando definição da DIREx.';
+}
+updateGameCalendar();
+setInterval(updateGameCalendar, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) updateGameCalendar(); });
+
 const sessionResponse = await fetch('/api/session');
 if (!sessionResponse.ok) { location.replace('/'); throw Error('Sessão encerrada'); }
 const session = await sessionResponse.json();

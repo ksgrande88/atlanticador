@@ -99,3 +99,13 @@ A escala gráfica usa três segmentos em preto e branco e o mesmo fundo dos bot�
 A dispersão reconhece cliques nos símbolos e em seus nomes, mesmo quando uma linha ou outra feição intercepta o clique. Símbolos pequenos usam uma vizinhança mínima de 32 px para identificar agrupamentos próximos.
 
 As graduações da grade usam margens menores e uma camada visual acima das feições para manter os números legíveis nas bordas. A unidade da escala fica à direita da barra graduada.
+
+## Cabeçalho e calendário do jogo
+
+O visualizador usa o símbolo da DIREx, a indicação “Versão 0.5 / Somente visualização” em duas linhas douradas e o acabamento arredondado da barra de ferramentas. Essa é a versão exibida na interface, sem alterar a versão do pacote.
+
+Referência consultada: apresentação “Apres Regra do Jogo 2026 (versão para EM Cj e F Cte)_ATUALIZAR_22 OUT”, slide 20, https://docs.google.com/presentation/d/1EkB1n5TK9qeeC5gK8NQtjfKBc9LPiHbjAhP8msjUQwc/edit.
+
+O slide associa 29 e 30 OUT reais às mesmas datas no jogo, faz pausa de 31 OUT a 2 NOV e associa 3, 4 e 5 NOV reais a 31 OUT, 1 e 2 NOV no jogo. A referência X segue o pedido expresso do usuário: 30 OUT = X e 29 OUT = X−1, apesar de o slide marcar essas duas datas como X−1 e X−2. As jornadas retomadas aparecem como X+1, X+2 e X+3. Antes das jornadas aparece “Pré-jogo”, durante a pausa “Pausa” e depois “Encerrado”. A mudança de dia segue Brasília e é conferida a cada 30 segundos ou ao retornar à página.
+
+O campo Hora no Jogo permanece “—:—” até definição da DIREx: a tabela consultada não estabelece uma conversão contínua entre hora real e hora simulada.
