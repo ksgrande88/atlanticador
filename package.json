@@ -1,9 +1,13 @@
 {
   "name": "atlanticador",
   "private": true,
-  "version": "0.4.0",
-  "description": "Demonstração da carta de situação ATLANTICADOR",
-  "scripts": { "test": "node --test tests/*.test.mjs", "test:browser": "node tests/browser-check.mjs && node tests/modes-browser-check.mjs && node tests/layers-browser-check.mjs" },
-  "engines": { "node": ">=20" }
+  "version": "1.0.0-rc.1",
+  "description": "Visualização autenticada de KMZ — DIREx AZUVER 2026",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "node tests/browser-check.mjs && node tests/modes-browser-check.mjs && node tests/layers-browser-check.mjs && node tests/viewer-browser-check.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
 }
-

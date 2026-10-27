@@ -20,11 +20,12 @@ export class Renderer {
     this.bounds.clear();this.root.replaceChildren();this.overlay.replaceChildren();
     const defs=svg('defs');this.root.append(defs);
     const layers=orderedLayers(scene).filter(n=>visibleNode(scene,n));
+    const featuresByLayer=new Map();for(const f of scene.features){if(!featuresByLayer.has(f.layerId))featuresByLayer.set(f.layerId,[]);featuresByLayer.get(f.layerId).push(f);}
     for(const layer of [...layers].reverse()) {
       const base=layer.source?presentation(layer.source,observer):null;
       const s={...layer.style,...(base&&!layer.style.custom?{color:base.color,fill:base.fill}: {})};
       const group=svg('g',{'data-layer':layer.id,opacity:1});this.root.append(group);
-      for(const f of scene.features.filter(f=>f.layerId===layer.id)) {
+      for(const f of featuresByLayer.get(layer.id)||[]) {
         if(filter&&!`${f.name} ${layer.name}`.toLocaleLowerCase().includes(filter.toLocaleLowerCase()))continue;
         const selected=selection.get(f.id),points=[];
         const common={'data-fid':f.id,'data-hit':'feature',tabindex:0,role:'button','aria-label':f.name};

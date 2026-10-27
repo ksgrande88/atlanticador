@@ -25,3 +25,7 @@ test-results/
 playwright-report/
 .DS_Store
 Thumbs.db
+
+# Local access roster (contains authentication data)
+/docs/logins.xlsx
+/docs/login.xlsx

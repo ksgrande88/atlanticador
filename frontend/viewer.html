@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#142347"><title>ATLANTICADOR · DIREx AZUVER 2026</title>
+<link rel="stylesheet" href="./vendor/leaflet/leaflet.css"><link rel="stylesheet" href="./src/viewer.css">
+<script defer src="./vendor/leaflet/leaflet.js"></script><script defer src="./vendor/leaflet-rotate/leaflet-rotate.js"></script><script defer src="./vendor/polygon-clipping/polygon-clipping.js"></script><script defer src="./vendor/fflate/fflate.js"></script>
+<script type="module" src="./src/viewer.mjs"></script></head>
+<body>
+<header class="masthead metal">
+ <div class="identity"><img src="./assets/login/right-2.png" alt="AZUVER"><div><h1>ATLANTICADOR</h1><p>Pacificando o Atlântico Sul na AZUVER</p></div></div>
+ <nav class="modes" aria-label="Modos"><button disabled title="Em preparação">Importar</button><button disabled title="Em preparação">Exportar</button><button disabled title="Em preparação">Editar</button><button disabled title="Em preparação">Mão Divina</button></nav>
+ <div class="account"><strong id="user-name">Conectando…</strong><span id="user-role"></span></div>
+ <strong class="edition">DIREx AZUVER 2026</strong><button id="logout" class="control logout" title="Encerrar sessão">Sair</button>
+</header>
+<main>
+ <div id="map" aria-label="Carta de situação AZUVER"></div>
+ <nav class="tool-rail metal" aria-label="Ferramentas do mapa">
+  <button id="toggle-layers" class="control" title="Camadas" aria-label="Camadas" aria-expanded="true" data-icon="layers"></button>
+  <button class="control" title="Navegar" aria-label="Navegar" aria-pressed="true" data-icon="hand"></button>
+  <button class="control" disabled title="Seleção · em preparação" aria-label="Seleção" data-icon="cursor"></button>
+  <button class="control" disabled title="Símbolos · em preparação" aria-label="Símbolos" data-icon="point"></button>
+  <button class="control" disabled title="Linhas · em preparação" aria-label="Linhas" data-icon="line"></button>
+  <button class="control" disabled title="Áreas · em preparação" aria-label="Áreas" data-icon="area"></button>
+ </nav>
+ <aside id="layers-panel" class="layers-panel metal is-open" aria-label="Camadas">
+  <div class="panel-heading"><h2>Camadas</h2><button id="close-layers" class="control" aria-label="Fechar camadas" data-icon="close"></button></div>
+  <div class="panel-body">
+   <input id="search" type="search" placeholder="Buscar nome ou camada" aria-label="Buscar nome ou camada">
+   <nav id="party-tabs" class="party-tabs" aria-label="Visão de camadas" role="tablist"><button data-party="direx" role="tab" aria-selected="true">DIREx</button><button data-party="azul" role="tab" aria-selected="false">Azul</button><button data-party="vermelho" role="tab" aria-selected="false">Vermelho</button></nav>
+   <div class="tree-toolbar" aria-label="Organização local das camadas"><button id="group" class="control action">Agrupar</button><button id="ungroup" class="control action">Desagrupar</button><button id="layer-up" class="control" aria-label="Subir seleção" title="Subir seleção" data-icon="up"></button><button id="layer-down" class="control" aria-label="Descer seleção" title="Descer seleção" data-icon="down"></button><button id="layer-settings" class="control" aria-label="Ações da seleção" title="Ações da seleção" data-icon="settings"></button></div>
+   <div id="layer-tree" aria-label="Árvore de camadas"></div>
+   <p class="local-hint">Organização e visibilidade locais</p>
+  </div>
+  <div id="layer-resize" role="separator" tabindex="0" aria-label="Largura das camadas" aria-orientation="vertical"></div>
+ </aside>
+ <div class="map-controls">
+  <div class="zoom-shell"><button id="zoom-out" class="control round" aria-label="Afastar" data-icon="minus"></button><input id="zoom-slider" type="range" min="3" max="19" step="0.25" value="7" aria-label="Zoom do mapa"><button id="zoom-in" class="control round" aria-label="Aproximar" data-icon="plus"></button></div>
+  <div class="navigation-shell"><button id="north" class="control round" aria-label="Norte para cima" title="Norte para cima"><svg id="compass" viewBox="0 0 24 24"><path d="M12 2 20 21 12 16 4 21Z" fill="currentColor"/></svg></button><button id="rotate-left" class="control round" aria-label="Girar à esquerda" data-icon="rotate-left"></button><output id="bearing-label">0°</output><button id="rotate-right" class="control round" aria-label="Girar à direita" data-icon="rotate-right"></button><button id="fit" class="control round" aria-label="Enquadrar elementos" data-icon="fit"></button></div>
+  <button id="grid-toggle" class="grid-toggle" role="switch" aria-checked="false" aria-label="Grade geográfica" title="Alternar grade UTM e geográfica"><span>UTM</span><span>GEO</span></button>
+ </div>
+ <div id="graphic-scale" class="graphic-scale" aria-label="Escala gráfica"><div class="scale-values"><span>0</span><span id="scale-one"></span><span id="scale-two"></span><span id="scale-three"></span></div><div class="scale-checker"></div></div>
+ <div id="context-menu" class="context-menu metal" role="menu" aria-label="Ações da camada" hidden></div>
+ <div id="notice" role="status" aria-live="polite" hidden></div>
+ <footer class="map-footer metal"><label>Base <select id="basemap" aria-label="Mapa-base"><option value="streets">Ruas</option><option value="topo">Topográfica</option><option value="none">Sem base</option></select></label><span id="coordinates">GEO — · UTM —</span><span id="visible-count"></span><span id="sync-status" role="status">Aguardando KMZ…</span></footer>
+</main>
+<dialog id="rename-dialog" class="metal"><form method="dialog"><label for="layer-name">Nome da camada</label><input id="layer-name" required maxlength="120"><div><button value="cancel" formnovalidate>Cancelar</button><button value="save">Salvar</button></div></form></dialog>
+<noscript>Ative JavaScript para visualizar o mapa.</noscript>
+</body></html>

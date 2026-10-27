@@ -1,9 +1,10 @@
+import {startEditorServer,loginEditor} from './browser-harness.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 const require=createRequire(import.meta.url),{chromium}=require(process.env.ATLANTICADOR_PLAYWRIGHT_MODULE||'playwright'),zip=require('../frontend/vendor/fflate/fflate.js');
-const server=spawn(process.env.ATLANTICADOR_PYTHON||'python',['serve.py','--port','18791'],{cwd:fileURLToPath(new URL('../',import.meta.url))});
+const server=startEditorServer(18791);
 let browser,checks=0;const errors=[],pass=s=>{checks++;console.log('PASS',s);};
 const kml=`<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Paleta fictícia</name>
 <Style id="normal"><LineStyle><color>80443322</color><width>5</width></LineStyle><PolyStyle><color>40112233</color><fill>1</fill><outline>0</outline></PolyStyle><IconStyle><color>80123456</color><scale>1.5</scale><heading>30</heading><Icon><href>../icons/test.png</href></Icon></IconStyle><LabelStyle><color>ffabcdef</color><scale>0.8</scale></LabelStyle></Style>
@@ -14,7 +15,7 @@ const kml=`<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Paleta fi
 try{
  await new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error('Servidor não iniciou')),10000);server.stdout.once('data',()=>{clearTimeout(t);resolve();});server.once('error',reject);});
  browser=await chromium.launch({headless:true,...(process.env.ATLANTICADOR_BROWSER_PATH?{executablePath:process.env.ATLANTICADOR_BROWSER_PATH}:{})});
- const p=await(await browser.newContext({viewport:{width:1366,height:768}})).newPage();p.on('pageerror',e=>errors.push(e.message));await p.route(/https:\/\//,r=>r.abort());await p.goto('http://127.0.0.1:18791');await p.waitForFunction(()=>!!window.atlanticador);await p.selectOption('#basemap','none');
+ const p=await(await browser.newContext({viewport:{width:1366,height:768}})).newPage();p.on('pageerror',e=>errors.push(e.message));await p.route(/https:\/\//,r=>r.abort());await loginEditor(p,18791);await p.goto('http://127.0.0.1:18791/editor.html');await p.waitForFunction(()=>!!window.atlanticador);await p.selectOption('#basemap','none');
  assert(await p.locator('#layers-panel').isVisible());const tree=await p.locator('#layer-tree').boundingBox();assert(tree.height>500);assert((await p.locator('.masthead').boundingBox()).height<=50);assert((await p.locator('#layer-tree .node-row').first().boundingBox()).height<=26);
  const width=await p.locator('#layers-panel').boundingBox();await p.locator('#layer-resize').focus();await p.keyboard.press('ArrowRight');assert.equal((await p.locator('#layers-panel').boundingBox()).width,width.width+20);pass('espaço útil: painel aberto, linhas compactas e largura ajustável');
  if(process.env.ATLANTICADOR_SCREENSHOTS){await p.waitForFunction(()=>document.getElementById('notice').hidden);await p.screenshot({path:process.env.ATLANTICADOR_SCREENSHOTS+'/mapa-0.4.jpg',type:'jpeg',quality:80});}

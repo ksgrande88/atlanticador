@@ -1,0 +1,65 @@
+# Teste do Atlanticador 1.0 no Raspberry
+
+O servidor usa somente Python 3.12+ e a biblioteca padrão. Os arquivos `auth.py`, `sources.py` e `serve.py` precisam estar juntos. A pasta `frontend` inclui a interface, o Leaflet e os demais leitores locais. O Raspberry deve ter acesso à internet para consultar os KMZ compartilhados no Drive.
+
+## Atualização do código
+
+Pare o servidor anterior com Ctrl+C. No Raspberry, dentro de `~/atlanticador`, confira `git status --short` e atualize com `git pull --ff-only origin main`. Se houver alterações locais, preserve-as antes de atualizar.
+
+## Cadastro privado
+
+O arquivo local `data/accounts.json` contém 52 membros DIREx e quatro tutores. Ele não integra o Git. A conta de teste do usuário é `majcasagrande`, com CPF como senha. Tutores: `majeschiletti`, `majarthur`, `celrocha` e `cfbarreto`, com a senha de tutoria previamente definida. Não há contas dos partidos.
+
+Crie a pasta no RPi com `mkdir -p ~/atlanticador/data`. No Git Bash do Windows, envie o cadastro privado:
+
+```bash
+scp /d/Dropbox/Adriano/python/atlanticador/data/accounts.json ksgrande88@rpi5:~/atlanticador/data/accounts.json
+```
+
+O cadastro contém hashes individuais PBKDF2-SHA256 com salt e 600.000 iterações. O servidor nunca serve essa pasta. Não enviar o cadastro para GitHub, compartilhamentos públicos ou a pasta `frontend`.
+
+## Executar
+
+```bash
+cd ~/atlanticador
+python3 serve.py
+```
+
+Na primeira execução, a configuração padrão dos dois IDs vigentes do Drive é copiada de `config/sources.example.json` para `data/sources.json`, se ainda não houver uma configuração privada. O servidor busca os KMZ imediatamente e repete a consulta a cada 60 segundos. O navegador verifica o estado a cada 15 segundos. Uma alteração aparecerá normalmente em até cerca de 75 segundos mais o tempo de download e leitura; não é uma transmissão instantânea.
+
+Mantenha o túnel já utilizado no Windows:
+
+```bash
+ssh -N -L 8787:127.0.0.1:8787 ksgrande88@rpi5
+```
+
+Abra `http://localhost:8787`. Para encerrar o acesso, use Sair; Ctrl+C encerra o servidor. Sessões expiram após oito horas e são encerradas se o servidor reiniciar.
+
+## Fontes e sincronização
+
+- Azul: `1rFI-TsoW67HshXTbv4zobHVeMLHNOYb0`, na subpasta Azul da pasta 5.
+- Vermelho: `1RWAlworKyxPQ6ALAc9F6NnmSMGNP_uaO`, na subpasta Vermelho da pasta 5.
+- Os arquivos originais não são alterados. O servidor guarda cópias validadas em `data/kmz-cache` e mantém a última versão válida se o download ou o XML falhar.
+- As consultas seguem esses IDs, sem escolher automaticamente outro arquivo recém-criado na pasta. Os partidos devem atualizar os arquivos vigentes.
+- A indicação GDH usa Brasília. Quando o Drive informa a data da fonte, ela é usada. Caso contrário, usa-se a hora em que o servidor recebeu o conteúdo novo; o detalhe aparece ao passar o cursor sobre a indicação.
+- Os KMZ atuais são compartilhados para download por link. Se as permissões mudarem, a consulta poderá falhar e o cache será preservado.
+- `--no-sync` usa somente o cache validado. `--data-dir /caminho` seleciona outra pasta privada. `--sync-interval 60` altera o intervalo, com mínimo de 30 segundos.
+
+## Interface e limites desta etapa
+
+O login é real, e os arquivos e APIs exigem sessão. DIREx e tutores visualizam os dois partidos; a aba DIREx é a visão conjunta. Importar, Exportar, Editar e Mão Divina ficam visíveis e inativos. Organização de camadas e visibilidade são preferências locais do usuário; não reescrevem os KMZ nem publicam edições.
+
+O editor anterior fica preservado em `frontend/editor.html`, também protegido por login e sem link na interface principal. Seus testes usam contas fictícias isoladas.
+
+O leitor exibe as geometrias e estilos suportados; não executa NetworkLinks nem carrega ícones externos arbitrários. Prefixos `ex:extension` não declarados nos metadados exportados pelo Google Earth são normalizados somente na memória de leitura. Avisos de leitura aparecem no detalhe do estado da sincronização.
+
+Para publicar por HTTPS, configure um proxy com o cabeçalho Host preservado e execute com `--secure-cookie`. A implantação pública, TLS, serviço automático e contas dos partidos não estão incluídos nesta rodada.
+
+## Validação
+
+```bash
+python3 -m unittest discover -s tests -p test_server.py -v
+npm test
+```
+
+Os fluxos antigos de navegador continuam disponíveis por `npm run test:browser`, usando Playwright e as variáveis de runtime documentadas nos próprios testes.

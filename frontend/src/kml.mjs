@@ -5,6 +5,7 @@ const value=(n,name)=>child(n,name)?.textContent.trim()||'';
 const color=text=>{if(!/^[a-f\d]{8}$/i.test(text))return null;return {hex:'#'+text.slice(6,8)+text.slice(4,6)+text.slice(2,4),alpha:parseInt(text.slice(0,2),16)/255};};
 const number=(n,key)=>{const v=value(n,key);return v!==''&&Number.isFinite(Number(v))?Number(v):null;};
 export function parseKML(text,name,warnings=[]){
+ if (/<\/?ex:/.test(text) && !/xmlns:ex\s*=/.test(text)) {text=text.replace(/<kml(?=[\s>])/, '<kml xmlns:ex="urn:atlanticador:earth-extension"');warnings.push('Prefixo de metadados ex do Google Earth normalizado na leitura.');}
  const doc=new DOMParser().parseFromString(text,'application/xml');if(doc.querySelector('parsererror')||doc.documentElement.localName!=='kml')throw Error('KML inválido.');
  const all=tag=>[...doc.getElementsByTagNameNS('*',tag)],selectors=new Map(),warn=t=>{if(!warnings.includes(t))warnings.push(t);};
  if(all('NetworkLink').length)warn('Links de rede não são executados. Importe o KMZ de origem.');if(all('GroundOverlay').length)warn('GroundOverlay ainda não é importado.');

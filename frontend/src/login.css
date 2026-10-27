@@ -1,0 +1,26 @@
+*{box-sizing:border-box}
+html{min-height:100%;background:#0b1426}
+body{margin:0;min-height:100svh;display:grid;place-items:center;padding:36px 130px;color:#f3f4f8;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;isolation:isolate}
+body::before,body::after{content:"";position:fixed;inset:0;pointer-events:none}
+body::before{z-index:-2;background:url("../assets/login/fundo-direx.webp") center/cover no-repeat}
+body::after{z-index:-1;background:#07101c66}
+.login-card{position:relative;width:min(540px,100%);padding:38px 38px 30px;border:6px solid transparent;border-radius:44px;background:linear-gradient(45deg,rgba(255,0,0,.65) 0%,rgba(255,0,0,.65) 23%,rgba(112,116,124,.57) 43%,rgba(112,116,124,.57) 57%,rgba(24,43,76,.69) 78%) padding-box;box-shadow:0 22px 65px #0008,0 2px 12px #0007}
+.login-card::before,button::before{content:"";position:absolute;pointer-events:none;border-radius:inherit;background:linear-gradient(135deg,#fdfefe 0%,#a7b1c1 10%,#4d596d 18%,#e5eaf3 27%,#fff 35%,#8995a9 44%,#dfe5ef 52%,#fdfefe 59%,#68768d 70%,#c7d0df 82%,#fff 91%,#8490a6 100%);mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude}
+.login-card::before{inset:-6px;padding:6px}
+header{text-align:center}.brand-symbol{width:72px;height:72px;color:#e0e4ee;filter:drop-shadow(0 2px 4px #0008)}
+h1{font-size:clamp(24px,3.4vw,36px);letter-spacing:3px;font-weight:500;margin:22px 0 12px}
+.subtitle{font-size:14px;line-height:1.8;letter-spacing:.5px;margin:0;color:#e0e4ee;text-wrap:balance}
+.heading-rule{height:1px;background:linear-gradient(90deg,transparent,#d9dfed99,transparent);margin:26px 0}
+form{display:grid;gap:10px}label{font-size:16px;text-shadow:0 1px 3px #0008}
+input{width:100%;min-height:52px;margin-bottom:10px;padding:12px 15px;border:1px solid #d8deeb80;border-radius:12px;background:#0b1426b3;color:#fff;font:inherit;box-shadow:inset 0 2px 5px #0003}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:4px}
+button{position:relative;min-height:54px;margin-top:6px;border:0;border-radius:15px;background:linear-gradient(135deg,#122341cf,#262631cf 52%,#5c0e18cf);color:#fff;font:inherit;font-size:18px;cursor:pointer;box-shadow:0 3px 9px #0005,inset 0 1px #ffffff30}
+button::before{inset:0;padding:2px}button:hover{background:#142347}button:active{transform:translateY(1px)}
+.password-help{display:block;width:fit-content;margin:24px auto 0;color:#edf0f6;font-size:14px;text-underline-offset:4px;line-height:1.6}.password-help:hover{color:white}
+#login-status{margin:8px 0 0;font-size:14px;line-height:1.6;text-align:center}
+.schools{position:fixed;top:24px;bottom:24px;display:grid;grid-template-rows:repeat(3,minmax(0,1fr));align-items:center;gap:12px;width:100px;pointer-events:none}
+.schools.left{right:calc(50% + 320px)}.schools.right{left:calc(50% + 320px)}.school{margin:0;text-align:center}.school img{display:block;object-fit:contain;width:100%;height:120px;max-height:19vh;filter:drop-shadow(0 4px 7px #0008)}.school figcaption{font-size:11px;letter-spacing:1px;margin-top:8px}
+@media(max-width:900px){body{padding:28px 86px}.schools{width:58px}.schools.left{right:auto;left:12px}.schools.right{left:auto;right:12px}.school img{height:82px}}
+@media(max-width:580px){body{padding:28px 20px}.schools{display:none}.login-card{padding:30px 22px 26px;border-radius:30px}h1{font-size:clamp(22px,6.2vw,32px);letter-spacing:2px}.brand-symbol{width:62px;height:62px}.subtitle{font-size:13px}}
+
+.brand-symbol.direx-logo{width:140px;height:156px;object-fit:contain}@media(max-width:580px){.brand-symbol.direx-logo{width:110px;height:123px}}

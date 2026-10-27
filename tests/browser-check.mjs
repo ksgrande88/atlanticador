@@ -1,16 +1,17 @@
+import {startEditorServer,loginEditor} from './browser-harness.mjs';
 // Optional: npm install --no-save playwright && npx playwright install chromium
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 const require=createRequire(import.meta.url),{chromium}=require(process.env.ATLANTICADOR_PLAYWRIGHT_MODULE||'playwright');
-const server=spawn(process.env.ATLANTICADOR_PYTHON||'python',['serve.py','--port','18787'],{cwd:fileURLToPath(new URL('../',import.meta.url))});
+const server=startEditorServer(18787);
 let browser;const errors=[];let checks=0;
 function pass(name){checks++;console.log('PASS',name);}
 try{
  await new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error('Servidor não iniciou')),10000);server.stdout.once('data',()=>{clearTimeout(t);resolve()});server.once('error',reject);});
  browser=await chromium.launch({headless:true,...(process.env.ATLANTICADOR_BROWSER_PATH?{executablePath:process.env.ATLANTICADOR_BROWSER_PATH}:{})});
- async function setup(options={}){const context=await browser.newContext(options),p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));await p.route(/https:\/\/.*(?:opentopomap|openstreetmap)\.org\/.*\.png/,r=>r.abort());await p.goto('http://127.0.0.1:18787');await p.waitForFunction(()=>!!window.atlanticador);await p.selectOption('#basemap','none');if(await p.locator('#close-layers').isVisible())await p.locator('#close-layers').click();return p;}
+ async function setup(options={}){const context=await browser.newContext(options),p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));await p.route(/https:\/\/.*(?:opentopomap|openstreetmap)\.org\/.*\.png/,r=>r.abort());await loginEditor(p,18787);await p.goto('http://127.0.0.1:18787/editor.html');await p.waitForFunction(()=>!!window.atlanticador);await p.selectOption('#basemap','none');if(await p.locator('#close-layers').isVisible())await p.locator('#close-layers').click();return p;}
  const p=await setup({viewport:{width:1440,height:1000}});
  const state=()=>p.evaluate(()=>window.atlanticador.getState());
  const mapClick=async(x,y,options={})=>{const b=await p.locator('#map').boundingBox();await p.mouse.click(b.x+x,b.y+y,options);};

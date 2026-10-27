@@ -1,27 +1,165 @@
-"""Serve the read-only demo locally with Python 3.12+. No third-party packages."""
+"""Authenticated Atlanticador server; Python standard library only."""
 from __future__ import annotations
-
 import argparse
+import hmac
+import json
+import posixpath
+import shutil
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
+from auth import Auth, COOKIE, SESSION_SECONDS
+from sources import SourceStore
+
+ROOT = Path(__file__).resolve().parent
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="ATLANTICADOR — demonstração do mapa")
-    parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", default=8787, type=int)
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, auth, sources, secure_cookie=False, **kwargs):
+        self.auth, self.sources, self.secure_cookie = auth, sources, secure_cookie
+        super().__init__(*args, directory=str(ROOT / 'frontend'), **kwargs)
+
+    def end_headers(self):
+        self.send_header('Cache-Control', 'no-store, private')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Referrer-Policy', 'same-origin')
+        self.send_header('X-Frame-Options', 'DENY')
+        super().end_headers()
+
+    def log_message(self, fmt, *args):
+        # Log only method/path/status: never headers, credentials or URL queries.
+        print(f'{self.address_string()} {self.command} {urlsplit(self.path).path} {args[1] if len(args)>1 else ""}', flush=True)
+
+    def reply(self, status, payload, headers=None):
+        data = json.dumps(payload, ensure_ascii=False).encode()
+        self.send_response(status)
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Content-Length', str(len(data)))
+        for key, value in (headers or {}).items():
+            self.send_header(key, value)
+        self.end_headers()
+        if self.command != 'HEAD':
+            self.wfile.write(data)
+
+    def cookie(self, token, age):
+        return f'{COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={age}' + ('; Secure' if self.secure_cookie else '')
+
+    def do_HEAD(self):
+        self.do_GET()
+
+    def do_GET(self):
+        path = posixpath.normpath(unquote(urlsplit(self.path).path))
+        session = self.auth.session(self.headers)
+        if path == '/api/session':
+            return self.reply(200, {'user': session['user'], 'csrf': session['csrf']}) if session else self.reply(401, {'error': 'Entre para acessar.'})
+        if path.startswith('/api/'):
+            if not session:
+                return self.reply(401, {'error': 'Entre para acessar.'})
+            if path == '/api/sources':
+                return self.reply(200, {'sources': self.sources.status()})
+            if path.startswith('/api/kmz/'):
+                key = path.rsplit('/', 1)[-1]
+                if key not in ('azul', 'vermelho'):
+                    return self.reply(404, {'error': 'Fonte desconhecida.'})
+                snapshot = self.sources.snapshot(key)
+                if not snapshot:
+                    return self.reply(503, {'error': 'Aguardando primeira atualização válida.'})
+                data, version = snapshot
+                etag = '"' + version + '"'
+                if self.headers.get('If-None-Match') == etag:
+                    self.send_response(304)
+                    self.end_headers()
+                    return
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/vnd.google-earth.kmz')
+                self.send_header('Content-Length', str(len(data)))
+                self.send_header('ETag', etag)
+                self.end_headers()
+                if self.command != 'HEAD':
+                    self.wfile.write(data)
+                return
+            return self.reply(404, {'error': 'Serviço desconhecido.'})
+        public = path in ('/', '/index.html', '/src/login.mjs', '/src/login.css') or path.startswith('/assets/login/')
+        if not public and not session:
+            if path.endswith('.html') or path == '/mapa':
+                self.send_response(303)
+                self.send_header('Location', '/')
+                self.end_headers()
+                return
+            return self.reply(401, {'error': 'Entre para acessar.'})
+        if path == '/mapa':
+            path = '/viewer.html'
+        candidate = (ROOT / 'frontend' / path.lstrip('/')).resolve()
+        if not candidate.is_relative_to((ROOT / 'frontend').resolve()) or (candidate.is_dir() and path != '/'):
+            return self.reply(404, {'error': 'Arquivo não encontrado.'})
+        self.path = path
+        return super().do_GET()
+
+    def do_POST(self):
+        path = urlsplit(self.path).path
+        origin = self.headers.get('Origin', '')
+        parsed = urlsplit(origin)
+        if not origin or parsed.netloc != self.headers.get('Host') or parsed.scheme not in ('http', 'https'):
+            return self.reply(403, {'error': 'Origem não autorizada.'})
+        if self.headers.get('Content-Type', '').split(';')[0] != 'application/json':
+            return self.reply(415, {'error': 'Esperado JSON.'})
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+            if length < 0 or length > 4096:
+                raise ValueError()
+            data = json.loads(self.rfile.read(length))
+            if not isinstance(data, dict):
+                raise ValueError()
+        except (ValueError, TypeError):
+            return self.reply(400, {'error': 'Requisição inválida.'})
+        if path == '/api/login':
+            login, password = data.get('username', ''), data.get('password', '')
+            if not isinstance(login, str) or not isinstance(password, str) or len(login) > 100 or len(password) > 128:
+                return self.reply(400, {'error': 'Credenciais inválidas.'})
+            result, status = self.auth.login(login.strip().lower(), password, self.client_address[0])
+            if not result:
+                return self.reply(status, {'error': 'Muitas tentativas. Aguarde 15 minutos.' if status == 429 else 'Login ou senha inválidos.'})
+            token, session = result
+            return self.reply(200, {'user': session['user'], 'csrf': session['csrf']}, {'Set-Cookie': self.cookie(token, SESSION_SECONDS)})
+        session = self.auth.session(self.headers)
+        if not session:
+            return self.reply(401, {'error': 'Entre para acessar.'})
+        if not hmac.compare_digest(self.headers.get('X-CSRF-Token', ''), session['csrf']):
+            return self.reply(403, {'error': 'Sessão inválida. Atualize a página.'})
+        if path == '/api/logout':
+            self.auth.logout(self.headers)
+            return self.reply(200, {'ok': True}, {'Set-Cookie': self.cookie('', 0)})
+        return self.reply(404, {'error': 'Serviço desconhecido.'})
+
+
+def main():
+    parser = argparse.ArgumentParser(description='ATLANTICADOR — DIREx AZUVER 2026')
+    parser.add_argument('--host', default='127.0.0.1')
+    parser.add_argument('--port', type=int, default=8787)
+    parser.add_argument('--data-dir', type=Path, default=ROOT / 'data')
+    parser.add_argument('--secure-cookie', action='store_true', help='Ativar quando servido por HTTPS')
+    parser.add_argument('--sync-interval', type=int, default=60)
+    parser.add_argument('--no-sync', action='store_true', help='Somente usar o cache validado')
     args = parser.parse_args()
-    directory = Path(__file__).resolve().parent / "frontend"
-    handler = partial(SimpleHTTPRequestHandler, directory=str(directory))
+    args.data_dir.mkdir(parents=True, exist_ok=True)
+    if not (args.data_dir / 'sources.json').exists() and (ROOT / 'config/sources.example.json').exists():
+        shutil.copy2(ROOT / 'config/sources.example.json', args.data_dir / 'sources.json')
+    auth = Auth(args.data_dir / 'accounts.json')
+    sources = SourceStore(args.data_dir, args.sync_interval)
+    if not args.no_sync:
+        sources.start()
+    handler = partial(Handler, auth=auth, sources=sources, secure_cookie=args.secure_cookie)
     with ThreadingHTTPServer((args.host, args.port), handler) as server:
-        print(f"ATLANTICADOR: http://{args.host}:{args.port}", flush=True)
-        print("Demonstração local com dados fictícios. Ctrl+C para encerrar.", flush=True)
+        print(f'ATLANTICADOR: http://{args.host}:{args.port}', flush=True)
+        print('Login obrigatório. Ctrl+C para encerrar.', flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+        finally:
+            sources.stop.set()
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

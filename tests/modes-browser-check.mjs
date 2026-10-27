@@ -1,3 +1,4 @@
+import {startEditorServer,loginEditor} from './browser-harness.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {createRequire} from 'node:module';
@@ -5,12 +6,12 @@ import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 const require=createRequire(import.meta.url),{chromium}=require(process.env.ATLANTICADOR_PLAYWRIGHT_MODULE||'playwright');
 const zip=require('../frontend/vendor/fflate/fflate.js');
-const server=spawn(process.env.ATLANTICADOR_PYTHON||'python',['serve.py','--port','18788'],{cwd:fileURLToPath(new URL('../',import.meta.url))});
+const server=startEditorServer(18788);
 let browser,checks=0;const errors=[];function pass(name){console.log('PASS',name);checks++;}
 try{
  await new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error('Servidor não iniciou')),10000);server.stdout.once('data',()=>{clearTimeout(t);resolve()});server.once('error',reject);});
  browser=await chromium.launch({headless:true,...(process.env.ATLANTICADOR_BROWSER_PATH?{executablePath:process.env.ATLANTICADOR_BROWSER_PATH}:{})});
- async function setup(options={}){const p=await (await browser.newContext(options)).newPage();p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());await p.route(/https:\/\/.*(?:opentopomap|openstreetmap)\.org\/.*\.png/,r=>r.abort());await p.goto('http://127.0.0.1:18788');await p.waitForFunction(()=>!!window.atlanticador);await p.selectOption('#basemap','none');if(await p.locator('#close-layers').isVisible())await p.locator('#close-layers').click();return p;}
+ async function setup(options={}){const p=await (await browser.newContext(options)).newPage();p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());await p.route(/https:\/\/.*(?:opentopomap|openstreetmap)\.org\/.*\.png/,r=>r.abort());await loginEditor(p,18788);await p.goto('http://127.0.0.1:18788/editor.html');await p.waitForFunction(()=>!!window.atlanticador);await p.selectOption('#basemap','none');if(await p.locator('#close-layers').isVisible())await p.locator('#close-layers').click();return p;}
  const p=await setup({viewport:{width:1440,height:1000}}),mode=async m=>{await p.locator(`[data-mode=${m}]`).click();await p.waitForFunction(m=>window.atlanticador.getMode()===m,m);},state=()=>p.evaluate(()=>window.atlanticador.getState()),download=async action=>{const pending=p.waitForEvent('download');await action();const d=await pending;return {name:d.suggestedFilename(),bytes:await readFile(await d.path())};};
  const click=async(x,y)=>{const b=await p.locator('#map').boundingBox();await p.mouse.click(b.x+x,b.y+y);};
  const base=await state();assert.equal(base.nodes.filter(n=>n.parent===null).length,3);pass('árvore contém somente os três ramos principais');
