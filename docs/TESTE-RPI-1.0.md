@@ -175,7 +175,7 @@ Uma transferência posterior substitui o cadastro remoto: conferir antes se ele 
 - O acesso público apresentou a tela de login; sem sessão, as APIs de sessão e de ambos os KMZ responderam 401. O usuário confirmou funcionamento e agilidade no link externo. O teste específico por dados móveis ficou pendente por falta de sinal.
 - Validações locais já executadas: autenticação/servidor, leitura dos KMZ reais, 24 fluxos do visualizador e testes de calendário e dispersão. Os testes de navegador usam contas fictícias isoladas e evitam download em massa de mapas-base.
 - Login verificado sem rolagem, inclusive com erro, em 1920×1080, 1366×768, 1366×650, 1280×600, 1093×550, 1093×530, 390×760, 360×640 e 320×568. A composição foi comparada ao card publicado e inspecionada visualmente.
-- Pendências: confirmar reinício/autonomia dos serviços e acesso de fora da rede; conferir no RPi a instalação dos últimos commits, fluidez do zoom e legibilidade com KMZ completos; implementar e validar segregação no servidor antes de cadastrar partidos; definir endereço permanente se necessário.
+- Pendências: confirmar reinício/autonomia dos serviços e acesso de fora da rede; aprofundar a conferência da fluidez do zoom e da legibilidade com KMZ completos no RPi; implementar e validar segregação no servidor antes de cadastrar partidos; definir endereço permanente se necessário.
 
 Para repetir as verificações locais pertinentes:
 
@@ -187,3 +187,11 @@ node tests/login-browser-check.mjs
 ```
 
 Os testes de navegador precisam de Playwright, navegador e Python disponíveis, ou das variáveis `ATLANTICADOR_PLAYWRIGHT_MODULE`, `ATLANTICADOR_BROWSER_PATH` e `ATLANTICADOR_PYTHON`. Os testes antigos do editor continuam disponíveis por `npm run test:browser`. Em `login-browser-check.mjs`, `ATLANTICADOR_CARD_REFERENCE` pode apontar para uma cópia HTML do card para repetir a comparação.
+
+## Continuidade dos trabalhos
+
+O usuário informou ter atualizado e testado no RPi em 27 OUT, com avaliação positiva. Isso registra o teste de uso no aparelho, mas não substitui as verificações específicas de reinício, acesso por dados móveis ou desempenho em todas as situações.
+
+Para a próxima sessão, prevista para 28 OUT: ampliar os testes, explorar a abertura de algumas abas/áreas da interface, avaliar importação e edições simples e conferir a versão mobile em aparelho real. Importação e edição são possibilidades a avaliar; não ativá-las nem ampliar silenciosamente o escopo do visualizador.
+
+Fluxo de trabalho combinado: executar ajustes e testes localmente; criar commits e enviá-los ao GitHub somente quando o usuário autorizar. Manter neste Markdown as decisões fundamentadas e os limites de validação. O commit de encerramento de 27 OUT foi solicitado expressamente.
