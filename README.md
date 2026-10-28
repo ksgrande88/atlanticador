@@ -1,6 +1,6 @@
 > **Continuidade em outro sandbox:** leia [CONTINUIDADE-28-OUT-2026.md](docs/CONTINUIDADE-28-OUT-2026.md) para o estado da entrega, os testes e as pendências de publicação/implantação.
 
-> **Ampliação local autorizada em 28 OUT:** Editar reúne fechamento manual e controle oficial por eventos, com aprovação e histórico. Espelho DIREx gerado localmente; publicação no Drive aguarda autorização e integração da fila. Consulte as decisões vigentes em [TESTE-RPI-1.0.md](docs/TESTE-RPI-1.0.md).
+> **Ampliação autorizada em 28 OUT, publicada em `bb4276f`:** Editar reúne fechamento manual e controle oficial por eventos, com aprovação e histórico. Espelho DIREx gerado localmente; publicação no Drive aguarda autorização e integração da fila. Consulte as decisões vigentes em [TESTE-RPI-1.0.md](docs/TESTE-RPI-1.0.md).
 
 > **1.0 em teste:** entrada com autenticação no servidor, visualização dos KMZ Azul/Vermelho com sincronização periódica, grades UTM/GEO e novo layout. Contas dos partidos ainda não habilitadas. [Instalação e teste no Raspberry](docs/TESTE-RPI-1.0.md). O editor 0.4 foi preservado em `frontend/editor.html`; o conteúdo histórico abaixo descreve essa versão anterior.
 

@@ -1,14 +1,14 @@
 # ATLANTICADOR — passagem para novo sandbox
 
-Estado consolidado em **28 OUT 2026**, antes do commit local de encerramento desta etapa. Este documento permite continuar sem recuperar toda a conversa. As regras completas e a operação estão em [TESTE-RPI-1.0.md](TESTE-RPI-1.0.md).
+Estado consolidado em **28 OUT 2026**, com o código da etapa publicado no GitHub no commit `bb4276f`. Este documento permite continuar sem recuperar toda a conversa. As regras completas e a operação estão em [TESTE-RPI-1.0.md](TESTE-RPI-1.0.md).
 
 ## Onde trabalhar e como interpretar o estado
 
 - Repositório Windows: `D:\Dropbox\Adriano\python\atlanticador`.
 - Repositório GitHub: `https://github.com/ksgrande88/atlanticador`, branch `main`.
-- O usuário autorizou **documentar e criar um commit local** ao encerrar esta etapa. Não confundir esse pedido com publicação: não houve novo push ou atualização remota do RPi nesta entrega.
-- Última revisão publicada conhecida antes desta etapa: `c86f875`. Consultar `git status --short --branch` e `git log -3 --oneline` no novo ambiente, em vez de presumir que o HEAD do RPi acompanha o Windows.
-- Regra de trabalho: executar e testar alterações locais; commits e push dependem de nova autorização do usuário. O commit de encerramento atual foi expressamente solicitado.
+- O usuário confirmou expressamente que **pedir “commit” inclui criar o commit e enviá-lo ao GitHub** neste projeto. O commit de implementação `bb4276f` foi publicado em `origin/main`; a instalação no RPi ainda precisa ser atualizada e verificada.
+- Commit publicado da implementação desta etapa: `bb4276f` (substitui `c86f875` como referência anterior). A documentação de encerramento pode ter commit posterior. Consultar `git status --short --branch` e `git log -3 --oneline` no novo ambiente, em vez de presumir que o HEAD do RPi acompanha o Windows.
+- Regra de trabalho: executar e testar alterações locais; aguardar o usuário pedir commit. Quando ele pedir, criar o commit e fazer push no GitHub, conforme confirmação expressa nesta conversa. Não solicitar outra confirmação apenas por se tratar do push correspondente. Atualização do RPi é uma etapa separada.
 - Dados reais continuam **abertos, com zero eventos**, conforme verificação local antes do commit. Não fechar a situação real nem efetivar eventos para testar a interface.
 
 ## O que foi reunido nesta entrega
@@ -157,7 +157,7 @@ O servidor local atualizado foi iniciado em `http://localhost:8788/mapa`; a tela
 
 RPi: usuário `ksgrande88`, host `rpi5`, endereço Tailscale conhecido `100.72.95.20`. O serviço Atlanticador atende loopback 8787, protegido pelo login; Cloudflare oferece o acesso público. A autenticação SSH do agente não foi configurada: não presumir acesso remoto automatizado. O usuário já conseguiu entrar pelo terminal.
 
-Quando houver autorização para publicar o commit local, fazer push e, no RPi:
+O código já está publicado. Para atualizar a instalação, no RPi:
 
 ```bash
 cd ~/atlanticador
@@ -176,7 +176,7 @@ Conferir o branch limpo antes do pull; não forçar se houver alterações remot
 1. Revisar esta passagem e o Markdown principal; conferir HEAD, estado do servidor local e funções da direção.
 2. Fazer o usuário experimentar o fluxo completo em uma instalação com dados fictícios, sem fechar a situação real.
 3. Configurar e implementar a publicação Drive; validar fila, retomada, backup e atualização no mesmo ID.
-4. Publicar o código apenas com autorização; atualizar e conferir o RPi, incluindo funcionamento com os KMZ completos.
+4. Atualizar e conferir o RPi com o código publicado, incluindo funcionamento com os KMZ completos. Novas alterações só entram no GitHub quando o usuário pedir commit.
 5. No fechamento operacional autorizado, restringir edição dos arquivos dos partidos no Drive, confirmar fontes/funções, salvar backup e fechar manualmente no Atlanticador.
 6. Provisionar contas de partidos e testar com cada perfil em sessão separada; conferir que não recebem fonte adversária nem tramitação interna.
 

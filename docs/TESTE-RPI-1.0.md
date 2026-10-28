@@ -104,7 +104,7 @@ Antes de ativar operacionalmente: revisar chefias e contas reais, fazer backup d
 
 Validação local: 34 testes de servidor/regras, 67 testes de lógica, 24 fluxos do visualizador, testes de exportação e jornada de navegador com contas fictícias cobrindo fechamento, três responsáveis, aprovação separada da efetivação, selo, histórico nominal, segregação do partido, CSRF, fila e celular. Conflitos, concorrência real entre duas efetivações, atomicidade multialvo, recuperação, emprego bloqueado e auditoria imutável foram conferidos. Teste em cópias dos KMZ completos identificou 446 elementos operacionais Azul, 524 Vermelho e 1.480 DIREx; não fechou os dados de produção.
 
-O usuário autorizou um commit local de encerramento desta etapa, incluindo documentação e passagem para novo sandbox. Não foi autorizado nem realizado novo push neste encerramento, e a instalação no RPi continua sem confirmação desta versão. O servidor local atualizado foi iniciado em `http://localhost:8788/mapa`; conferir sua disponibilidade ao trocar de ambiente. Login HTTP 200 e API de controle sem sessão 401 foram verificados. A base real foi consultada em leitura e permanece aberta, com zero eventos. Não usar o fechamento real como teste.
+O usuário confirmou que, neste projeto, pedir “commit” inclui o envio ao GitHub. O commit de implementação `bb4276f` foi publicado em `origin/main`, com documentação de continuidade. A instalação no RPi continua sem confirmação desta versão. O servidor local atualizado foi iniciado em `http://localhost:8788/mapa`; conferir sua disponibilidade ao trocar de ambiente. Login HTTP 200 e API de controle sem sessão 401 foram verificados. A base real foi consultada em leitura e permanece aberta, com zero eventos. Não usar o fechamento real como teste.
 
 ## Fidelidade cartográfica e símbolos
 
@@ -153,7 +153,7 @@ Na aba DIREx (visão conjunta AZUVER), a documentação aparece somente na fonte
 
 A separação evita desenhar duas bases repetidas por cima da manobra e mantém a referência original sob as operações. A fonte DIREx participa das mesmas consultas periódicas, cache válido, autenticação e indicação GDH. A ausência ou falha da nova fonte deve aparecer no estado de sincronização; não confundir a remoção das duplicações da visão com exclusão de dados dos partidos.
 
-A ativação no RPi requer o código novo de servidor e um reinício somente de `atlanticador.service` após o pull, para liberar as rotas DIREx e aplicar a migração da configuração padrão. O túnel não precisa reiniciar. O arquivo no Drive já existe; o código foi reunido no commit local de encerramento autorizado, mas sua publicação e instalação remota ainda precisam ser realizadas e verificadas.
+A ativação no RPi requer o código novo de servidor e um reinício somente de `atlanticador.service` após o pull, para liberar as rotas DIREx e aplicar a migração da configuração padrão. O túnel não precisa reiniciar. O arquivo no Drive já existe; o código foi publicado no GitHub no commit de implementação `bb4276f`, mas sua instalação no RPi ainda precisa ser realizada e verificada.
 
 ### Submenu de exportação e imagem do mapa
 
@@ -181,7 +181,7 @@ Usar a cena da aba atual depois da aplicação da busca e dos controles de visib
 
 Exportar sempre a coordenada original da feição, sem usar a posição temporária do símbolo em estrela ou deslocamento de rótulo. Latitudes fora da cobertura UTM conservam GEO com campos UTM vazios. O CSV usa UTF-8 com BOM, separador ponto e vírgula e vírgula decimal para abrir no Excel em português; textos provenientes do KMZ recebem proteção contra interpretação como fórmula. O arquivo é gerado no navegador, sem modificar ou enviar os KMZ.
 
-Validação local: testes unitários cobrem seleção, coordenadas, multipontos, duplicações, valores inválidos, latitudes polares, CSV e fórmulas. Teste de navegador confere o download real, filtros, recorte/rotação, cancelamento, lista vazia, transparência e dimensões desktop/celular; os 24 fluxos existentes do visualizador continuam passando. Exportação incluída no commit local de encerramento; publicação e teste no RPi ainda pendentes.
+Validação local: testes unitários cobrem seleção, coordenadas, multipontos, duplicações, valores inválidos, latitudes polares, CSV e fórmulas. Teste de navegador confere o download real, filtros, recorte/rotação, cancelamento, lista vazia, transparência e dimensões desktop/celular; os 24 fluxos existentes do visualizador continuam passando. Exportação publicada no GitHub com a implementação `bb4276f`; instalação e teste no RPi ainda pendentes.
 
 ### Grades
 
@@ -321,6 +321,6 @@ O usuário informou ter atualizado e testado no RPi em 27 OUT, com avaliação p
 
 Para a próxima sessão, prevista para 28 OUT: ampliar os testes, explorar a abertura de algumas abas/áreas da interface, avaliar importação e edições simples e conferir a versão mobile em aparelho real. Importação permanece adiada. A edição oficial por eventos foi expressamente autorizada em 28 OUT, conforme as regras abaixo.
 
-Fluxo de trabalho combinado: executar ajustes e testes localmente; criar commits e enviá-los ao GitHub somente quando o usuário autorizar. Manter neste Markdown as decisões fundamentadas e os limites de validação. O commit de encerramento de 27 OUT foi solicitado expressamente.
+Fluxo de trabalho combinado: executar ajustes e testes localmente e aguardar o usuário pedir commit. Conforme confirmação expressa do usuário, “commit” inclui criar o commit e enviá-lo ao GitHub; não exigir uma autorização adicional para o push correspondente. A implantação no RPi continua sendo uma etapa separada. Manter neste Markdown as decisões fundamentadas e os limites de validação. O commit de encerramento de 27 OUT foi solicitado expressamente.
 
 Validação local em 28 OUT: contornos escuros sobre o halo, OpenTopoMap inicial e moldura de inimigo do Vermelho na visão conjunta passaram na conferência de navegador e pixels, preservando amplificadores e a cena original ao alternar abas. Na cópia local do KMZ Vermelho foram reconhecidos e convertidos 38 símbolos terrestres; cinco rótulos azuis não militares foram preservados. A comparação visual incluiu infantaria tracejada e posto de comando. Também passaram 52 testes de lógica e 24 fluxos do visualizador. A implantação desses ajustes no RPi depende de atualizar sua cópia do repositório e recarregar o navegador; a validação local não confirma essa instalação remota.
