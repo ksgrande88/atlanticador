@@ -1,3 +1,7 @@
+> **Continuidade em outro sandbox:** leia [CONTINUIDADE-28-OUT-2026.md](docs/CONTINUIDADE-28-OUT-2026.md) para o estado da entrega, os testes e as pendências de publicação/implantação.
+
+> **Ampliação local autorizada em 28 OUT:** Editar reúne fechamento manual e controle oficial por eventos, com aprovação e histórico. Espelho DIREx gerado localmente; publicação no Drive aguarda autorização e integração da fila. Consulte as decisões vigentes em [TESTE-RPI-1.0.md](docs/TESTE-RPI-1.0.md).
+
 > **1.0 em teste:** entrada com autenticação no servidor, visualização dos KMZ Azul/Vermelho com sincronização periódica, grades UTM/GEO e novo layout. Contas dos partidos ainda não habilitadas. [Instalação e teste no Raspberry](docs/TESTE-RPI-1.0.md). O editor 0.4 foi preservado em `frontend/editor.html`; o conteúdo histórico abaixo descreve essa versão anterior.
 
 # ATLANTICADOR
@@ -10,7 +14,7 @@
 
 ## Abrir o aplicativo local · versão 0.4
 
-Quatro modos sempre visíveis: **Importar, Exportar, Editar e Mão Divina**. A edição detalhada permanece disponível; a troca de modo preserva o trabalho em andamento. A árvore é organizada em País Azul, País Vermelho e DIREx.
+Na interface principal, **Exportar** tem duas ferramentas: **Imagem do mapa** (PNG em alta resolução, GeoTIFF georreferenciado ou KMZ das camadas visíveis/selecionadas) e **Lista de coordenadas** (CSV de pontos com nome, fonte, camada e coordenadas GEO/UTM, com recorte opcional pelo enquadramento). Linhas e áreas entram no KMZ e nas imagens, mas ficam fora da lista de coordenadas. **Importar, Editar e Mão Divina** permanecem visíveis e inativos nesta etapa. O editor anterior está preservado em `frontend/editor.html`. A árvore é organizada em País Azul, País Vermelho e DIREx.
 
 A versão 0.3 acrescenta prévia/importação vetorial KMZ/KML/GeoJSON e rascunho portátil, desconflitação básica por feição, composição independente para PNG/PDF com recorte/grade/ajustes de símbolos e fontes, exportação KMZ/GeoJSON, revisão de proposta local congelada e rascunho isolado da Mão Divina. Todos os exemplos são fictícios. **Sem autenticação, encaminhamento a aprovadores, publicação compartilhada, sincronização ou reconhecimento de GeoTIFF.**
 

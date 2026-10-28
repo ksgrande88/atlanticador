@@ -1,14 +1,14 @@
 # ATLANTICADOR — referência de decisões e operação
 
-Consolidado em 27 OUT 2026. Este arquivo reúne as decisões vigentes, seus fundamentos e as instruções necessárias para continuar o projeto. É a referência de estado atual; não é um histórico de alterações. Atualizá-lo quando uma decisão mudar, preservando a justificativa e distinguindo implementação, teste local e confirmação no Raspberry.
+Consolidado em 28 OUT 2026. Este arquivo reúne as decisões vigentes, seus fundamentos e as instruções necessárias para continuar o projeto. É a referência de estado atual; não é um histórico de alterações. Para abrir um novo sandbox, ler também [a passagem detalhada de 28 OUT](CONTINUIDADE-28-OUT-2026.md), que mapeia arquivos, testes, limitações e próximos passos. Atualizá-lo quando uma decisão mudar, preservando a justificativa e distinguindo implementação, teste local e confirmação no Raspberry.
 
 ## Produto e limites
 
-O objetivo da versão 1.0 é disponibilizar um link web com login para visualizar os KMZ produzidos pelos partidos, navegar no mapa e mostrar ou esconder suas camadas. A indicação **“Versão 0.5 / Somente visualização”** é o rótulo aprovado para a interface em teste; não representa mudança da versão do pacote nem aceite final da 1.0.
+O objetivo da versão 1.0 é disponibilizar um link web com login para visualizar os KMZ produzidos pelos partidos e a referência DIREx, navegar no mapa e mostrar ou esconder suas camadas. A interface em teste indica **Versão 0.5 / Situação e eventos**. A ampliação autorizada em 28 OUT incorpora controle oficial por eventos no menu Editar; não representa aceite final da 1.0 nem implantação automática no RPi.
 
 Os KMZ são a fonte cartográfica. Tamanho, transparência, dispersão de símbolos e organização local da árvore servem à leitura e não reescrevem nem publicam alterações nos arquivos dos partidos. Isso mantém a responsabilidade sobre os dados com seus produtores.
 
-Importar, Exportar, Editar e Mão Divina ficam visíveis e inativos. O submenu de ferramentas permanece. Edição, aprovação de propostas, composição/exportação e geração de calungas não integram o fluxo do MVP. O editor anterior está preservado em `frontend/editor.html`, protegido por login e sem ligação na interface principal.
+Importar e Mão Divina ficam visíveis e inativos. Exportar oferece Imagem do mapa (PNG, GeoTIFF e KMZ) e Lista de coordenadas (CSV). Editar concentra o controle da situação oficial: fechamento manual, eventos, decisões, histórico e funções/publicação. A edição direta antiga não altera a situação oficial; `frontend/editor.html` permanece separado e é recusado para contas de partidos. A geração de calungas continua fora desta implementação.
 
 O servidor usa Python 3.12+ e biblioteca padrão, com interface local em HTML/CSS/JavaScript e Leaflet. A solução dispensa uma instalação de dependências Python para executar no RPi. O aparelho confirmou Python 3.13.5 na implantação.
 
@@ -16,11 +16,11 @@ O servidor usa Python 3.12+ e biblioteca padrão, com interface local em HTML/CS
 
 | Perfil | Situação e acesso |
 |---|---|
-| DIREx | Implementado: visualiza Azul e Vermelho. |
+| DIREx | Implementado: visualiza Azul, Vermelho e a referência comum DIREx. |
 | Tutor | Implementado: mesmo acesso geral de visualização. |
-| Azul / Vermelho | Ainda sem contas e sem liberação nesta etapa. O requisito futuro é entregar somente os dados do próprio partido. |
+| Azul / Vermelho | Segregação implementada no servidor e testada com contas fictícias; cadastro real ainda não provisionado. Login de partido exige fechamento manual e conta explicitamente habilitada. Recebe apenas sua fonte e efeitos efetivados. |
 
-A autorização pertence ao servidor. Esconder uma aba ou camada não protege dados que já foram entregues ao navegador; por isso, não habilitar partidos antes de implementar e testar a segregação dos arquivos e APIs. O perfil exibido é o da sessão, sem seletor livre de identidade.
+A autorização pertence ao servidor. Esconder uma aba ou camada não protege dados que já foram entregues ao navegador; por isso, os arquivos, manifestos, ícones e APIs recusam fontes de outro partido. A DIREx comum não é entregue às contas de partidos. O perfil exibido é o da sessão, sem seletor livre de identidade.
 
 O cadastro privado provisionado contém 52 membros DIREx e quatro tutores, incluindo `majcasagrande`. A planilha não é uma base de autenticação servida ao cliente: `data/accounts.json` guarda hashes PBKDF2-SHA256, com salt individual e 600.000 iterações. Planilha, CPFs, senhas, tokens, cadastro e caches permanecem fora do Git e de `frontend`.
 
@@ -39,14 +39,72 @@ Pasta 5 do Drive: `1sm14vWaRYa-8KLLzEQhhoBwiLF8GYelK` — Eqp Carta de Situaçã
 |---|---|
 | Azul | `1rFI-TsoW67HshXTbv4zobHVeMLHNOYb0` |
 | Vermelho | `1RWAlworKyxPQ6ALAc9F6NnmSMGNP_uaO` |
+| DIREx — documentação comum | `1y5rv3sefQpWbgrDamqxCf6hOuSpZ2M1c` |
 
-O acompanhamento DIREx no Google Earth aponta para esses dois IDs. Os partidos devem atualizar os arquivos vigentes preservando os IDs; o servidor não escolhe automaticamente outro arquivo recém-enviado à pasta. Essa referência explícita evita carregar versões alternativas por nome ou data. A leitura pressupõe que os links autorizem o download; mudança de permissão pode interromper a atualização.
+O arquivo de acompanhamento DIREx no Google Earth continua apontando para os dois IDs dos partidos. O arquivo **KMZ DIREx.kmz**, na raiz da pasta 5, é uma fonte independente com as 1.396 feições da documentação original e 84 feições na pasta Pontos de Interesse, sem posições operacionais dos partidos; não é o pequeno arquivo de NetworkLinks do acompanhamento. Os partidos devem atualizar os arquivos vigentes preservando os IDs; o servidor não escolhe automaticamente outro arquivo recém-enviado à pasta. Essa referência explícita evita carregar versões alternativas por nome ou data. A leitura pressupõe que os links autorizem o download; mudança de permissão pode interromper a atualização.
 
-`config/sources.example.json` inicializa `data/sources.json` somente se a configuração privada não existir. O servidor consulta as fontes ao iniciar e a cada 60 segundos; o navegador verifica o estado a cada 15 segundos. A atualização leva normalmente até cerca de 75 segundos mais download e processamento. É consulta periódica, não transmissão instantânea.
+`config/sources.example.json` inicializa `data/sources.json` se a configuração privada não existir. Na primeira inicialização do código com três fontes, uma configuração com os dois IDs padrão dos partidos recebe a fonte DIREx, conservando nomes e outros parâmetros; a cópia anterior fica em `data/sources.before-direx.json`. Listas personalizadas de fontes não são substituídas nem migradas silenciosamente: nesses casos, acrescentar a entrada DIREx explicitamente após conferir a configuração. O servidor consulta as fontes ao iniciar e a cada 60 segundos; o navegador verifica o estado a cada 15 segundos. A atualização leva normalmente até cerca de 75 segundos mais download e processamento. É consulta periódica, não transmissão instantânea.
 
 As cópias recebidas são validadas e mantidas em `data/kmz-cache`. Se o download ou a validação falhar, preservar a última versão válida e informar a falha, em vez de esvaziar o mapa. Os arquivos originais não são alterados. `--no-sync` usa o cache, `--data-dir` seleciona a pasta privada e `--sync-interval` aceita intervalo mínimo de 30 segundos.
 
 O GDH de sincronização usa Brasília. Quando disponível, exibe a data da fonte informada pelo Drive; caso contrário, a hora de recebimento da nova versão. O detalhe distingue os dois casos. O indicador deve comunicar a atualização dos dados, sem se confundir com o relógio do jogo.
+
+## Controle da situação oficial — menu Editar
+
+O fechamento previsto para a noite de **29 OUT 2026** é manual, exclusivo do SCh/Ch DIREx. Exige as três fontes válidas, confirmação digitada e comparação das versões apresentadas: se mudarem, a direção deve conferir novamente. Não há acionamento automático nem reversão pela interface. Os testes não fecharam a base real.
+
+Antes do fechamento, as consultas dos KMZ continuam a cada 60 s no servidor e 15 s no navegador. Depois, o servidor deixa de incorporar alterações dos arquivos dos partidos e entrega os snapshots oficiais. O navegador continua consultando versões a cada 15 s; mudanças são recebidas somente após efetivação. Esse congelamento regula esta instalação do Atlanticador: não muda permissões de edição dos arquivos no Google Drive. A restrição no Drive deve ser aplicada separadamente no fechamento operacional.
+
+No fechamento, os Placemark operacionais recebem IDs persistentes. As cópias de Documentação de Exercício dos partidos ficam fora do catálogo de efeitos; a referência comum é a fonte DIREx. As geometrias, estilos e recursos dos originais ficam preservados. Cada atualização gera snapshots dos partidos e um espelho DIREx com pasta Situação Oficial. Essa pasta do espelho é identificada e omitida pelo leitor web, pois o aplicativo já recebe as posições dos partidos separadamente; no Google Earth o espelho continua completo.
+
+### Funções e decisões
+
+As atribuições iniciais seguem as chefias explícitas do organograma fornecido (`00.FUNÇÕES_DIREx_AZUVER_2026_V6.pdf`, cujo conteúdo identifica V5, 14 OUT). MATOZO é Ch DIREx; CARNEIRO, SCh DIREx. Os integrantes das células recebem Chefe de Célula ou Adjunto conforme o documento. Chefias não indicadas não são presumidas. A direção pode ajustar função/célula em Editar → Funções e publicação; toda alteração é nominalmente registrada. CASAGRANDE permanece adjunto da coordenação, sem poder especial de teste. Tutores têm consulta geral, sem autoridade funcional de aprovação.
+
+- Adjunto propõe → chefe da própria célula revisa → SCh ou Ch DIREx aprova.
+- Chefe de célula propõe → SCh ou Ch DIREx aprova.
+- Propostas da direção exigem outro integrante da direção para aprovar. Ninguém aprova a própria proposta; após revisão da célula, a aprovação final deve ser dada por outra pessoa. A direção pode suprir uma revisão de célula sem chefia, mantendo essa separação.
+- Aprovação final e efetivação são ações distintas. Somente **Efetivar evento**, disponível à direção após aprovação, muda posições e condições. Propostas, devoluções, rejeições e versões anteriores ficam preservadas.
+
+### Eventos, efeitos e conflitos
+
+O evento registra modelo deflagrador, GDH próprio, descrição interna, resumo opcional para o partido e vários alvos com efeitos individualizados. Os modelos iniciais podem ser ampliados pela equipe. **Todos os horários são reais de Brasília**, incluindo GDH, registro, revisões, aprovação e efetivação; não usar o relógio acelerado do jogo.
+
+As ações são mover (destino GEO), degradar (percentual adicional acumulado até 100), destruir, neutralizar e recuperar (degradação residual de 0 a 99). Destruído é uma condição explícita, distinta de atingir 100% de degradação. Neutralização não expira: bloqueia movimento e emprego até recuperação efetivada. A recuperação e as correções são novos eventos; não apagar o histórico.
+
+O formulário possui **Meios empregados na ação**, para identificar tropas que executam fogos ou outras ações sem serem os alvos. O sistema confere condições e revisões desses meios, além das dos alvos. Identificar os meios envolvidos é responsabilidade do proponente; não há inferência automática a partir de texto livre. Meios neutralizados/destruídos são recusados. Uma recuperação no mesmo evento não libera previamente o emprego: precisa ter sido efetivada em outro registro.
+
+Cada alvo/meio guarda a revisão da condição usada para propor. Se mudar antes da aprovação ou efetivação, a proposta deve ser revista. Propostas pendentes que compartilhem alvos ou meios são relacionadas; antes de efetivar, a direção precisa conferir a lista atual e registrar sua decisão sobre o conflito. A confirmação é vinculada às revisões das propostas. Todos os efeitos do evento entram em uma única transação: um conflito impede o conjunto, sem aplicação parcial. Efetivações simultâneas são serializadas e revalidadas.
+
+O selo **Degrad N% / Destruído / Neutralizado**, amarelo e preto, fica junto do calunga sem substituir sua identificação ou sua cor de partido. Também é aplicado a linhas/áreas atingidas. Clicar no selo ou dar duplo clique na feição abre o histórico; a busca em Editar permite consultar elementos operacionais sem selo. O selo é incorporado ao espelho e ao KMZ exportado; PNG/GeoTIFF capturam a apresentação corrente. X/hachuras sobre o símbolo continuam como proposta a validar visualmente.
+
+Partidos consultam apenas condição atual e efeitos efetivados dos próprios elementos, com o resumo público opcional. Não recebem propostas, descrição interna, responsáveis ou tramitação. DIREx/tutores têm consulta do fluxo nominal completo.
+
+### Persistência, backups e publicação
+
+`data/situation.sqlite3` guarda funções, situação, eventos, revisões, trilha nominal, snapshots e fila de publicação. Os registros de auditoria recusam UPDATE/DELETE. O arquivo é privado e não deve entrar no Git. `data/situation-backups/` recebe originais do fechamento e cópias datadas dos snapshots; manter também backups da base SQLite para recuperar o fluxo e não apenas o mapa. A versão corrente só é entregue após a transação concluir. Uma falha pode deixar uma cópia de segurança órfã, mas ela não se torna a situação servida.
+
+**Escrita no Drive ainda não configurada**, por decisão expressa do usuário. Cada nova versão do espelho DIREx entra na fila persistente como pendente e pode ser baixada em Editar → Funções e publicação. Não há upload automático nem indicação falsa de publicação. A configuração posterior deve usar o ID DIREx vigente, preservar as versões anteriores e permitir repetir uma tentativa sem perder a fila. Antes da ativação operacional, configurar a autorização no RPi, implementar/conferir o consumidor dessa fila e confirmar a publicação por novo download. O fechamento de teste isolado não executa essa integração.
+
+### Mapa técnico e roteiro de teste do controle
+
+O núcleo está separado da interface: `situation.py` concentra regras e transações; `official_kmz.py`, os snapshots e o espelho; `function_roles.py`, a atribuição inicial das funções; `frontend/src/situation-ui.mjs`, as telas de Editar. `serve.py` aplica autenticação/origem/CSRF e encaminha as ações. `sources.py` troca a origem dos dados para os snapshots quando a situação fecha. `kml.mjs` lê a condição oficial e ignora as cópias do espelho; `renderer.mjs` desenha o selo. Os detalhes de arquivos, rotas e testes estão na passagem para novo sandbox.
+
+O estado persistente usa SQLite privado com tabelas para metadados do fechamento, funções, elementos, bases originais, snapshots, versões correntes, eventos, auditoria, publicações e modelos deflagradores. As decisões são revalidadas sob transação de escrita; não confiar apenas na condição carregada pelo navegador. O histórico de um evento inclui os estados anteriores à revisão. As cópias ZIP derivadas têm metadados de empacotamento estáveis para evitar versões novas apenas pela passagem do relógio.
+
+As leituras de controle são `GET /api/control/status`, `elements`, `events`, `events?element=ID`, `roles` e `publication/ID`. As escritas são `POST /api/control/freeze`, `triggers`, `roles`, `events`, `events/ID/revise` e `events/ID/decision`. A última recebe as ações enviar, aprovar, devolver, rejeitar e efetivar; revisões de evento e elemento são conferidas no servidor. Rotas de funções exigem direção; a publicação é interna; partidos não recebem o catálogo de modelos internos nem a fila.
+
+Para ensaiar o funcionamento com a equipe, usar instalação/diretório de teste separado e contas fictícias de adjunto, chefe, direção e partido. Fechar fontes fictícias, propor uma degradação, conferir que o mapa ainda não muda, enviar, revisar pela célula, dar aprovação final por pessoa distinta e somente então efetivar. Conferir selo e histórico. Repetir com dois eventos pendentes no mesmo elemento; efetivar um e verificar que o outro exige revisão. Neutralizar um meio e tentar usá-lo em movimento/emprego; recuperar por novo evento antes de liberar. Testar devolução com motivo e revisão preservada; conferir por sessão de partido que a tramitação interna não chega ao cliente.
+
+O formulário atual recebe destino GEO numérico: escolher destino por clique/arrasto no mapa é uma melhoria pendente. O selo textual foi implementado; não presumir aprovação visual de X/hachuras. Falta medir a geração dos snapshots e a experiência completa com ícones/mapa-base no RPi; o tempo de aproximadamente 5 s medido no Windows para o fechamento em cópias não é previsão de desempenho do aparelho. Os testes de snapshots completos bloqueiam downloads externos, portanto não medem o custo da rede de mapas/ícones.
+
+Antes de ativar operacionalmente: revisar chefias e contas reais, fazer backup da base SQLite e dos arquivos, configurar credencial de escrita, implementar o consumidor da fila e confirmar a publicação no mesmo ID por download/hash. Só então executar o fechamento real autorizado. Manter o túnel funcionando durante atualizações de código; o reinício necessário é somente do serviço Atlanticador.
+
+### Evidência e limites desta implementação
+
+Validação local: 34 testes de servidor/regras, 67 testes de lógica, 24 fluxos do visualizador, testes de exportação e jornada de navegador com contas fictícias cobrindo fechamento, três responsáveis, aprovação separada da efetivação, selo, histórico nominal, segregação do partido, CSRF, fila e celular. Conflitos, concorrência real entre duas efetivações, atomicidade multialvo, recuperação, emprego bloqueado e auditoria imutável foram conferidos. Teste em cópias dos KMZ completos identificou 446 elementos operacionais Azul, 524 Vermelho e 1.480 DIREx; não fechou os dados de produção.
+
+O usuário autorizou um commit local de encerramento desta etapa, incluindo documentação e passagem para novo sandbox. Não foi autorizado nem realizado novo push neste encerramento, e a instalação no RPi continua sem confirmação desta versão. O servidor local atualizado foi iniciado em `http://localhost:8788/mapa`; conferir sua disponibilidade ao trocar de ambiente. Login HTTP 200 e API de controle sem sessão 401 foram verificados. A base real foi consultada em leitura e permanece aberta, com zero eventos. Não usar o fechamento real como teste.
 
 ## Fidelidade cartográfica e símbolos
 
@@ -64,6 +122,10 @@ Na aba conjunta DIREx, os ícones do Azul conservam a apresentação original e 
 
 Os mapas-base recebem `Referrer-Policy: strict-origin-when-cross-origin`, também configurada no Leaflet. A origem da aplicação acompanha o pedido dos mapas sem divulgar o caminho da página; remover essa referência causou bloqueio do provedor OSM.
 
+A camada **Documentação de Exercício** é a referência original do caderno: conservar suas posições, nomes e simbologia. Deslocamentos das tropas pertencem às camadas operacionais. Quando houver uma edição equivocada da referência, recompor a documentação a partir da base preservada e recuperar as posições preparadas pelo partido em Mov Man, mantendo referências de estilos e imagens válidas e sem apagar trabalho operacional. Essa manutenção autorizada dos arquivos de origem é externa ao visualizador.
+
+No KMZ Vermelho, a documentação original tem 1.396 feições. As 47 posições de tropas recuperadas ficam em **Mov Man → 0 · Dispositivo das tropas**, visíveis; Mov Man contém 337 feições e o arquivo completo, 1.920. As demais camadas operacionais foram preservadas. A publicação de origem foi conferida por download e hash, mantendo o ID do Drive para permitir a sincronização normal. Cópias de segurança e relatório de validação estão no espaço de trabalho da correção, fora do repositório.
+
 ## Interface e leitura de muitas camadas
 
 O Card-DIREx é a referência visual. Login, menus e cabeçalho mantêm o acabamento metálico, os degradês e a transparência aprovados, para preservar continuidade entre as telas.
@@ -72,12 +134,54 @@ No login, fundo e sete emblemas são os mesmos arquivos do card; a camada de esc
 
 O cabeçalho exibe símbolo DIREx, ATLANTICADOR, subtítulo aprovado, versão em amarelo, identidade/perfil, Dia no Jogo, Hora no Jogo e DIREx AZUVER 2026. O suporte de senha aponta para `https://wa.me/5548991759586`.
 
-- Camadas é a área principal de trabalho: busca, abas DIREx/Azul/Vermelho, linhas compactas de 22 px, área interna ligeiramente mais clara e margens. DIREx é a visão conjunta.
+- Camadas é a área principal de trabalho: busca, abas DIREx/Azul/Vermelho, linhas compactas de 22 px, área interna ligeiramente mais clara e margens. DIREx é a visão conjunta. Nela, as raízes ficam na ordem fixa **País Azul → País Vermelho → DIREx**; no mapa, a fonte DIREx é desenhada sob as fontes dos partidos, independentemente da ordem de download ou de preferências antigas.
 - O painel vai até próximo do rodapé. O redimensionamento acompanha o ponteiro sem a transição de abertura; o acabamento tem base opaca para impedir vazamento visual pela borda.
 - Agrupar/desagrupar e setas precisam ser evidentes. A engrenagem abre as mesmas ações do menu de contexto. Menus de ações cabem sem barras de rolagem; a árvore pode rolar para comportar muitas camadas.
-- No desktop, rodapé em uma linha: Mapa Base e controles de grade à esquerda, coordenadas ao centro e sincronização à direita. Em telas pequenas, permitir reorganização em linhas para manter leitura e acesso.
+- As janelas e o submenu de exportação usam borda sólida metálica de 4 px como base, impedindo que botões/transparência apareçam fora do contorno. O seletor Mapa Base tem largura suficiente para mostrar **Topográfica** inteira, sem truncamento. O rodapé foi conferido em dez larguras de 320 a 1.920 px, sem sobreposição entre grupos; em larguras menores que 1.321 px, distribuir os grupos em linhas para manter leitura. O rodapé separa o rótulo **Mapa Base** do seletor e mostra **Coordenadas** antes do botão UTM/GEO. No celular, reorganizar os grupos para manter leitura e acesso sem transbordamento. No desktop, rodapé em uma linha: Mapa Base e controles de grade à esquerda, coordenadas ao centro e sincronização à direita. Em telas pequenas, permitir reorganização em linhas para manter leitura e acesso.
 - GEO e UTM do cursor aparecem simultaneamente, com espaço reservado e última leitura preservada ao passar o mouse pelos menus. Isso evita deslocamento da interface e perda desnecessária da referência.
 - Zoom e rotação ficam em uma coluna no alto à direita, com espaço para as coordenadas das bordas. A escala tem três segmentos quadriculados, fundo dos controles e unidade fora da barra, à direita.
+
+### Seleção inicial a cada abertura
+
+Cada nova abertura começa na aba DIREx, com **Mov Man** do Azul e do Vermelho selecionadas e, na fonte DIREx, somente **Documentação de Exercício → 0 LIMITES E ÁREAS**. Habilitar também os ancestrais dessas pastas; as demais camadas começam desmarcadas. O enquadramento inicial usa as feições operacionais visíveis dos partidos, evitando afastar o mapa para incluir toda a documentação nacional e referências extracontinentais. O botão de enquadrar mantém sua função sobre todas as feições visíveis.
+
+Essa seleção volta em toda abertura, por determinação expressa do usuário, para oferecer uma situação de partida comum. Durante a sessão, preservar os valores de visibilidade escolhidos pelo usuário quando os KMZ atualizam; não reaplicar o padrão a cada consulta de sincronização. Organização e nomes locais continuam sendo preferências independentes. Arquivos personalizados sem as pastas reconhecidas mantêm a visibilidade declarada na fonte, evitando uma tela vazia por falta de correspondência.
+
+### Referência única na visão conjunta
+
+Na aba DIREx (visão conjunta AZUVER), a documentação aparece somente na fonte DIREx. As pastas Documentação de Exercício dos partidos e suas descendentes ficam ocultas tanto na árvore como no desenho. Nas abas Azul e Vermelho, os arquivos próprios continuam completos, incluindo a documentação e suas preferências de visibilidade. Alternar abas não altera arquivos, posição de camadas nem os valores de visibilidade guardados para cada fonte. O reconhecimento usa o caminho de origem, para uma renomeação local não reintroduzir as cópias.
+
+A separação evita desenhar duas bases repetidas por cima da manobra e mantém a referência original sob as operações. A fonte DIREx participa das mesmas consultas periódicas, cache válido, autenticação e indicação GDH. A ausência ou falha da nova fonte deve aparecer no estado de sincronização; não confundir a remoção das duplicações da visão com exclusão de dados dos partidos.
+
+A ativação no RPi requer o código novo de servidor e um reinício somente de `atlanticador.service` após o pull, para liberar as rotas DIREx e aplicar a migração da configuração padrão. O túnel não precisa reiniciar. O arquivo no Drive já existe; o código foi reunido no commit local de encerramento autorizado, mas sua publicação e instalação remota ainda precisam ser realizadas e verificadas.
+
+### Submenu de exportação e imagem do mapa
+
+**Exportar** apresenta duas ferramentas: **Imagem do mapa** e **Lista de coordenadas**. A primeira reúne PNG, GeoTIFF e KMZ conforme solicitação expressa do usuário. O submenu fecha ao escolher a ferramenta, clicar fora ou pressionar Esc; as janelas permitem cancelar. A exportação ocorre no navegador e não reescreve o servidor ou as fontes.
+
+PNG e GeoTIFF usam o enquadramento corrente, com a rotação, camadas, símbolos, tamanho e transparência de apresentação. Os menus não entram na imagem. A opção de incluir grade e escala começa ativada; a escala mantém o comprimento correspondente à distância indicada. Atribuições do mapa-base permanecem na imagem. Resoluções de largura: 2.048, 4.096 (padrão) e até 8.192 pixels; a proporção é mantida e a dimensão efetiva aparece antes de baixar. Limitar o raster a 24 milhões de pixels e 8.192 pixels por lado para conter o consumo de memória no equipamento do usuário. Esse limite pode reduzir a largura pedida, especialmente em telas altas.
+
+Vetores e textos são renderizados na resolução final. Tiles de mapa-base e imagens raster de calungas mantêm o detalhe da fonte: ampliar o arquivo não cria informação nova. Reutilizar somente o enquadramento/nível já carregado, sem buscar tiles em zoom superior, baixar regiões para uso offline ou fabricar detalhe. As imagens são incorporadas antes da composição em canvas. Caso uma imagem falhe, informar a falha e oferecer nova tentativa ou “Sem base”, em vez de entregar um mapa com conteúdo ausente. Cancelar aborta as requisições em andamento. A composição e compressão consomem memória/CPU do navegador, não do RPi.
+
+**Desenhar porção do mapa** fecha temporariamente a janela e permite arrastar um retângulo sobre o mapa, com mouse ou eventos de ponteiro. Durante a seleção, esconder painéis/controles que encobririam o mapa e suspender somente as interações que estavam ativas. Concluir reabre a janela com a dimensão do recorte; Esc ou Cancelar recorte restaura a janela sem substituir a escolha anterior. A área mínima é 80 × 60 pixels. Há ações para redesenhar e voltar à tela inteira. Mover, girar ou redimensionar o mapa invalida o recorte anterior, porque sua referência é a posição na tela. O recorte aplica-se a PNG/GeoTIFF, não à seleção de camadas do KMZ.
+
+Na exportação recortada, deslocar também os tiles e o viewBox dos vetores; não apenas cortar uma captura ampliada depois de renderizar. A resolução é calculada para a proporção do retângulo. Recalcular a escala no centro da porção e usar seus cantos reais na matriz geográfica do GeoTIFF, inclusive com rotação. Grade fora do retângulo fica cortada como o restante da imagem; os rótulos originalmente nas margens externas do mapa não são reposicionados como uma nova moldura.
+
+GeoTIFF usa RGBA com compressão Deflate, sistema projetado **EPSG:3857 (Web Mercator)**, **PixelIsArea** e transformação afim completa em ModelTransformationTag para conservar também a rotação. Não aplicar somente um retângulo norte-acima a uma imagem girada. A geração segue os campos do [GeoTIFF 1.1 do OGC](https://docs.ogc.org/is/19-008r4/19-008r4.pdf); não depende de programa ou biblioteca adicional no servidor.
+
+KMZ exporta feições vetoriais, não uma captura raster. Permite **Camadas visíveis** ou **Selecionadas na árvore** (incluindo descendentes visíveis de grupos selecionados). Respeitar a aba, busca, ancestrais ocultos e supressão das cópias de documentação. Seleção vazia desabilita o download; não incluir outros ramos silenciosamente. Exportar pontos, linhas e áreas, árvore de pastas, nomes/descrições, cores/estilos KML suportados e coordenadas originais. Incorporar os símbolos como PNG no ZIP, incluindo a moldura inimiga do Vermelho na visão DIREx; não deixar dependências de sessão ou `/api/icons/`. Tamanho/transparência ficam registrados na cópia, enquanto a dispersão em estrela não desloca as coordenadas. Mapa-base e grade não integram o KMZ vetorial; traços, setas e outros efeitos sem equivalência KML podem variar no Google Earth.
+
+Validação local: download de PNG 4.096 px; GeoTIFF 2.048 px com verificação da matriz girada, centro em metros, GeoKeys e pixels descomprimidos; leitura independente pelo Pillow; KMZ autocontido reimportado com pontos, linhas, áreas e ícones, conferidos também por pixels azuis/vermelhos. Testes usam tiles sintéticos para evitar baixar mapas em massa e cobrem seleção vazia, seleção de grupo, falha de imagem, cancelamento e layout desktop/celular. PNG e GeoTIFF foram inspecionados visualmente. O recorte foi testado por arrasto real no navegador, com dimensões do PNG e origem geográfica do GeoTIFF girado conferidas; leitura independente do raster recortado e cancelamento também foram verificados. Consultas HEAD pontuais confirmaram CORS nos endpoints atuais OpenTopoMap/OSM, sem constituir garantia futura de disponibilidade dos provedores. Os testes de animação devem ser executados isoladamente quando dependem de duração de quadros; um teste concorrente apresentou instabilidade de tempo e passou na execução isolada, sem alteração no código do zoom.
+
+### Exportação da lista de pontos
+
+**Exportar → Lista de coordenadas** abre uma janela para baixar CSV com nome, fonte, caminho da camada, índice do ponto e coordenadas geográficas decimais e UTM WGS84 (fuso, hemisfério, leste e norte). A unidade de linha é cada posição pontual: geometrias multiponto geram uma linha por posição. Não deduplicar pontos iguais de camadas distintas, porque o usuário autorizou referências repetidas e elas pertencem a contextos diferentes. Linhas e áreas nunca entram na lista.
+
+Usar a cena da aba atual depois da aplicação da busca e dos controles de visibilidade, incluindo os ancestrais. Camadas ocultas, cópias de documentação suprimidas na visão conjunta e pontos com opacidade zero ficam excluídos. Por padrão, a lista inclui todos os pontos dessas camadas, mesmo fora do trecho do mapa na tela. A opção **Somente pontos no enquadramento atual** restringe pelas âncoras projetadas na área do mapa, considerando a rotação. A contagem e o arquivo são calculados da cena corrente; lista vazia desabilita o download.
+
+Exportar sempre a coordenada original da feição, sem usar a posição temporária do símbolo em estrela ou deslocamento de rótulo. Latitudes fora da cobertura UTM conservam GEO com campos UTM vazios. O CSV usa UTF-8 com BOM, separador ponto e vírgula e vírgula decimal para abrir no Excel em português; textos provenientes do KMZ recebem proteção contra interpretação como fórmula. O arquivo é gerado no navegador, sem modificar ou enviar os KMZ.
+
+Validação local: testes unitários cobrem seleção, coordenadas, multipontos, duplicações, valores inválidos, latitudes polares, CSV e fórmulas. Teste de navegador confere o download real, filtros, recorte/rotação, cancelamento, lista vazia, transparência e dimensões desktop/celular; os 24 fluxos existentes do visualizador continuam passando. Exportação incluída no commit local de encerramento; publicação e teste no RPi ainda pendentes.
 
 ### Grades
 
@@ -179,26 +283,43 @@ Uma transferência posterior substitui o cadastro remoto: conferir antes se ele 
 ## Evidências e próximos critérios de validação
 
 - O acesso público apresentou a tela de login; sem sessão, as APIs de sessão e de ambos os KMZ responderam 401. O usuário confirmou funcionamento e agilidade no link externo. O teste específico por dados móveis ficou pendente por falta de sinal.
-- Validações locais já executadas: autenticação/servidor, leitura dos KMZ reais, 24 fluxos do visualizador e testes de calendário e dispersão. Os testes de navegador usam contas fictícias isoladas e evitam download em massa de mapas-base.
+- Validações locais já executadas: 19 testes de servidor/configuração, 66 testes de lógica, 24 fluxos do visualizador, conferência de cartografia e teste específico das três fontes. Este último cobre árvore, sobreposição, abas próprias, seleção inicial a cada abertura, preservação da escolha durante atualização, recarga e celular. A conferência com os KMZ reais encontrou 12.770 elementos de desenho nas três fontes, uma única documentação na árvore e nenhuma cópia de referência dos partidos no desenho conjunto; a composição foi inspecionada visualmente. Os testes de navegador usam contas fictícias isoladas e evitam download em massa de mapas-base.
 - Login verificado sem rolagem, inclusive com erro, em 1920×1080, 1366×768, 1366×650, 1280×600, 1093×550, 1093×530, 390×760, 360×640 e 320×568. A composição foi comparada ao card publicado e inspecionada visualmente.
-- Pendências: confirmar reinício/autonomia dos serviços e acesso de fora da rede; aprofundar a conferência da fluidez do zoom e da legibilidade com KMZ completos no RPi; implementar e validar segregação no servidor antes de cadastrar partidos; definir endereço permanente se necessário.
+- Pendências: confirmar reinício/autonomia dos serviços e acesso de fora da rede; aprofundar a conferência da fluidez do zoom e da legibilidade com KMZ completos no RPi; provisionar os partidos somente após conferir suas contas e o fechamento; autorizar escrita no Drive e validar publicação antes da ativação operacional; definir endereço permanente se necessário.
 
 Para repetir as verificações locais pertinentes:
 
 ```bash
-python3 -m unittest discover -s tests -p test_server.py -v
+python3 -m unittest discover -s tests -p 'test_*.py' -v
 npm test
 node tests/viewer-browser-check.mjs
 node tests/login-browser-check.mjs
+node tests/cartography-browser-check.mjs
+node tests/direx-source-browser-check.mjs
+node tests/point-export-browser-check.mjs
+node tests/map-export-browser-check.mjs
+node tests/situation-browser-check.mjs
 ```
 
 Os testes de navegador precisam de Playwright, navegador e Python disponíveis, ou das variáveis `ATLANTICADOR_PLAYWRIGHT_MODULE`, `ATLANTICADOR_BROWSER_PATH` e `ATLANTICADOR_PYTHON`. Os testes antigos do editor continuam disponíveis por `npm run test:browser`. Em `login-browser-check.mjs`, `ATLANTICADOR_CARD_REFERENCE` pode apontar para uma cópia HTML do card para repetir a comparação.
+
+## Conferência da manobra informacional
+
+A imagem dos pontos 1–28 e estruturas A/B foi confrontada com nomes, caminhos e descrições dos 1.396 Placemark da referência DIREx. Há correspondências para cidades, instalações, sindicatos, focos étnicos, enchentes, MPL e PCS; a presença de um lugar não comprova automaticamente que a função atribuída pelos planos também esteja representada. Não foram localizados AOGI COBRA, a usina ITÁ, a rede de micro-ondas de Azul, as emissões de TV do sudoeste de TOPÁZIO e as estruturas integradas de evacuação/Ass Civ dos planos. Outros pontos têm correspondência parcial. O relatório detalhado está no espaço AZUVER em `output/atlanticador-1.0/conferencia-manobra-informacional.md`. Essa conferência registra a base original anterior à incorporação. Por instrução posterior do usuário, foi criada no mesmo KMZ uma pasta independente **Pontos de Interesse**, admitindo repetição de feições, sem alterar a documentação-base.
+
+### Pontos de Interesse
+
+A pasta **Pontos de Interesse**, na raiz do KMZ DIREx, reúne os temas 1–28 e as estruturas A/B do quadro de manobra informacional de 21 OUT 26, versão 2. São 84 novas feições (incluindo múltiplas localidades por tema, referências dos órgãos e fluxos marítimos esquemáticos), totalizando 1.480 Placemark. Os marcadores numerados e A/B usam PNG incorporado ao KMZ. A pasta fica acima da documentação na ordem de apresentação para os símbolos não serem encobertos pelos preenchimentos territoriais.
+
+Quando existe uma feição correspondente, a posição é copiada da base. Órgãos previstos em cidades usam referência urbana, sem alegar posição exata da instalação. ITÁ/SC, os pontos de entrada dos corredores em TUPI PAULISTA/REGISTRO e a região de influência de TV têm localização aproximada explicitada; o marcador da rede de micro-ondas de AZUL usa RIBEIRÃO BONITO como referência regional, sem inventar sítios ou traçado. As estruturas A/B são referências funcionais: não foram desenhados itinerários de evacuação ou corredores rodoviários sem traçado confirmado. A informação temática vem do documento de exercício fornecido, não de verificação de instalações reais.
+
+A pasta começa desmarcada para preservar a seleção inicial de Mov Man + Limites e Áreas. Ativá-la não depende de alterações no código. O arquivo foi substituído no mesmo ID do Drive, com cópia de segurança da versão anterior, preservação integral do conteúdo da documentação original e conferência por download/hash. A abertura e ativação no visualizador foram testadas com conta fictícia, incluindo símbolos incorporados e ordem de desenho. O aparecimento no RPi depende de ele já estar executando a versão que inclui a terceira fonte DIREx; não confundir a publicação do KMZ com atualização do programa remoto.
 
 ## Continuidade dos trabalhos
 
 O usuário informou ter atualizado e testado no RPi em 27 OUT, com avaliação positiva. Isso registra o teste de uso no aparelho, mas não substitui as verificações específicas de reinício, acesso por dados móveis ou desempenho em todas as situações.
 
-Para a próxima sessão, prevista para 28 OUT: ampliar os testes, explorar a abertura de algumas abas/áreas da interface, avaliar importação e edições simples e conferir a versão mobile em aparelho real. Importação e edição são possibilidades a avaliar; não ativá-las nem ampliar silenciosamente o escopo do visualizador.
+Para a próxima sessão, prevista para 28 OUT: ampliar os testes, explorar a abertura de algumas abas/áreas da interface, avaliar importação e edições simples e conferir a versão mobile em aparelho real. Importação permanece adiada. A edição oficial por eventos foi expressamente autorizada em 28 OUT, conforme as regras abaixo.
 
 Fluxo de trabalho combinado: executar ajustes e testes localmente; criar commits e enviá-los ao GitHub somente quando o usuário autorizar. Manter neste Markdown as decisões fundamentadas e os limites de validação. O commit de encerramento de 27 OUT foi solicitado expressamente.
 

@@ -2,6 +2,7 @@ import {uid,vertex,newLayer,addFeature} from './scene.mjs';
 import {checkCoord} from './workflow.mjs';
 const child=(n,name)=>[...n.children].find(x=>x.localName===name);
 const value=(n,name)=>child(n,name)?.textContent.trim()||'';
+const metadata=n=>Object.fromEntries([...(child(n,'ExtendedData')?.children||[])].filter(d=>d.localName==='Data').map(d=>[d.getAttribute('name'),value(d,'value')]));
 const color=text=>{if(!/^[a-f\d]{8}$/i.test(text))return null;return {hex:'#'+text.slice(6,8)+text.slice(4,6)+text.slice(2,4),alpha:parseInt(text.slice(0,2),16)/255};};
 const number=(n,key)=>{const v=value(n,key);return v!==''&&Number.isFinite(Number(v))?Number(v):null;};
 export function parseKML(text,name,warnings=[]){
@@ -31,10 +32,11 @@ export function parseKML(text,name,warnings=[]){
  function coordinates(g){const c=g.getElementsByTagNameNS('*','coordinates')[0];if(!c)throw Error('Geometria KML sem coordenadas.');const tokens=c.textContent.trim().split(/\s+/);return tokens.map(t=>checkCoord(t.split(',').slice(0,2).map(Number)));}
  function geometries(node){return [...node.children].flatMap(g=>g.localName==='MultiGeometry'?geometries(g):['Point','LineString','Polygon'].includes(g.localName)?[g]:[]);}
  function walk(node,parent=null){for(const e of node.children){
-  if(['Document','Folder'].includes(e.localName)){const g={id:uid(),name:value(e,'name')||name,type:'group',parent,visible:value(e,'visibility')!=='0'};scene.nodes.push(g);walk(e,g.id);}
+  if(['Document','Folder'].includes(e.localName)){if(metadata(e).atl_mirror==='1')continue;const g={id:uid(),name:value(e,'name')||name,type:'group',parent,visible:value(e,'visibility')!=='0'};scene.nodes.push(g);walk(e,g.id);}
   else if(e.localName==='Placemark'){
+   const data=metadata(e);if(data.atl_status_overlay==='1')continue;
    const title=value(e,'name')||'Feição',description=value(e,'description'),gs=geometries(e),types=[...new Set(gs.map(g=>g.localName))];
-   for(const kind of types){const type=kind==='Point'?'point':kind==='LineString'?'line':'area',layer=newLayer(scene,type,featureStyle(e,type),parent,types.length>1?`${title} · ${type==='point'?'pontos':type==='line'?'linhas':'áreas'}`:title);scene.nodes.splice(scene.nodes.indexOf(layer),1);scene.nodes.push(layer);layer.visible=value(e,'visibility')!=='0';layer.kml=true;
+   for(const kind of types){const type=kind==='Point'?'point':kind==='LineString'?'line':'area',layer=newLayer(scene,type,featureStyle(e,type),parent,types.length>1?`${title} · ${type==='point'?'pontos':type==='line'?'linhas':'áreas'}`:title);scene.nodes.splice(scene.nodes.indexOf(layer),1);scene.nodes.push(layer);layer.visible=value(e,'visibility')!=='0';layer.kml=true;if(/^[a-f0-9]{32}$/.test(data.atl_id||'')){layer.officialId=data.atl_id;layer.officialState={damage:Number(data.atl_damage)||0,condition:data.atl_condition||'operacional',revision:Number(data.atl_revision)||0};}
     const parts=gs.filter(g=>g.localName===kind);if(type==='point'){const f=addFeature(scene,layer.id,parts.flatMap(coordinates),title);f.description=description;featureCount++;}
     else for(const g of parts){if(type==='area'){const rings=[...g.getElementsByTagNameNS('*','LinearRing')].map(coordinates).map(r=>r.length>1&&JSON.stringify(r[0])===JSON.stringify(r.at(-1))?r.slice(0,-1):r),f=addFeature(scene,layer.id,rings[0]||[],title);f.rings=rings.map(r=>r.map(vertex));f.description=description;}
      else addFeature(scene,layer.id,coordinates(g),title).description=description;featureCount++;}

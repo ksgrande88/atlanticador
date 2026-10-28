@@ -39,7 +39,7 @@ export class Renderer {
       for(const f of featuresByLayer.get(layer.id)||[]) {
         if(filter&&!`${f.name} ${layer.name}`.toLocaleLowerCase().includes(filter.toLocaleLowerCase()))continue;
         const selected=selection.get(f.id),points=[];
-        const common={'data-fid':f.id,'data-hit':'feature',tabindex:0,role:'button','aria-label':f.name};
+        const common={'data-fid':f.id,'data-official-id':layer.officialId,'data-hit':'feature',tabindex:0,role:'button','aria-label':f.name};
         const title=()=>svg('title',{},f.name+(base?.estimated?' — Estimado pelo adversário':'')+' · rascunho local');
         if(layer.type==='point') {
           for(const v of f.vertices) {
@@ -74,7 +74,7 @@ export class Renderer {
               const source={id:f.id+'-'+v.id,party:layer.source?.party||observer,kind:layer.source?.kind||(observer==='direx'?'intervention':'position'),nature:s.nature,echelon:s.echelon};
               icon.innerHTML=symbolSVG(source,observer,{color:s.color,fill:base?.estimated?'#f3f3ee':s.fill});holder.append(icon);
             }
-            pointTarget.append(holder);
+            pointTarget.append(holder);this.conditionBadge(pointTarget,layer,badge.x,badge.y-h/2-15,featureScale);
             if(spider||(w>22&&f.vertices.length===1&&s.labelScale!==0))pointTarget.append(svg('text',{x:badge.x,y:badge.y+h/2+12*(spider?1:featureScale),'text-anchor':'middle','data-point-key':pointKey,class:'scene-label'+(spider?' spider-label':''),style:`font-size:${spider?Math.max(11,Math.min(16,10*(s.labelScale??1)*featureScale)):10*(s.labelScale??1)*featureScale}px;fill:${s.labelColor||'#162638'};opacity:${spider?1:s.labelOpacity??1}`},spider&&f.name.length>32?f.name.slice(0,31)+'…':f.name));
             if(selected) this.overlay.append(svg('circle',{cx:badge.x,cy:badge.y,r:Math.max(w,h)/2+5,fill:'none',stroke:'#f3c879','stroke-width':1.5,'stroke-dasharray':'3 3','pointer-events':'none'}));
             if(editId===f.id&&vertexMode==='move')this.handle(anchor,f.id,v.id,'vertex');
@@ -95,6 +95,7 @@ export class Renderer {
             if(s.arrows==='end'||s.arrows==='both')this.arrow(group,screen[0].at(-2),screen[0].at(-1),s);
             if(f.twist)this.twist(group,f,screen[0],s);
           }
+          if(screen[0]?.length){const p=screen[0][Math.floor(screen[0].length/2)];this.conditionBadge(group,layer,p.x,p.y-15,featureScale);}
           if(editId===f.id){
             for(let r=0;r<rings.length;r++)for(let i=0;i<rings[r].length;i++) {
               const v=rings[r][i];this.handle(screen[r][i],f.id,v.id,'vertex',activeVertex===v.id);
@@ -125,6 +126,12 @@ export class Renderer {
       }
     }
     if(preview.length)this.overlay.append(svg('path',{d:pathD(preview),fill:'none',stroke:'#bf822c','stroke-width':2,'stroke-dasharray':'6 4','pointer-events':'none'}));
+  }
+  conditionBadge(parent,layer,x,y,scale=1){
+    const state=layer.officialState;if(!state||(!state.damage&&!['destruido','neutralizado'].includes(state.condition)))return;
+    const text=state.condition==='destruido'?'Destruído':state.condition==='neutralizado'?'Neutralizado':`Degrad ${state.damage}%`,size=Math.max(11,Math.min(18,12*scale)),width=text.length*size*.64+14;
+    const badge=svg('g',{'data-official-history':layer.officialId,'data-official-id':layer.officialId,tabindex:0,role:'button','aria-label':text+' · histórico do elemento',class:'official-condition'});
+    badge.append(svg('rect',{x:x-width/2,y:y-size,width,height:size+9,rx:3,fill:'#ffe144',stroke:'#111','stroke-width':2}),svg('text',{x,y:y+1,'text-anchor':'middle','font-size':size,'font-weight':800,fill:'#111','font-family':'Arial, sans-serif'},text));parent.append(badge);
   }
   handle(p,fid,vid,hit,active=false){
     const h=svg('circle',{cx:p.x,cy:p.y,r:hit==='resize'?7:6,fill:active?'#f5b851':hit==='insert'?'#a8f0d0':'#fff',stroke:'#234460','stroke-width':2,'data-fid':fid,'data-vid':vid,'data-hit':hit,tabindex:0,role:'button','aria-label':hit==='resize'?'Redimensionar símbolo':hit==='insert'?'Adicionar vértice':'Editar vértice',class:'vertex-handle'});this.overlay.append(h);

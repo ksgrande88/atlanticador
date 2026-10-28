@@ -29,3 +29,6 @@ Thumbs.db
 # Local access roster (contains authentication data)
 /docs/logins.xlsx
 /docs/login.xlsx
+
+# Generated browser screenshots and local verification artifacts
+output/

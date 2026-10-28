@@ -15,6 +15,42 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
+SOURCE_IDS = ('azul', 'vermelho', 'direx')
+
+
+def initialize_source_config(directory, template_path):
+    """Create stock config or add DIREx to the previous unmodified stock IDs.
+
+    Preserve source names, other settings and customized source lists; retain a
+    private backup before migrating an existing configuration.
+    """
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    template_path = Path(template_path)
+    if not template_path.exists():
+        return False
+    config_path = directory / 'sources.json'
+    defaults = json.loads(template_path.read_text(encoding='utf-8'))
+    if not config_path.exists():
+        config_path.write_text(json.dumps(defaults, ensure_ascii=False, indent=2), encoding='utf-8')
+        return True
+    config = json.loads(config_path.read_text(encoding='utf-8'))
+    current = {item['id']: item for item in config['sources']}
+    stock = {item['id']: item for item in defaults['sources']}
+    if 'direx' in current or 'direx' not in stock:
+        return False
+    if not all(key in current and current[key].get('drive_id') == stock.get(key, {}).get('drive_id') and current[key].get('drive_id') for key in ('azul', 'vermelho')):
+        return False
+    backup = directory / 'sources.before-direx.json'
+    if not backup.exists():
+        backup.write_bytes(config_path.read_bytes())
+    config['sources'].append(stock['direx'])
+    temporary = directory / 'sources.json.tmp'
+    temporary.write_text(json.dumps(config, ensure_ascii=False, indent=2), encoding='utf-8')
+    temporary.replace(config_path)
+    return True
+
+
 MAX_BYTES = 20 * 1024 * 1024
 MAX_UNPACKED = 20 * 1024 * 1024
 
@@ -60,6 +96,7 @@ class SourceStore:
         self.lock = threading.RLock()
         self.stop = threading.Event()
         self.states = {}
+        self.official = None
         self.worker = None
         self.icon_indexes = {}
         self.icon_locks = {}
@@ -74,6 +111,8 @@ class SourceStore:
         return json.loads(self.config_path.read_text(encoding='utf-8'))['sources']
 
     def status(self):
+        if self.official and self.official.closed:
+            return self.official.sources_status()
         result = []
         with self.lock:
             for source in self.configured():
@@ -87,6 +126,8 @@ class SourceStore:
         return result
 
     def snapshot(self, key):
+        if self.official and self.official.closed:
+            return self.official.snapshot(key)
         with self.lock:
             state = next((x for x in self.status() if x['id'] == key), None)
             if not state or not state.get('version'):
@@ -184,6 +225,8 @@ class SourceStore:
 
 
     def update(self, source):
+        if self.official and self.official.closed:
+            return
         key = source['id']
         try:
             if source.get('path'):

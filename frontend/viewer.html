@@ -7,12 +7,32 @@
 <script type="module" src="./src/viewer.mjs"></script></head>
 <body>
 <header class="masthead metal">
- <div class="identity"><img src="./assets/login/direx.png" alt="DIREx"><div class="brand-copy"><h1>ATLANTICADOR</h1><p>Pacificando o Atlântico Sul na AZUVER</p></div><div class="viewer-release"><span>Versão 0.5</span><span>Somente visualização</span></div></div>
- <nav class="modes" aria-label="Modos"><button disabled title="Em preparação">Importar</button><button disabled title="Em preparação">Exportar</button><button disabled title="Em preparação">Editar</button><button disabled title="Em preparação">Mão Divina</button></nav>
+ <div class="identity"><img src="./assets/login/direx.png" alt="DIREx"><div class="brand-copy"><h1>ATLANTICADOR</h1><p>Pacificando o Atlântico Sul na AZUVER</p></div><div class="viewer-release"><span>Versão 0.5</span><span>Situação e eventos</span></div></div>
+ <nav class="modes" aria-label="Modos"><button disabled title="Em preparação">Importar</button><button id="export-points" title="Ferramentas de exportação" aria-haspopup="menu" aria-expanded="false">Exportar</button><button id="edit-situation" aria-haspopup="menu" aria-expanded="false">Editar</button><button disabled title="Em preparação">Mão Divina</button></nav>
  <div class="account"><strong id="user-name">Conectando…</strong><span id="user-role"></span></div>
  <div class="game-clock" aria-label="Tempo no jogo"><div><span>Dia no Jogo</span><output id="game-day">—</output></div><div><span>Hora no Jogo</span><output id="game-time">—:—</output></div></div>
  <strong class="edition">DIREx AZUVER 2026</strong><button id="logout" class="control logout" title="Encerrar sessão">Sair</button>
 </header>
+<div id="export-tools" class="export-tools metal" role="menu" aria-label="Exportar" hidden><button id="export-image-tool" role="menuitem">Imagem do mapa</button><button id="export-coordinate-tool" role="menuitem">Lista de coordenadas</button></div>
+<dialog id="image-export-dialog" class="export-dialog metal" aria-labelledby="image-export-title">
+ <form method="dialog"><div class="export-heading"><h2 id="image-export-title">Imagem do mapa</h2><button class="control" aria-label="Fechar exportação de imagem" value="cancel">×</button></div>
+ <div class="image-export-fields"><label>Formato<select id="image-export-format"><option value="png">PNG — imagem</option><option value="geotiff">GeoTIFF — imagem georreferenciada</option><option value="kmz">KMZ — camadas e feições</option></select></label>
+ <label id="image-export-resolution-label">Largura da imagem<select id="image-export-width"><option value="2048">2.048 px</option><option value="4096" selected>4.096 px</option><option value="8192">Até 8.192 px</option></select></label>
+ <label id="image-export-scope-label" hidden>Camadas do KMZ<select id="image-export-scope"><option value="visible">Camadas visíveis</option><option value="selected">Selecionadas na árvore</option></select></label></div>
+ <div id="image-export-crop-actions" class="export-crop-actions"><button id="draw-export-area" type="button" class="control">Desenhar porção do mapa</button><button id="clear-export-area" type="button" class="control" hidden>Usar tela inteira</button></div>
+ <label id="image-export-decoration-label" class="export-scope"><input id="image-export-decorations" type="checkbox" checked> Incluir grade e escala</label>
+ <p id="image-export-summary"></p><p id="image-export-detail" class="export-detail"></p>
+ <p id="image-export-status" role="status" aria-live="polite"></p>
+ <div class="export-actions"><button class="control" value="cancel">Cancelar</button><button id="download-image" type="button" class="control">Baixar arquivo</button></div></form>
+</dialog>
+<dialog id="export-dialog" class="export-dialog metal" aria-labelledby="export-title">
+ <form method="dialog"><div class="export-heading"><h2 id="export-title">Exportar lista de pontos</h2><button class="control" aria-label="Fechar exportação" value="cancel">×</button></div>
+ <p>Tropas, eventos e locais de interesse das camadas visíveis na aba atual. Linhas e áreas ficam de fora.</p>
+ <label class="export-scope"><input id="export-viewport" type="checkbox"> Somente pontos no enquadramento atual</label>
+ <p id="export-count" role="status" aria-live="polite"></p>
+ <p class="export-detail">CSV para abrir no Excel: nome, fonte, camada e coordenadas GEO e UTM (WGS84). Usa a posição original, mesmo com símbolos dispersos em estrela.</p>
+ <div class="export-actions"><button class="control" value="cancel">Cancelar</button><button id="download-points" type="button" class="control">Baixar CSV</button></div></form>
+</dialog>
 <main>
  <div id="map" aria-label="Carta de situação AZUVER"></div>
  <nav class="tool-rail metal" aria-label="Ferramentas do mapa">
@@ -50,7 +70,7 @@
  <div id="graphic-scale" class="graphic-scale" aria-label="Escala gráfica"><div id="scale-track" class="scale-track"><div class="scale-values"><span>0</span><span id="scale-one"></span><span id="scale-two"></span><span id="scale-three"></span></div><div class="scale-checker" aria-hidden="true"><span></span><span></span><span></span></div></div><span id="scale-unit" class="scale-unit">km</span></div>
  </div>
  <div id="context-menu" class="context-menu metal" role="menu" aria-label="Ações da camada" hidden></div>
- <footer class="map-footer metal"><div class="footer-options"><label>Mapa Base <select id="basemap" aria-label="Mapa-base"><option value="streets">Ruas</option><option value="topo" selected>Topográfica</option><option value="none">Sem base</option></select></label><button id="grid-toggle" class="grid-toggle" role="switch" aria-checked="false" aria-label="Grade geográfica" title="Alternar grade UTM e geográfica"><span>UTM</span><span>GEO</span></button><div class="footer-grid-group"><span class="footer-grade-label">Grades</span><div id="grid-visibility" class="grid-modes" role="group" aria-label="Visibilidade da grade"><button data-grid-visibility="on" aria-pressed="false">On</button><button data-grid-visibility="off" aria-pressed="false">Off</button><button data-grid-visibility="auto" aria-pressed="true">Auto</button></div></div></div><span id="coordinates" title="Última posição do cursor sobre o mapa"><span id="geo-coordinate">GEO —°——.———′— —°——.———′—</span><span id="utm-coordinate">UTM —— ——————E ———————N</span></span><span id="visible-count"></span><span id="sync-status" role="status">Aguardando KMZ…</span></footer>
+ <footer class="map-footer metal"><div class="footer-options"><label class="basemap-label">Mapa Base <select id="basemap" aria-label="Mapa-base"><option value="streets">Ruas</option><option value="topo" selected>Topográfica</option><option value="none">Sem base</option></select></label><div class="footer-coordinate-group"><span class="coordinate-label">Coordenadas</span><button id="grid-toggle" class="grid-toggle" role="switch" aria-checked="false" aria-label="Grade geográfica" title="Alternar grade UTM e geográfica"><span>UTM</span><span>GEO</span></button></div><div class="footer-grid-group"><span class="footer-grade-label">Grades</span><div id="grid-visibility" class="grid-modes" role="group" aria-label="Visibilidade da grade"><button data-grid-visibility="on" aria-pressed="false">On</button><button data-grid-visibility="off" aria-pressed="false">Off</button><button data-grid-visibility="auto" aria-pressed="true">Auto</button></div></div></div><span id="coordinates" title="Última posição do cursor sobre o mapa"><span id="geo-coordinate">GEO —°——.———′— —°——.———′—</span><span id="utm-coordinate">UTM —— ——————E ———————N</span></span><span id="visible-count"></span><span id="sync-status" role="status">Aguardando KMZ…</span></footer>
 </main>
 <dialog id="rename-dialog" class="metal"><form method="dialog"><label for="layer-name">Nome da camada</label><input id="layer-name" required maxlength="120"><div><button value="cancel" formnovalidate>Cancelar</button><button value="save">Salvar</button></div></form></dialog>
 <noscript>Ative JavaScript para visualizar o mapa.</noscript>

@@ -1,3 +1,5 @@
+> **Ampliação autorizada em 28 OUT 2026:** o menu Editar passou a incluir controle oficial por eventos após fechamento manual dos KMZ. Aprovações, funções, histórico, segregação dos partidos e fila do espelho DIREx seguem as decisões atuais de [TESTE-RPI-1.0.md](TESTE-RPI-1.0.md). As exclusões abaixo registram o recorte original de 26 OUT e não substituem essa ampliação explícita.
+
 # ATLANTICADOR 1.0 — escopo do MVP
 
 Decisão de 26 de outubro de 2026. Este documento substitui, para a versão 1.0, o escopo ampliado descrito anteriormente no README e nos documentos 0.2–0.4. A versão 1.0 está em implementação e teste; o estado atual está em TESTE-RPI-1.0.md.

@@ -17,7 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from auth import Auth, password_hash
 from serve import Handler
-from sources import SourceStore, validate_kmz
+from sources import SourceStore, validate_kmz, initialize_source_config
 
 
 def kmz(name='Teste'):
@@ -38,9 +38,10 @@ class ServerTests(unittest.TestCase):
                   {'login':'azul','name':'PARTIDO','rank':'Maj','role':'azul','password_hash':cls.hash}]
         (cls.data/'accounts.json').write_text(json.dumps({'accounts':accounts}))
         cls.source=cls.data/'input.kmz';cls.source.write_bytes(kmz())
-        (cls.data/'sources.json').write_text(json.dumps({'sources':[{'id':'azul','name':'Azul','path':str(cls.source)}]}))
+        cls.direx_source=cls.data/'reference.kmz';cls.direx_source.write_bytes(kmz('Documentação comum'))
+        (cls.data/'sources.json').write_text(json.dumps({'sources':[{'id':'azul','name':'Azul','path':str(cls.source)},{'id':'direx','name':'DIREx','path':str(cls.direx_source)}]}))
         cls.auth=Auth(cls.data/'accounts.json');cls.store=SourceStore(cls.data)
-        cls.store.update(cls.store.configured()[0])
+        cls.store.update(cls.store.configured()[0]);cls.store.update(cls.store.configured()[1])
         class QuietHandler(Handler):
             def log_message(self,*args):
                 pass
@@ -68,7 +69,7 @@ class ServerTests(unittest.TestCase):
         return headers['Set-Cookie'].split(';')[0],json.loads(body)['csrf']
 
     def test_private_routes_require_session(self):
-        for path in ['/api/session','/api/sources','/api/kmz/azul','/api/icon-manifest/azul','/api/icons/azul/test','/src/viewer.mjs','/assets/login/../../src/viewer.mjs']:
+        for path in ['/api/session','/api/sources','/api/kmz/direx','/api/icon-manifest/direx','/api/icons/direx/test','/api/kmz/azul','/api/icon-manifest/azul','/api/icons/azul/test','/src/viewer.mjs','/assets/login/../../src/viewer.mjs']:
             with self.subTest(path=path):self.assertEqual(self.request(path)[0],401)
 
     def test_accounts_never_served(self):
@@ -86,6 +87,7 @@ class ServerTests(unittest.TestCase):
             code,_,body=self.request('/api/session',cookie=cookie)
             self.assertEqual(code,200);self.assertNotIn(b'password_hash',body);self.assertNotIn(b'digest',body)
             self.assertEqual(self.request('/api/kmz/azul',cookie=cookie)[0],200)
+            self.assertEqual(self.request('/api/kmz/direx',cookie=cookie)[0],200)
 
     def test_party_credentials_disabled(self):
         self.assertEqual(self.request('/api/login',{'username':'azul','password':'senha-de-teste'})[0],401)
@@ -118,6 +120,14 @@ class ServerTests(unittest.TestCase):
         code,headers,_=self.request('/api/kmz/azul',cookie=cookie)
         self.assertEqual(code,200)
         self.assertEqual(self.request('/api/kmz/azul',cookie=cookie,headers={'If-None-Match':headers['ETag']})[0],304)
+
+    def test_direx_snapshot_version_and_icon_manifest(self):
+        cookie,_=self.login()
+        code,headers,body=self.request('/api/kmz/direx',cookie=cookie)
+        self.assertEqual(code,200);self.assertEqual(validate_kmz(body),1)
+        self.assertEqual(self.request('/api/kmz/direx',cookie=cookie,headers={'If-None-Match':headers['ETag']})[0],304)
+        code,_,body=self.request('/api/icon-manifest/direx',cookie=cookie)
+        self.assertEqual(code,200);self.assertEqual(json.loads(body),{'icons':[]})
 
     def test_referrer_policy_sends_origin_to_tile_providers(self):
         code,headers,_=self.request('/')
@@ -155,6 +165,37 @@ class ServerTests(unittest.TestCase):
         auth=Auth(self.data/'accounts.json')
         for _ in range(8):self.assertEqual(auth.login('inexistente','x','test-address')[1],401)
         self.assertEqual(auth.login('inexistente','x','test-address')[1],429)
+
+
+class SourceConfigTests(unittest.TestCase):
+    def test_new_config_has_three_sources(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)
+            template=path/'defaults.json'
+            stock={'sources':[{'id':'azul','drive_id':'blue-id'},{'id':'vermelho','drive_id':'red-id'},{'id':'direx','drive_id':'reference-id'}]}
+            template.write_text(json.dumps(stock))
+            self.assertTrue(initialize_source_config(path,template))
+            self.assertEqual(json.loads((path/'sources.json').read_text()),stock)
+
+    def test_stock_migration_preserves_settings_and_backup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory);template=path/'defaults.json'
+            stock={'sources':[{'id':'azul','drive_id':'blue-id'},{'id':'vermelho','drive_id':'red-id'},{'id':'direx','drive_id':'reference-id'}]}
+            template.write_text(json.dumps(stock))
+            old={'custom-setting':7,'sources':[{'id':'azul','name':'Meu Azul','drive_id':'blue-id'},{'id':'vermelho','name':'Meu Vermelho','drive_id':'red-id'}]}
+            raw=json.dumps(old);(path/'sources.json').write_text(raw)
+            self.assertTrue(initialize_source_config(path,template))
+            actual=json.loads((path/'sources.json').read_text())
+            self.assertEqual(actual['sources'][:2],old['sources']);self.assertEqual(actual['custom-setting'],7)
+            self.assertEqual(actual['sources'][2],stock['sources'][2]);self.assertEqual((path/'sources.before-direx.json').read_text(),raw)
+            self.assertFalse(initialize_source_config(path,template));self.assertEqual(len(json.loads((path/'sources.json').read_text())['sources']),3)
+
+    def test_custom_sources_are_not_silently_reconfigured(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory);template=path/'defaults.json'
+            template.write_text(json.dumps({'sources':[{'id':'azul','drive_id':'blue-id'},{'id':'vermelho','drive_id':'red-id'},{'id':'direx','drive_id':'reference-id'}]}))
+            original=json.dumps({'sources':[{'id':'azul','path':'local-fixture.kmz'}]});(path/'sources.json').write_text(original)
+            self.assertFalse(initialize_source_config(path,template));self.assertEqual((path/'sources.json').read_text(),original)
 
 
 if __name__=='__main__':unittest.main()

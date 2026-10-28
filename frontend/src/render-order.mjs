@@ -1,6 +1,7 @@
 // Keep editor stacking, but paint paired KML white casings below their actual line.
 export function paintLayers(layers) {
-  const result=[...layers].reverse();
+  const reversed=[...layers].reverse();
+  const result=[...reversed.filter(n=>n.kmzParty==='direx'),...reversed.filter(n=>n.kmzParty!=='direx')];
   const pairingKey=(n,name)=>JSON.stringify([n.parent,n.type,name]);
   const byName=new Map(layers.map(n=>[pairingKey(n,n.name),n]));
   for(const halo of layers) {

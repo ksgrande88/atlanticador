@@ -28,7 +28,7 @@ try{
  await page.goto(`http://127.0.0.1:${port}`);assert(await page.locator('#login-form').isVisible());
  await loginEditor(page,port);await page.goto(`http://127.0.0.1:${port}/mapa`);
  await page.waitForFunction(()=>window.atlanticador?.getState().features.length===2);await page.selectOption('#basemap','none');
- assert.equal(await page.locator('.modes button:disabled').count(),4);assert.match(await page.locator('#user-name').textContent(),/TESTE/);pass('sessão real e quatro modos visíveis e inativos');
+ assert.equal(await page.locator('.modes button:disabled').count(),2);assert(await page.locator('#export-points').isEnabled());assert.match(await page.locator('#user-name').textContent(),/TESTE/);pass('sessão real, exportação disponível e dois modos inativos e Editar disponível');
  assert(tileReferers.length>0);assert(tileReferers.every(value=>value===`http://127.0.0.1:${port}/`));pass('referência válida enviada aos mapas, sem divulgar o caminho da página');
  assert.match(await page.locator('#sync-status').textContent(),/271435OUT2026/);pass('dois KMZ carregados e GDH de Brasília');
  await page.locator('[data-party=azul]').click();assert.equal(await page.locator('#layer-tree > .node-item').count(),1);

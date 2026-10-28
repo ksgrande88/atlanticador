@@ -36,6 +36,7 @@ def verify_password(password, account):
 class Auth:
     def __init__(self, path):
         self.path = Path(path)
+        self.party_enabled = lambda: False
         self.sessions = OrderedDict()
         self.failures = OrderedDict()
         self.lock = threading.RLock()
@@ -45,9 +46,9 @@ class Auth:
         if not self.path.exists():
             return {}
         data = json.loads(self.path.read_text(encoding='utf-8'))
-        # Party credentials are deliberately not provisioned in this release.
+        # Party accounts require explicit provisioning and a manually closed official situation.
         return {a['login']: a for a in data['accounts'] if a.get('enabled', True)
-                and a.get('role') in ('direx', 'tutor')}
+                and (a.get('role') in ('direx', 'tutor') or (a.get('role') in ('azul', 'vermelho') and self.party_enabled()))}
 
     @staticmethod
     def public(account):

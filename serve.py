@@ -4,20 +4,21 @@ import argparse
 import hmac
 import json
 import posixpath
-import shutil
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import unquote, urlsplit, parse_qs
 from auth import Auth, COOKIE, SESSION_SECONDS
-from sources import SourceStore
+from situation import Situation, SituationError
+from sources import SourceStore, SOURCE_IDS, initialize_source_config
 
 ROOT = Path(__file__).resolve().parent
 
 
 class Handler(SimpleHTTPRequestHandler):
-    def __init__(self, *args, auth, sources, secure_cookie=False, **kwargs):
+    def __init__(self, *args, auth, sources, secure_cookie=False, situation=None, **kwargs):
         self.auth, self.sources, self.secure_cookie = auth, sources, secure_cookie
+        self.situation = situation
         super().__init__(*args, directory=str(ROOT / 'frontend'), **kwargs)
 
     def end_headers(self):
@@ -57,16 +58,42 @@ class Handler(SimpleHTTPRequestHandler):
         if path.startswith('/api/'):
             if not session:
                 return self.reply(401, {'error': 'Entre para acessar.'})
+            if session['user']['role'] in ('azul','vermelho'):
+                allowed=session['user']['role']
+                for prefix in ('/api/kmz/','/api/icon-manifest/','/api/icons/'):
+                    if path.startswith(prefix) and path[len(prefix):].split('/')[0]!=allowed:
+                        return self.reply(403,{'error':'Fonte de outro partido não autorizada.'})
+            if path.startswith('/api/control/'):
+                if not self.situation:return self.reply(503,{'error':'Controle não configurado.'})
+                try:
+                    user=session['user']
+                    if path=='/api/control/status':return self.reply(200,self.situation.status(user))
+                    if path=='/api/control/elements':return self.reply(200,{'elements':self.situation.catalog(user)})
+                    if path=='/api/control/events':return self.reply(200,{'events':self.situation.events(user,parse_qs(urlsplit(self.path).query).get('element',[None])[0])})
+                    if path=='/api/control/roles':return self.reply(200,{'roles':self.situation.roles(user)})
+                    if path.startswith('/api/control/publication/'):
+                        if user['role'] not in ('direx','tutor'):return self.reply(403,{'error':'Publicação reservada à DIREx.'})
+                        try:identity=int(path.rsplit('/',1)[-1])
+                        except ValueError:return self.reply(404,{'error':'Publicação desconhecida.'})
+                        with self.situation.transaction() as db:
+                            row=db.execute('SELECT s.data,p.version FROM publications p JOIN snapshots s ON s.version=p.version WHERE p.id=?',(identity,)).fetchone()
+                            if not row:return self.reply(404,{'error':'Publicação desconhecida.'})
+                            payload=bytes(row['data'])
+                        self.send_response(200);self.send_header('Content-Type','application/vnd.google-earth.kmz');self.send_header('Content-Disposition',f'attachment; filename="KMZ-DIREx-publicacao-{identity}.kmz"');self.send_header('Content-Length',str(len(payload)));self.end_headers()
+                        if self.command!='HEAD':self.wfile.write(payload)
+                        return
+                    return self.reply(404,{'error':'Serviço de controle desconhecido.'})
+                except SituationError as error:return self.reply(error.status,{'error':str(error),**error.details})
             if path == '/api/sources':
-                return self.reply(200, {'sources': self.sources.status()})
+                return self.reply(200, {'sources': [s for s in self.sources.status() if session['user']['role'] not in ('azul','vermelho') or s['id']==session['user']['role']]})
             if path.startswith('/api/icon-manifest/'):
                 key = path.rsplit('/',1)[-1]
-                if key not in ('azul','vermelho'):
+                if key not in SOURCE_IDS:
                     return self.reply(404, {'error':'Fonte desconhecida.'})
                 return self.reply(200, {'icons':[{'key':token,'href':href} for token,href in self.sources.icon_manifest(key).items()]})
             if path.startswith('/api/icons/'):
                 parts = path.strip('/').split('/')
-                if len(parts) != 4 or parts[2] not in ('azul','vermelho'):
+                if len(parts) != 4 or parts[2] not in SOURCE_IDS:
                     return self.reply(404, {'error':'Símbolo desconhecido.'})
                 data = self.sources.icon(parts[2],parts[3])
                 if data is None:
@@ -83,7 +110,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             if path.startswith('/api/kmz/'):
                 key = path.rsplit('/', 1)[-1]
-                if key not in ('azul', 'vermelho'):
+                if key not in SOURCE_IDS:
                     return self.reply(404, {'error': 'Fonte desconhecida.'})
                 snapshot = self.sources.snapshot(key)
                 if not snapshot:
@@ -111,6 +138,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self.end_headers()
                 return
             return self.reply(401, {'error': 'Entre para acessar.'})
+        if session and session['user']['role'] in ('azul','vermelho') and path=='/editor.html':return self.reply(403,{'error':'Acesso somente de leitura.'})
         if path == '/mapa':
             path = '/viewer.html'
         candidate = (ROOT / 'frontend' / path.lstrip('/')).resolve()
@@ -130,7 +158,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self.reply(415, {'error': 'Esperado JSON.'})
         try:
             length = int(self.headers.get('Content-Length', '0'))
-            if length < 0 or length > 4096:
+            if length < 0 or length > (262144 if path.startswith('/api/control/') else 4096):
                 raise ValueError()
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict):
@@ -151,6 +179,27 @@ class Handler(SimpleHTTPRequestHandler):
             return self.reply(401, {'error': 'Entre para acessar.'})
         if not hmac.compare_digest(self.headers.get('X-CSRF-Token', ''), session['csrf']):
             return self.reply(403, {'error': 'Sessão inválida. Atualize a página.'})
+        if path.startswith('/api/control/'):
+            if not self.situation:return self.reply(503,{'error':'Controle não configurado.'})
+            try:
+                user=session['user']
+                if path=='/api/control/freeze':
+                    with self.sources.lock:
+                        if {s['id'] for s in self.sources.status() if s.get('status')=='ok'}!=set(SOURCE_IDS):return self.reply(409,{'error':'Aguarde as três fontes sem erros de sincronização.'})
+                        snapshots={key:self.sources.snapshot(key) for key in SOURCE_IDS}
+                        if any(value is None for value in snapshots.values()):return self.reply(409,{'error':'Aguarde as três fontes.'})
+                        result=self.situation.freeze(user,{k:v[0] for k,v in snapshots.items()},data.get('expected_versions'))
+                    return self.reply(200,result)
+                if path=='/api/control/triggers':return self.reply(200,{'id':self.situation.add_trigger(user,data.get('name'))})
+                if path=='/api/control/roles':return self.reply(200,{'roles':self.situation.roles(user,data)})
+                if path=='/api/control/events':return self.reply(200,self.situation.propose(user,data))
+                parts=path.strip('/').split('/')
+                if len(parts)==5 and parts[:3]==['api','control','events']:
+                    if parts[4]=='revise':return self.reply(200,self.situation.propose(user,data,parts[3]))
+                    if parts[4]=='decision':return self.reply(200,self.situation.decision(user,parts[3],data))
+                return self.reply(404,{'error':'Serviço de controle desconhecido.'})
+            except SituationError as error:return self.reply(error.status,{'error':str(error),**error.details})
+            except (ValueError,TypeError,KeyError):return self.reply(400,{'error':'Dados de controle inválidos.'})
         if path == '/api/logout':
             self.auth.logout(self.headers)
             return self.reply(200, {'ok': True}, {'Set-Cookie': self.cookie('', 0)})
@@ -167,13 +216,15 @@ def main():
     parser.add_argument('--no-sync', action='store_true', help='Somente usar o cache validado')
     args = parser.parse_args()
     args.data_dir.mkdir(parents=True, exist_ok=True)
-    if not (args.data_dir / 'sources.json').exists() and (ROOT / 'config/sources.example.json').exists():
-        shutil.copy2(ROOT / 'config/sources.example.json', args.data_dir / 'sources.json')
+    initialize_source_config(args.data_dir, ROOT / 'config/sources.example.json')
     auth = Auth(args.data_dir / 'accounts.json')
     sources = SourceStore(args.data_dir, args.sync_interval)
+    situation = Situation(args.data_dir, ROOT / 'frontend/assets/status', auth.accounts)
+    auth.party_enabled = lambda: situation.closed
+    sources.official = situation
     if not args.no_sync:
         sources.start()
-    handler = partial(Handler, auth=auth, sources=sources, secure_cookie=args.secure_cookie)
+    handler = partial(Handler, auth=auth, sources=sources, situation=situation, secure_cookie=args.secure_cookie)
     with ThreadingHTTPServer((args.host, args.port), handler) as server:
         print(f'ATLANTICADOR: http://{args.host}:{args.port}', flush=True)
         print('Login obrigatório. Ctrl+C para encerrar.', flush=True)

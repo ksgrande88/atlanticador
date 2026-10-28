@@ -19,3 +19,8 @@ test('demais camadas e contornos sem par preservam a ordem do editor',()=>{
  const orphan=[layer('a','Eixo (contorno)','#ffffff',7,true,'A'),layer('b','Eixo','#141414',3,true,'B')];
  assert.deepEqual(paintLayers(orphan),[...orphan].reverse());
 });
+
+test('fonte DIREx fica sob os partidos independentemente da ordem local',()=>{
+ const blue={...layer('azul','Tropa Azul','#000',3),kmzParty:'azul'},red={...layer('vermelho','Tropa Vermelha','#000',3),kmzParty:'vermelho'},reference={...layer('direx','Base','#aaa',3),kmzParty:'direx'};
+ for(const nodes of [[reference,blue,red],[blue,reference,red],[blue,red,reference]])assert.equal(paintLayers(nodes)[0].id,'direx');
+});
