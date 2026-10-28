@@ -58,6 +58,10 @@ O leitor não executa NetworkLinks nem importa GroundOverlay. Prefixos `ex:exten
 
 **Exceção fundamentada de apresentação:** larguras KML acima de 5 na Logística Azul são limitadas a 5 na tela. A fonte examinada tinha 23 linhas com largura 100 e outras 34 com largura 5, causando faixas desproporcionais. O limite é restrito a essa camada; preservar a largura original nos dados e não aplicar correção global ao Vermelho ou a outras linhas.
 
+Na renderização, contornos brancos KML nomeados como “(contorno)” ficam sob o traço correspondente de mesmo nome-base, tipo e grupo, quando são mais largos que ele. A fonte do Vermelho usa pares desse tipo para linhas, setas e elipses: inverter sua sobreposição encobre o miolo escuro e faz a feição parecer branca. Corrigir a ordem de desenho, mantendo cores, espessuras, dados e a ordem das demais camadas.
+
+Na aba conjunta DIREx, os ícones do Azul conservam a apresentação original e os símbolos terrestres retangulares azuis do Vermelho recebem moldura de inimigo em losango vermelho. Isso identifica os partidos porque ambos os KMZ apresentam suas próprias tropas em azul. A conversão é feita no navegador, em memória e com cache por imagem: extrai o desenho interno sem girá-lo, substitui a moldura, conserva seu tracejado quando reconhecido e reposiciona os amplificadores externos para acomodar o losango. Preserva os elementos de escalão e hastes de comando; não modifica os arquivos nem as coordenadas. A proporção de imagem derivada é respeitada na renderização. As abas próprias conservam os símbolos originais. Imagens sem moldura terrestre retangular reconhecível, como rótulos de rios e terreno, ficam intactas; não aplicar recoloração genérica nem inventar equivalência de moldura aérea/naval. A identificação parte da origem do arquivo, não reclassifica semanticamente cada estimativa de inteligência.
+
 Os mapas-base recebem `Referrer-Policy: strict-origin-when-cross-origin`, também configurada no Leaflet. A origem da aplicação acompanha o pedido dos mapas sem divulgar o caminho da página; remover essa referência causou bloqueio do provedor OSM.
 
 ## Interface e leitura de muitas camadas
@@ -76,6 +80,8 @@ O cabeçalho exibe símbolo DIREx, ATLANTICADOR, subtítulo aprovado, versão em
 - Zoom e rotação ficam em uma coluna no alto à direita, com espaço para as coordenadas das bordas. A escala tem três segmentos quadriculados, fundo dos controles e unidade fora da barra, à direita.
 
 ### Grades
+
+O mapa-base inicial é OpenTopoMap (Topográfica); Ruas e Sem base continuam disponíveis durante a sessão. O relevo topográfico é a referência inicial escolhida pelo usuário.
 
 UTM/GEO escolhe a referência. Grades On/Off/Auto controla as linhas: On as mantém, Off as oculta e Auto as mostra a partir do zoom 5. As coordenadas nas bordas permanecem com Off. No modo geográfico, zoom 5 usa intervalos de 5°; os dois eixos usam o mesmo intervalo angular para evitar meridianos menos frequentes que paralelos. A graduação fica acima das feições para continuar legível.
 
@@ -195,3 +201,5 @@ O usuário informou ter atualizado e testado no RPi em 27 OUT, com avaliação p
 Para a próxima sessão, prevista para 28 OUT: ampliar os testes, explorar a abertura de algumas abas/áreas da interface, avaliar importação e edições simples e conferir a versão mobile em aparelho real. Importação e edição são possibilidades a avaliar; não ativá-las nem ampliar silenciosamente o escopo do visualizador.
 
 Fluxo de trabalho combinado: executar ajustes e testes localmente; criar commits e enviá-los ao GitHub somente quando o usuário autorizar. Manter neste Markdown as decisões fundamentadas e os limites de validação. O commit de encerramento de 27 OUT foi solicitado expressamente.
+
+Validação local em 28 OUT: contornos escuros sobre o halo, OpenTopoMap inicial e moldura de inimigo do Vermelho na visão conjunta passaram na conferência de navegador e pixels, preservando amplificadores e a cena original ao alternar abas. Na cópia local do KMZ Vermelho foram reconhecidos e convertidos 38 símbolos terrestres; cinco rótulos azuis não militares foram preservados. A comparação visual incluiu infantaria tracejada e posto de comando. Também passaram 52 testes de lógica e 24 fluxos do visualizador. A implantação desses ajustes no RPi depende de atualizar sua cópia do repositório e recarregar o navegador; a validação local não confirma essa instalação remota.

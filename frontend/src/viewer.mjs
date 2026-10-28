@@ -46,7 +46,7 @@ const gridLabels=svg('svg',{class:'map-grid-labels','aria-hidden':'true'});
 const root = svg('svg', {id:'vector-scene', class:'vector-scene', 'aria-label':'Feições dos KMZ'});
 const overlay = svg('svg', {class:'vector-scene edit-overlay', 'aria-hidden':'true'});
 map.getContainer().append(grid, root, overlay, gridLabels);
-const renderer = new Renderer(map, root, overlay);
+const renderer = new Renderer(map, root, overlay,{onAssetReady:schedule});
 let scene = {version:2,nodes:[],features:[]}, activeParty = 'direx', selected = new Set(), tree;
 let sources = new Map(), remoteStatus = [], sourceErrors = new Map(), expanded = new Map();
 let frame, baseLayer, noticeTimer, fitted = false, menuTarget = null, menuTimer;
@@ -85,7 +85,7 @@ function displayScene() {
     const result = node.name.toLocaleLowerCase().includes(query) || match(nodes.get(node.parent));
     matches.set(node.id, result); return result;
   }
-  return {...scene,nodes:scene.nodes.map(node => ({...node,style:displayStyle(node),
+  return {...scene,nodes:scene.nodes.map(node => ({...node,style:displayStyle(node,{party:activeParty}),
     visible:node.visible && (!node.branch || activeParty === 'direx' || node.branch === activeParty)
       && (!query || node.type === 'group' || match(node))}))};
 }

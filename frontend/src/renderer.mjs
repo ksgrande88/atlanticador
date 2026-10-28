@@ -1,3 +1,5 @@
+import {hostileSymbol} from './hostile-symbol.mjs';
+import {paintLayers} from './render-order.mjs';
 import { orderedLayers, visibleNode, verticesOf } from './scene.mjs';
 import { presentation } from './model.mjs';
 import { symbolSVG } from './symbols.mjs';
@@ -12,8 +14,17 @@ export function svg(tag, attrs={}, text) {
 }
 export function pixelSize(coord, metres, map) {return Math.max(3,Math.min(4096,metres/(40075016.686*Math.cos(coord[1]*Math.PI/180)/(256*2**map.getZoom()))));}
 export class Renderer {
-  constructor(map,root,overlay){this.map=map;this.root=root;this.overlay=overlay;this.bounds=new Map();this.assetCache=new WeakMap();}
+  constructor(map,root,overlay,{onAssetReady=()=>{}}={}){this.map=map;this.root=root;this.overlay=overlay;this.bounds=new Map();this.assetCache=new WeakMap();this.hostileCache=new WeakMap();this.onAssetReady=onAssetReady;}
   imageURL(asset,color){let cache=this.assetCache.get(asset);if(!cache||cache.color!==color){cache={color,url:asset.type==='svg'?svgURL(asset,color):asset.data};this.assetCache.set(asset,cache);}return cache.url;}
+  displayImage(asset, hostile) {
+    if(!hostile)return asset;
+    let cached=this.hostileCache.get(asset);
+    if(!cached){
+      cached={asset:null,status:'pending'};this.hostileCache.set(asset,cached);
+      hostileSymbol(asset).then(result=>{cached.asset=result;cached.status=result?'ready':'unsupported';this.onAssetReady();}).catch(()=>{cached.status='unavailable';});
+    }
+    return cached.asset||asset;
+  }
   project=c=>{const p=this.map.latLngToContainerPoint([c[1],c[0]]);return {x:p.x,y:p.y};};
   unproject=p=>{const c=this.map.containerPointToLatLng([p.x,p.y]);return [c.lng,c.lat];};
   render(scene,{observer,selection,editId,vertexMode,filter='',activeVertex,preview=[],cullOffscreen=false,featureScale=1,featureOpacity=1,spiderPositions=new Map()}){
@@ -21,7 +32,7 @@ export class Renderer {
     const defs=svg('defs');this.root.append(defs);const viewport=this.map.getSize(),raised=[];
     const layers=orderedLayers(scene).filter(n=>visibleNode(scene,n));
     const featuresByLayer=new Map();for(const f of scene.features){if(!featuresByLayer.has(f.layerId))featuresByLayer.set(f.layerId,[]);featuresByLayer.get(f.layerId).push(f);}
-    for(const layer of [...layers].reverse()) {
+    for(const layer of paintLayers(layers)) {
       const base=layer.source?presentation(layer.source,observer):null;
       const s={...layer.style,...(base&&!layer.style.custom?{color:base.color,fill:base.fill}: {})};
       const group=svg('g',{'data-layer':layer.id,opacity:featureOpacity});this.root.append(group);
@@ -34,7 +45,8 @@ export class Renderer {
           for(const v of f.vertices) {
             const anchor=this.project(v.coord),naturalBadge=this.project(f.badges[v.id]||v.coord),pointKey=f.id+'/'+v.id,spider=spiderPositions.get(pointKey),badge=spider||naturalBadge;
             const pointTarget=spider?svg('g',{class:'spider-expanded',opacity:featureOpacity}):group;if(spider)raised.push(pointTarget);
-            const naturalWidth=s.sizeMode==='screen'?(s.screenSize??32)*s.size/6000:pixelSize(v.coord,s.size,this.map),baseWidth=(layer.kml&&!(s.symbol==='image'&&s.image)?Math.min(naturalWidth,12):naturalWidth)*featureScale,w=baseWidth*(spider?.scale??1),h=w/(s.symbol==='image'&&s.image?s.image.ratio:s.symbol==='circle'?1:72/70);
+            const imageAsset=s.symbol==='image'&&s.image?this.displayImage(s.image,s.symbolAffiliation==='vermelho'):null;
+            const naturalWidth=s.sizeMode==='screen'?(s.screenSize??32)*s.size/6000:pixelSize(v.coord,s.size,this.map),baseWidth=(layer.kml&&!(s.symbol==='image'&&s.image)?Math.min(naturalWidth,12):naturalWidth)*featureScale,w=baseWidth*(spider?.scale??1),h=w/(s.symbol==='image'&&s.image?imageAsset.ratio:s.symbol==='circle'?1:72/70);
             const margin=Math.max(w,h)/2+32;if(cullOffscreen&&(w<=0||badge.x < -margin||badge.y < -margin||badge.x > viewport.x+margin||badge.y > viewport.y+margin))continue;
             if(spider&&s.symbol!=='calunga'){
               const d=`M${anchor.x},${anchor.y}L${badge.x},${badge.y}`;
@@ -49,10 +61,10 @@ export class Renderer {
               pointTarget.append(svg('circle',{cx:anchor.x,cy:anchor.y,r:12,fill:'transparent',...common,'data-hit':'whole','data-vid':v.id}));
               pointTarget.append(svg('circle',{cx:anchor.x,cy:anchor.y,r:4,fill:s.color,opacity:s.opacity,stroke:'#fff','stroke-width':1.5,...common,'data-hit':'whole','data-vid':v.id}));
             }
-            const holder=svg('g',{class:'point-symbol','data-point-key':pointKey,'data-origin-x':naturalBadge.x,'data-origin-y':naturalBadge.y,'data-point-width':baseWidth,'data-point-height':baseWidth/(s.symbol==='image'&&s.image?s.image.ratio:1),'data-point-opacity':s.opacity*featureOpacity,opacity:s.opacity,transform:`translate(${badge.x} ${badge.y}) rotate(${Number(s.rotation)+this.map.getBearing()})`,...common,'data-hit':s.symbol==='calunga'?'symbol':'feature','data-vid':v.id});
+            const holder=svg('g',{class:'point-symbol','data-point-key':pointKey,'data-origin-x':naturalBadge.x,'data-origin-y':naturalBadge.y,'data-point-width':baseWidth,'data-point-height':baseWidth/(s.symbol==='image'&&s.image?imageAsset.ratio:1),'data-point-opacity':s.opacity*featureOpacity,opacity:s.opacity,transform:`translate(${badge.x} ${badge.y}) rotate(${Number(s.rotation)+this.map.getBearing()})`,...common,'data-hit':s.symbol==='calunga'?'symbol':'feature','data-vid':v.id});
             holder.append(title());
             if(s.symbol==='image'&&s.image){
-              const image=svg('image',{href:this.imageURL(s.image,s.color),x:-w/2,y:-h/2,width:w,height:h,'pointer-events':'visiblePainted'});
+              const image=svg('image',{'data-affiliation-frame':imageAsset.affiliation,href:this.imageURL(imageAsset,s.color),x:-w/2,y:-h/2,width:w,height:h,'pointer-events':'visiblePainted'});
               if(s.image.data.startsWith('/api/icons/'))image.addEventListener('error',()=>{image.remove();holder.append(svg('path',{d:'M0-5 5 0 0 5-5 0Z',fill:'none',stroke:'#314c65','stroke-width':1.5}));holder.querySelector('title').textContent+=' · símbolo indisponível na origem';},{once:true});
               holder.append(image);
             }
