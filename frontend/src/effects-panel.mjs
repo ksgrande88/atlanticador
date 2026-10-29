@@ -29,7 +29,7 @@ export function installEffectsPanel({session,map,onMapMode,onWorkspace=()=>{},on
  function error(e){message.textContent=e.message||e;message.classList.add('is-error');if(e.status===409&&current)message.append(button('Recarregar efeito',()=>run(async()=>{dirty=false;await refresh();draft=structuredClone(records.find(item=>item.id===current));renderDetail();})));}
  async function run(action){message.textContent='';message.classList.remove('is-error');try{await action();}catch(e){error(e);}}
  function emitEditing(focus=false){
-  const reviewing=!!draft&&!editable()&&!workspace.hidden&&['em_aprovacao','agendado','conflito'].includes(draft.status)&&['chefe_celula','sch_direx','ch_direx'].includes(actor()?.function);
+  const reviewing=!!draft&&!editable()&&!workspace.hidden&&['em_aprovacao','agendado','conflito'].includes(draft.status)&&(['chefe_celula','sch_direx','ch_direx'].includes(actor()?.function)||actor()?.admin_demo);
   const ids=new Set();if(!workspace.hidden&&editable())for(const [key,values]of toolSelections)if(key.startsWith(draft.id+'/'))for(const id of values)ids.add(id);
   if(reviewing)for(const operation of draft.operations||[])ids.add(operation.element_id);
   const movements=reviewing?(draft.operations||[]).filter(op=>op.action==='mover').map(op=>({element_id:op.element_id,destination:op.destination})):!workspace.hidden&&editable()?[...(toolMovements.get(draft.id+'/movement')||new Map()).entries()].filter(([id])=>ids.has(id)).map(([element_id,destination])=>({element_id,destination})):[];
@@ -80,7 +80,7 @@ export function installEffectsPanel({session,map,onMapMode,onWorkspace=()=>{},on
   async function decide(action,control){
    if(decisionBusy)return;decisionBusy=true;const original=control?.textContent,verb=action==='enviar'?'Enviando…':action==='aprovar'?'Processando aprovação…':'Processando…';
    if(control){control.textContent=verb;control.classList.add('is-processing');control.setAttribute('aria-busy','true');}workspace.classList.add('is-processing-decision');message.textContent=verb;message.classList.remove('is-error');
-   try{await changesQueue;await flush();const result=await request(`effects/${current}/decision`,{action,expected_revision:draft.revision,reason:reason.value,conflict_ack:ack.checked?pending.map(p=>({effect_id:p.effect_id,revision:p.revision})):[]});draft=structuredClone(result);dirty=false;await refreshSources();await refresh();renderDetail(true);message.textContent=action==='aprovar'?'✓ Aprovação processada.':action==='enviar'?'✓ Envio processado.':action==='devolver'?'✓ Devolução processada.':'✓ Decisão processada.';message.classList.remove('is-error');}
+   try{await changesQueue;await flush();const result=await request(`effects/${current}/decision`,{action,expected_revision:draft.revision,reason:reason.value,conflict_ack:ack.checked?pending.map(p=>({effect_id:p.effect_id,revision:p.revision})):[]});draft=structuredClone(result);dirty=false;await refreshSources();await refresh();renderDetail(true);message.textContent=action==='efetivar_admin'?'✓ Efetivação administrativa processada.':action==='aprovar'?'✓ Aprovação processada.':action==='enviar'?'✓ Envio processado.':action==='devolver'?'✓ Devolução processada.':'✓ Decisão processada.';message.classList.remove('is-error');}
    catch(e){error(e);}finally{decisionBusy=false;workspace.classList.remove('is-processing-decision');if(control?.isConnected){control.textContent=original;control.classList.remove('is-processing');control.removeAttribute('aria-busy');}}
   }
   const actions=el('div',null,'effect-bottom-actions');
@@ -88,7 +88,11 @@ export function installEffectsPanel({session,map,onMapMode,onWorkspace=()=>{},on
   else if(['chefe_celula','sch_direx','ch_direx'].includes(actor()?.function)&&['em_aprovacao','agendado','conflito'].includes(draft.status)){
    detail.append(field('Fundamento / orientação',reason));for(const [label,action]of [['Negar','negar'],['Devolver','devolver'],['Aprovar','aprovar']]){const b=button(label,event=>decide(action,event.currentTarget));const has=(draft.approvals||[]).length,own=(draft.approvals||[]).some(a=>a.actor.login===session.user.login);b.disabled=action==='aprovar'&&(draft.status!=='em_aprovacao'||own||has>0&&!final()||has===0&&!final()&&draft.cell!==actor().cell||has===0&&actor().function==='ch_direx');if(action!=='aprovar'&&has>=2&&!final())b.disabled=true;if(action==='aprovar'&&own){b.textContent='✓ Aprovado';b.classList.add('is-processed');}actions.append(b);}
   }
-  detail.append(actions);if(draft.history?.length){const history=el('details');history.append(el('summary','Histórico de decisões'));for(const entry of draft.history)history.append(el('p',`${entry.actor.rank} ${entry.actor.name} · ${entry.action} · ${new Date(entry.at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}${entry.reason?' · '+entry.reason:''}`));detail.append(history);}if(!preserveTools)renderTools();detail.scrollTop=scroll;
+  if(actor()?.admin_demo&&draft.author?.login===session.user.login&&['rascunho','devolvido','em_aprovacao'].includes(draft.status)){
+   if(!reason.isConnected)detail.append(field('Fundamento da demonstração · obrigatório se houver conflito',reason));
+   actions.append(button('Aprovar e efetivar agora · Admin',event=>decide('efetivar_admin',event.currentTarget)));
+  }
+  detail.append(actions);if(draft.admin_override)detail.append(el('p','Efetivado por exceção administrativa de demonstração.','effect-warning'));if(draft.history?.length){const history=el('details');history.append(el('summary','Histórico de decisões'));for(const entry of draft.history)history.append(el('p',`${entry.actor.rank} ${entry.actor.name} · ${entry.action} · ${new Date(entry.at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}${entry.reason?' · '+entry.reason:''}`));detail.append(history);}if(!preserveTools)renderTools();detail.scrollTop=scroll;
  }
  function renderTools(preferred=null){
   if(final()||!draft||!cellAuthor()){for(const box of toolBoxes.values())box.remove();toolBoxes.clear();return;}

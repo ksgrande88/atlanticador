@@ -389,3 +389,32 @@ curl -fsS http://127.0.0.1:8787/ | head -c 200
 ```
 
 Conferir árvore limpa antes do pull; não usar reset ou sobrescrever dados locais para resolver divergência. Os três destinos de entrada devem responder HTTP 200; a interface autenticada deve mostrar Versão 1.0. Não copiar cadastro ou banco do PC sobre o RPi: senhas pessoais e bloqueios pertencem ao cadastro de cada instalação. Guardar `access.sqlite3` junto dos backups privados, além de `situation.sqlite3` e do cadastro, usando backup SQLite quando o serviço estiver ativo.
+
+
+## Administrador de demonstração — majcasagrande — 29 OUT 2026
+
+O usuário confirmou que sua conta é **majcasagrande / Maj CASAGRANDE** e autorizou uma exceção para aprovar e observar imediatamente a própria alteração. Os efeitos existentes no RPi foram expressamente identificados como oficiais: não apagar, reabrir ou substituir a base para demonstrar. A reconciliação dos KMZ atualizados permanece uma questão separada; este ajuste não retoma a sincronização e não modifica automaticamente nenhum efeito.
+
+A permissão privada `admin_demo=true` preserva a função e célula originais. Ela só permite **Aprovar e efetivar agora · Admin** nos efeitos do próprio autor, ainda em rascunho/devolvido/em aprovação, com a situação já fechada. Não permite efetivar efeitos de outra pessoa, ignorar revisões, desconsiderar conflitos pendentes nem antecipar agendamentos futuros. Conflitos continuam exigindo conferência e fundamento. Os demais integrantes mantêm o fluxo de duas pessoas. A exceção tem identificação própria no efeito, aprovação marcada como `admin_override` e histórico nominal de efetivação administrativa; não simula duas aprovações distintas.
+
+A capacidade é derivada do cadastro privado no servidor, e não de atributos enviados pelo navegador. Revogar o atributo retira o poder nas requisições seguintes. `admin_demo.py` habilita/revoga após backup privado em `data/account-backups/`, preserva vínculos e credenciais e registra o operador. Não enviar esses backups ao Git. A permissão não expira sozinha: revogar ao concluir a demonstração.
+
+Habilitação local executada somente para majcasagrande, sem efetivar efeito operacional. Dez testes dirigidos aprovados (incluindo navegador com conta sintética). Suíte de commit após o ajuste: 104 testes Python e 72 JavaScript aprovados. O RPi ainda exige autenticação SSH; mudar a conta local não habilita a conta remota.
+
+No RPi, após publicar este ajuste:
+
+```bash
+cd ~/atlanticador
+git pull --ff-only origin main
+python3 admin_demo.py majcasagrande --enable
+sudo systemctl restart atlanticador
+```
+
+Recarregar o navegador. Criar um efeito, preencher sua descrição e alterações; usar **Aprovar e efetivar agora · Admin**. A alteração é oficial e tem efeito real: o programa não escolhe nem executa uma alteração de demonstração por conta própria. Para revogar:
+
+```bash
+cd ~/atlanticador
+python3 admin_demo.py majcasagrande --disable
+```
+
+Não reiniciar o túnel. Não copiar cadastro ou banco local sobre o RPi.

@@ -215,6 +215,23 @@ class EffectWorkflow:
             if action=='cancelar':
                 if effect['status'] not in ('negado','rascunho','devolvido') or actor['function'] not in ('adjunto','chefe_celula') or actor['cell']!=effect['cell']: fail('Só a própria célula pode cancelar rascunhos, devolvidos ou negados.',403)
                 effect['archived']=True
+            elif action=='efetivar_admin':
+                if not actor.get('admin_demo') or effect['author']['login']!=actor['login']:
+                    fail('Efetivação administrativa restrita ao próprio autor autorizado.',403)
+                if not self.closed_in(db) or effect['status'] not in ('rascunho','devolvido','em_aprovacao'):
+                    fail('A situação deve estar fechada e o efeito ainda não pode estar aprovado.',409)
+                if effect.get('effective_from') and datetime.fromisoformat(effect['effective_from'])>datetime.now(timezone.utc):
+                    fail('Retire o GDH futuro para a demonstração imediata.',409)
+                effect=self.effect_validate(db,effect)
+                pending=self.effect_pending(db,effect)
+                ack=body.get('conflict_ack',[])
+                if not isinstance(ack,list) or any(not isinstance(x,dict) for x in ack):fail('Conferência de conflitos inválida.')
+                if pending and (sorted((p['effect_id'],p['revision']) for p in pending)!=sorted((x.get('effect_id'),x.get('revision')) for x in ack) or not reason.strip()):
+                    fail('Confira os efeitos pendentes e fundamente a demonstração.',409,pending=pending)
+                reason=reason.strip() or 'Demonstração: efetivação imediata pelo próprio autor administrador.'
+                effect.setdefault('approvals',[]).append({'actor':actor,'at':clock(),'implicit':False,'admin_override':True})
+                effect.update(approved_at=clock(),approved_by=actor,admin_override=True,admin_reason=reason)
+                self.effect_apply(db,effect,actor)
             elif action=='enviar':
                 if actor['function'] not in ('adjunto','chefe_celula') or effect['status'] not in ('rascunho','devolvido'): fail('A célula envia os próprios rascunhos.',403)
                 if not self.closed_in(db): fail('O fechamento manual dos KMZ é necessário para enviar efeitos oficiais.',409)

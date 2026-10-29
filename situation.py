@@ -62,7 +62,8 @@ class Situation(EffectWorkflow):
     def actor(self,db,user):
         role=db.execute('SELECT function,cell FROM roles WHERE login=?',(user['login'],)).fetchone()
         assignment = dict(role) if role and party_of(user)=='direx' else {'function':'leitor','cell':''}
-        return {**public_profile(user), **assignment, 'role': FUNCTION_ROLES.get(assignment['function'], 'leitor') if party_of(user)=='direx' else public_profile(user)['role']}
+        admin_demo=party_of(user)=='direx' and self.accounts().get(user['login'],{}).get('admin_demo') is True
+        return {**public_profile(user), **assignment, 'admin_demo':admin_demo, 'role': FUNCTION_ROLES.get(assignment['function'], 'leitor') if party_of(user)=='direx' else public_profile(user)['role']}
 
     @staticmethod
     def log(db,actor,action,event_id=None,**payload):
