@@ -106,11 +106,11 @@ def apply_states(data,states,asset_directory):
             if visual and (dx or dy):
                 vx,vy=map(float,visual.split(','));set_data(pm,'atl_visual',f'{vx+dx},{vy+dy}')
             for key in ('damage','condition','revision'):set_data(pm,'atl_'+key,state[key])
-            set_data(pm,'atl_direx_changed','1' if state.get('direx_changed') or state.get('revision',0)>0 else '0')
+            set_data(pm,'atl_direx_changed','1' if state.get('direx_changed',state.get('revision',0)>0) else '0')
             set_data(pm,'atl_public_history',json.dumps(state.get('public_history',[]),ensure_ascii=False))
             if state['condition'] in ('operacional','recuperado','confirmado') and not state['damage']:continue
-            label='Destruído' if state['condition']=='destruido' else 'Neutralizado' if state['condition']=='neutralizado' else 'Bloqueado' if state['condition']=='bloqueado' else f"Degrad {state['damage']}%"
-            filename='destroyed.png' if state['condition']=='destruido' else 'neutralized.png' if state['condition']=='neutralizado' else 'blocked.png' if state['condition']=='bloqueado' else f"damage-{state['damage']}.png"
+            label='Destruído' if state['condition']=='destruido' else 'Neutralizado' if state['condition']=='neutralizado' else 'Bloqueado' if state['condition']=='bloqueado' else f"Capacidade {max(0,100-state['damage'])}%"
+            filename='destroyed.png' if state['condition']=='destruido' else 'neutralized.png' if state['condition']=='neutralizado' else 'blocked.png' if state['condition']=='bloqueado' else f"remaining-{max(0,100-state['damage'])}.png"
             icon_path='official-status/'+filename;entries[icon_path]=(Path(asset_directory)/filename).read_bytes()
             overlay=tag(parent,'Placemark');tag(overlay,'name',label);set_data(overlay,'atl_status_overlay','1');set_data(overlay,'atl_element',identity)
             style=tag(overlay,'Style');icon=tag(style,'IconStyle');tag(icon,'scale','1.3');tag(tag(icon,'Icon'),'href',icon_path);tag(icon,'hotSpot',x='0.5',y='0.5',xunits='fraction',yunits='fraction');tag(tag(style,'LabelStyle'),'scale','0')

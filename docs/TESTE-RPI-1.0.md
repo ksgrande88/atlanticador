@@ -441,3 +441,42 @@ python3 import_official_layers.py --layer "azul:Op Esp" --layer "vermelho:Com So
 O script baixa os dois KMZ configurados e aplica as duas camadas em uma transação. Conferir a saída com as contagens esperadas. Se uma pasta já estiver preenchida no RPi, ele recusa a substituição; não contornar a proteção removendo dados. O servidor consulta os snapshots no banco e o navegador deve receber a nova versão na próxima consulta (ou ao recarregar a página); não é necessário reiniciar o túnel. Ativar as respectivas pastas na árvore para desenhá-las: a importação não altera as preferências de visibilidade da sessão.
 
 Não houve aplicação no RPi por este chat, pois a autenticação SSH automática continua indisponível. Não atribuir atualização remota à aplicação local. O congelamento permanece ativo: outras alterações futuras dos KMZ não passarão automaticamente a valer na situação oficial. A reconciliação de camadas existentes exige um fluxo próprio, preservando os efeitos já efetivados.
+
+
+## Ajustes finais antes da divulgação — 29 OUT 2026
+
+Pedido explícito: capacidade restante no símbolo, desfazer somente os efeitos de demonstração indicados, exigir troca de senha da DIREx no próximo acesso, commit geral e implantação no RPi. **Validação desta rodada limitada às verificações simples a pedido do usuário, inclusive na etapa de commit**; não executar novamente a suíte completa.
+
+### Capacidade restante
+
+O valor interno continua representando degradação acumulada de 0–100. A marca visual passa de `(-10%)` para **90%**, calculada como `100 − degradação`. Isso vale para o mapa, prévia e símbolos dos KMZ oficial e exportado pelo navegador. Os PNG `remaining-0.png` a `remaining-100.png` são ativos estáticos, sem nova dependência no servidor. Uma tropa sem degradação continua sem selo percentual para não poluir a carta; Ntz/Blq/Destr/Cfm mantêm suas indicações próprias.
+
+### Reversão específica da demonstração
+
+O usuário indicou visual e nominalmente **Efeito 2 - Coordenação** e **Efeito 1 - Mov Man**, ambos em vigor no RPi. O comando `revert_demo_effects.py` atua somente nesses nomes, exige identificação única e mantém os registros, aprovações e auditoria; muda o estado do efeito para **Revertido**, registrando responsável e horário. Restaura posição, degradação, condição e confirmação anteriores. Remove apenas adições pertencentes ao efeito revertido, se não houver alteração ou dependência posterior. Gera backup SQLite consistente antes da escrita.
+
+Não reduz a revisão interna dos elementos: incrementa-a para que propostas antigas sejam obrigadas a revisar a situação. Suprime a marca D residual quando não havia uma alteração oficial anterior à demonstração, mantendo os registros históricos. Os nomes e percentuais na lista não são apagados do histórico. O comando recusa a reversão se houver alteração oficial posterior no mesmo elemento ou dependência de uma adição; assim não desfaz arbitrariamente outros efeitos. Não modifica os novos elementos Op Esp Azul/Ass Civ Vermelho.
+
+Esses efeitos não estão efetivados com os mesmos nomes na instalação local; as imagens do usuário se referem ao RPi. Por isso não foi simulada uma reversão na base operacional local. O fluxo foi exercitado apenas com dados fictícios.
+
+### Troca obrigatória de senha DIREx
+
+`require_direx_passwords.py --apply` marca as contas DIREx para troca obrigatória, preservando os hashes atuais, as funções, o admin de majcasagrande e os vínculos. Não inclui tutores nem partidos. A campanha `direx-2026-10-29-final` é executada somente uma vez por instalação; repetir o comando não volta a exigir troca de quem já a concluiu. Há backup privado e auditoria. A marca é removida ao salvar a nova senha e o servidor bloqueia o mapa até concluir a troca. O prazo de 30 segundos dos partidos não se aplica à DIREx.
+
+Aplicação local concluída: **54 contas DIREx** marcadas, sem redefinir senhas. A quantidade do RPi será informada pelo comando executado naquele aparelho. Reiniciar o servidor encerra as sessões em memória, fazendo a exigência aparecer no próximo login.
+
+### Verificação e implantação
+
+Passaram seis testes Python dirigidos (capacidade no KMZ, campanha JSON/SQLite, reversão de efeitos sobrepostos, proteção contra alterações posteriores e simulação sem escrita), um teste JavaScript específico da exportação e uma conferência visual de **90%** com ausência de marcações residuais no elemento restaurado. Nenhum teste destrutivo usou a base real. Não houve execução de todas as suítes.
+
+O SSH automático para `ksgrande88@100.72.95.20` continua recusando autenticação e não há terminal SSH autenticado disponível nas janelas deste computador. A publicação do código não executa a manutenção do banco remoto. No RPi:
+
+```bash
+cd ~/atlanticador
+git pull --ff-only origin main
+python3 revert_demo_effects.py --effect "Efeito 2 - Coordenação" --effect "Efeito 1 - Mov Man" --apply
+python3 require_direx_passwords.py --apply
+sudo systemctl restart atlanticador
+```
+
+Conferir a saída da reversão antes de prosseguir. Se houver alteração posterior, ela deve ser reconciliada, sem contornar a proteção. Repetir a reversão concluída apenas informa que os efeitos já foram revertidos. Não reiniciar o túnel nem copiar o banco local sobre o RPi. Depois de reiniciar, entrar com a senha atual, escolher a nova senha e conferir as três tropas mostradas na captura do usuário, suas posições e a retirada de Cfm/degradação de demonstração. A capacidade restante será visível nas próximas degradações reais.

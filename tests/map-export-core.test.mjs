@@ -44,10 +44,10 @@ test('recorte normalizado preserva a área inteira e limita retângulos ao mapa'
 
 test('KMZ conserva condição oficial e selo independente, sem deslocar a tropa',()=>{
  const scene=exportSubset(fixture());Object.assign(scene.nodes.find(n=>n.id==='p'),{officialId:'a'.repeat(32),officialState:{damage:20,condition:'degradado',revision:2}});
- const kml=snapshotKML(scene,new Map(),{statusIcons:new Map([['damage-20','files/damage-20.png']])});
+ const kml=snapshotKML(scene,new Map(),{statusIcons:new Map([['remaining-80','files/remaining-80.png']])});
  assert(kml.includes('name="atl_id"'));assert(kml.includes('name="atl_damage"><value>20'));
  assert(kml.includes('name="atl_revision"><value>2'));assert(kml.includes('name="atl_status_overlay"'));
- assert(kml.includes('<href>files/damage-20.png</href>'));assert(!kml.includes('-40,-20'));
+ assert(kml.includes('<href>files/remaining-80.png</href>'));assert(!kml.includes('-40,-20'));
 });
 
  test('transparency affects lines and areas; size affects point symbols only',()=>{

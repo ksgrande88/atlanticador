@@ -96,7 +96,7 @@ class Auth:
                 while len(self.failures) > 4096:
                     self.failures.popitem(last=False)
                 return None, 401
-            if self.needs_password_change(account):
+            if party_of(account) in ('azul','vermelho') and account.get('password_kind') == 'cpf':
                 window = self.entries.get(entry)
                 if window and window['party'] == party_of(account) and window['expires'] <= time.time():
                     self.blocks.block(account, 'Prazo de 30 segundos expirado no primeiro ingresso')
@@ -153,7 +153,7 @@ class Auth:
 
     @staticmethod
     def needs_password_change(account):
-        return party_of(account) in ('azul', 'vermelho') and account.get('password_kind') == 'cpf'
+        return account.get('must_change_password') is True or (party_of(account) in ('azul', 'vermelho') and account.get('password_kind') == 'cpf')
 
     def begin_entry(self, party):
         if party not in ('azul', 'vermelho'):
@@ -176,12 +176,12 @@ class Auth:
         with self.lock:
             session = self.session(headers)
             if not session or not session.get('password_change_required'):
-                raise ValueError('Entre novamente pelo card do seu partido.')
+                raise ValueError('Entre novamente com sua conta.')
             login = session['user']['login']
             account = self.accounts()[login]
             if verify_password(password, account):
-                raise ValueError('Escolha uma senha diferente do CPF inicial.')
-            updated = {**account, 'password_kind': 'personal', 'password_hash': password_hash(password)}
+                raise ValueError('Escolha uma senha diferente da atual.')
+            updated = {**account, 'password_kind': 'personal', 'must_change_password': False, 'password_hash': password_hash(password)}
             database = self.path.with_name('situation.sqlite3')
             if stored_accounts(database) is not None:
                 with closing(sqlite3.connect(database)) as db, db:
@@ -191,7 +191,7 @@ class Auth:
                         raise ValueError('A senha já foi alterada. Entre novamente.')
                     # Preserve directory metadata and assignments maintained by other workflows.
                     original = json.loads(row[0])
-                    original.update(password_kind=updated['password_kind'], password_hash=updated['password_hash'])
+                    original.update(password_kind=updated['password_kind'], password_hash=updated['password_hash'], must_change_password=False)
                     db.execute('UPDATE user_accounts SET body=? WHERE login=?', (json.dumps(original, ensure_ascii=False), login))
             else:
                 data = json.loads(self.path.read_text(encoding='utf-8'))
@@ -199,7 +199,7 @@ class Auth:
                     if original['login'] == login:
                         if self.credential_tag(original) != session['credential_tag']:
                             raise ValueError('A senha já foi alterada. Entre novamente.')
-                        original.update(password_kind=updated['password_kind'], password_hash=updated['password_hash'])
+                        original.update(password_kind=updated['password_kind'], password_hash=updated['password_hash'], must_change_password=False)
                         break
                 temporary = self.path.with_suffix('.json.password-tmp')
                 try:
