@@ -418,3 +418,26 @@ python3 admin_demo.py majcasagrande --disable
 ```
 
 Não reiniciar o túnel. Não copiar cadastro ou banco local sobre o RPi.
+
+
+## Incorporação excepcional de novas camadas após fechamento — 29 OUT 2026
+
+O usuário confirmou a chegada de Op Esp Azul e Ass Civ Vermelho aos KMZ do Drive, ainda ausentes no Atlanticador. Conferência das fontes: Azul atualizado em 29 OUT às 11h50min57s de Brasília, SHA-256 `8fcf8aff5a6113ecec65c5bb3b3b8bd6912098795b98fa5afa9daa0785836ef3`, com **11 feições** na pasta `Op Esp`; Vermelho atualizado às 13h07min10s, SHA-256 `0304fffd37e83eb2bdf837a6be893239c53ee93341ba942faf15cd663023118d`, com **3 feições** em `Com Soc/Op Info/As Civ`. Ambas as pastas estavam vazias na base local congelada. O congelamento impede novas consultas ao Drive; isso continuou válido após conceder admin de demonstração.
+
+Foi preparado `import_official_layers.py` para uma incorporação controlada **somente em camadas antes vazias ou ausentes**, sem reabrir a situação. O comando não reindexa as feições antigas: isso é essencial porque o identificador original depende de ordinal, caminho e nome, e uma reindexação completa poderia desvincular efeitos e histórico. Somente os novos elementos recebem IDs; estilos e recursos usados são incorporados com prefixo próprio para evitar colisões. A origem é lida da configuração privada existente, sem aceitar URLs arbitrárias do navegador.
+
+Por padrão, executa somente conferência; `--apply` aplica. Antes da escrita, gera backup SQLite consistente e cópia do KMZ anterior em `data/situation-backups/`. A transação insere os novos elementos e recompõe os snapshots dos partidos e o espelho DIREx, preservando os estados oficiais existentes. Os IDs de propostas pendentes permanecem válidos. Caso a publicação dos snapshots falhe, a transação é revertida. Recusa camadas de destino já preenchidas, pastas ambíguas, IDs em colisão, estilos/recursos ausentes e fontes alteradas durante a conferência. Não substitui nem reconcilia camadas já preenchidas.
+
+Validação: dez testes dirigidos aprovados, incluindo preservação de estado e aprovação pendente após importação; suíte Python de commit com **114 testes aprovados**. Ensaio com os KMZ reais em uma cópia temporária acrescentou as 14 feições e manteve idênticos os 2.629 elementos anteriores. Em seguida, aplicação autorizada na instalação local: 11 + 3 feições importadas. A comparação da base aplicada com o backup confirmou byte a byte os registros anteriores de todos os 2.629 elementos; nenhum efeito oficial foi descartado ou alterado.
+
+A aplicação local não atualiza o RPi. Após publicar o script, executar no próprio RPi:
+
+```bash
+cd ~/atlanticador
+git pull --ff-only origin main
+python3 import_official_layers.py --layer "azul:Op Esp" --layer "vermelho:Com Soc/Op Info/As Civ" --apply
+```
+
+O script baixa os dois KMZ configurados e aplica as duas camadas em uma transação. Conferir a saída com as contagens esperadas. Se uma pasta já estiver preenchida no RPi, ele recusa a substituição; não contornar a proteção removendo dados. O servidor consulta os snapshots no banco e o navegador deve receber a nova versão na próxima consulta (ou ao recarregar a página); não é necessário reiniciar o túnel. Ativar as respectivas pastas na árvore para desenhá-las: a importação não altera as preferências de visibilidade da sessão.
+
+Não houve aplicação no RPi por este chat, pois a autenticação SSH automática continua indisponível. Não atribuir atualização remota à aplicação local. O congelamento permanece ativo: outras alterações futuras dos KMZ não passarão automaticamente a valer na situação oficial. A reconciliação de camadas existentes exige um fluxo próprio, preservando os efeitos já efetivados.
