@@ -1,6 +1,6 @@
 // SVGs are converted to passive images after a strict primitive-only sanitization.
-const tags = new Set(['svg','g','path','rect','circle','ellipse','line','polyline','polygon','title','desc']);
-const attributes = new Set(['viewBox','xmlns','width','height','d','x','y','x1','x2','y1','y2','cx','cy','r','rx','ry','points','transform','fill','fill-rule','fill-opacity','stroke','stroke-width','stroke-linecap','stroke-linejoin','stroke-opacity','opacity']);
+const tags = new Set(['svg','g','path','rect','circle','ellipse','line','polyline','polygon','title','desc','text','tspan']);
+const attributes = new Set(['viewBox','xmlns','width','height','d','x','y','x1','x2','y1','y2','cx','cy','r','rx','ry','points','transform','fill','fill-rule','fill-opacity','stroke','stroke-width','stroke-linecap','stroke-linejoin','stroke-opacity','opacity','font-family','font-size','font-weight','font-style','text-anchor','paint-order','dominant-baseline','dx','dy','stroke-miterlimit','stroke-dasharray']);
 export function sanitizeSVG(text) {
   const doc = new DOMParser().parseFromString(text,'image/svg+xml');
   if(doc.querySelector('parsererror') || doc.documentElement.localName!=='svg')throw Error('SVG inválido.');

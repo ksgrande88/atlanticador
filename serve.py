@@ -4,11 +4,14 @@ import argparse
 import hmac
 import json
 import posixpath
+import threading
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit, parse_qs
 from auth import Auth, COOKIE, SESSION_SECONDS
+from profiles import party_of, allowed_sources
+from profile_store import directory
 from situation import Situation, SituationError
 from sources import SourceStore, SOURCE_IDS, initialize_source_config
 
@@ -58,21 +61,36 @@ class Handler(SimpleHTTPRequestHandler):
         if path.startswith('/api/'):
             if not session:
                 return self.reply(401, {'error': 'Entre para acessar.'})
-            if session['user']['role'] in ('azul','vermelho'):
-                allowed=session['user']['role']
-                for prefix in ('/api/kmz/','/api/icon-manifest/','/api/icons/'):
-                    if path.startswith(prefix) and path[len(prefix):].split('/')[0]!=allowed:
-                        return self.reply(403,{'error':'Fonte de outro partido não autorizada.'})
+            # Parse and authorize the exact same source key used by the handler.
+            for prefix in ('/api/kmz/', '/api/icon-manifest/', '/api/icons/'):
+                if path.startswith(prefix):
+                    parts = path[len(prefix):].split('/')
+                    expected = 2 if prefix == '/api/icons/' else 1
+                    if len(parts) != expected or not all(parts) or parts[0] not in SOURCE_IDS:
+                        return self.reply(404, {'error': 'Endereço de fonte inválido.'})
+                    if parts[0] not in allowed_sources(session['user']):
+                        return self.reply(403, {'error': 'Fonte de outro partido não autorizada.'})
             if path.startswith('/api/control/'):
                 if not self.situation:return self.reply(503,{'error':'Controle não configurado.'})
                 try:
                     user=session['user']
                     if path=='/api/control/status':return self.reply(200,self.situation.status(user))
-                    if path=='/api/control/elements':return self.reply(200,{'elements':self.situation.catalog(user)})
+                    if path=='/api/control/elements':
+                        if self.situation.closed:return self.reply(200,{'elements':self.situation.catalog(user)})
+                        rows=[]
+                        for key in allowed_sources(user):
+                            with self.sources.lock:
+                                if self.sources.snapshot(key):rows.extend(self.sources.preview_indexes.get(key,(None,None,[]))[2])
+                        return self.reply(200,{'elements':rows})
+                    if path=='/api/control/effects':return self.reply(200,{'effects':self.situation.effect_list(user,parse_qs(urlsplit(self.path).query).get('archived',['0'])[0]=='1')})
                     if path=='/api/control/events':return self.reply(200,{'events':self.situation.events(user,parse_qs(urlsplit(self.path).query).get('element',[None])[0])})
+                    if path=='/api/control/profiles':
+                        with self.situation.transaction() as db:
+                            self.situation.require_final(self.situation.actor(db,user))
+                        return self.reply(200,{'profiles':directory(self.auth.path.with_name('situation.sqlite3'))})
                     if path=='/api/control/roles':return self.reply(200,{'roles':self.situation.roles(user)})
                     if path.startswith('/api/control/publication/'):
-                        if user['role'] not in ('direx','tutor'):return self.reply(403,{'error':'Publicação reservada à DIREx.'})
+                        if party_of(user) not in ('direx','tutor'):return self.reply(403,{'error':'Publicação reservada à DIREx.'})
                         try:identity=int(path.rsplit('/',1)[-1])
                         except ValueError:return self.reply(404,{'error':'Publicação desconhecida.'})
                         with self.situation.transaction() as db:
@@ -85,7 +103,7 @@ class Handler(SimpleHTTPRequestHandler):
                     return self.reply(404,{'error':'Serviço de controle desconhecido.'})
                 except SituationError as error:return self.reply(error.status,{'error':str(error),**error.details})
             if path == '/api/sources':
-                return self.reply(200, {'sources': [s for s in self.sources.status() if session['user']['role'] not in ('azul','vermelho') or s['id']==session['user']['role']]})
+                return self.reply(200, {'sources': [s for s in self.sources.status() if s['id'] in allowed_sources(session['user'])]})
             if path.startswith('/api/icon-manifest/'):
                 key = path.rsplit('/',1)[-1]
                 if key not in SOURCE_IDS:
@@ -132,13 +150,17 @@ class Handler(SimpleHTTPRequestHandler):
             return self.reply(404, {'error': 'Serviço desconhecido.'})
         public = path in ('/', '/index.html', '/src/login.mjs', '/src/login.css') or path.startswith('/assets/login/')
         if not public and not session:
-            if path.endswith('.html') or path == '/mapa':
+            if path.endswith('.html') or path in ('/mapa','/direx'):
                 self.send_response(303)
                 self.send_header('Location', '/')
                 self.end_headers()
                 return
             return self.reply(401, {'error': 'Entre para acessar.'})
-        if session and session['user']['role'] in ('azul','vermelho') and path=='/editor.html':return self.reply(403,{'error':'Acesso somente de leitura.'})
+        if session and session['user']['party'] in ('azul','vermelho') and path=='/editor.html':return self.reply(403,{'error':'Acesso somente de leitura.'})
+        if path in ('/direx','/direx.html'):
+            if session['user']['party'] not in ('direx','tutor'):
+                self.send_response(303);self.send_header('Location','/mapa');self.end_headers();return
+            path='/direx.html'
         if path == '/mapa':
             path = '/viewer.html'
         candidate = (ROOT / 'frontend' / path.lstrip('/')).resolve()
@@ -192,11 +214,21 @@ class Handler(SimpleHTTPRequestHandler):
                     return self.reply(200,result)
                 if path=='/api/control/triggers':return self.reply(200,{'id':self.situation.add_trigger(user,data.get('name'))})
                 if path=='/api/control/roles':return self.reply(200,{'roles':self.situation.roles(user,data)})
-                if path=='/api/control/events':return self.reply(200,self.situation.propose(user,data))
-                parts=path.strip('/').split('/')
-                if len(parts)==5 and parts[:3]==['api','control','events']:
-                    if parts[4]=='revise':return self.reply(200,self.situation.propose(user,data,parts[3]))
-                    if parts[4]=='decision':return self.reply(200,self.situation.decision(user,parts[3],data))
+                if path=='/api/control/effects':return self.reply(200,self.situation.effect_create(user))
+                effect_parts=path.strip('/').split('/')
+                if len(effect_parts)==5 and effect_parts[:3]==['api','control','effects']:
+                    if effect_parts[4]=='revise':return self.reply(200,self.situation.effect_update(user,effect_parts[3],data))
+                    if effect_parts[4]=='decision':
+                        if data.get('action')=='enviar' and not self.situation.closed:
+                            import hashlib
+                            with self.sources.lock:
+                                if not self.situation.closed:
+                                    snapshots={key:self.sources.snapshot(key) for key in SOURCE_IDS}
+                                    if any(value is None for value in snapshots.values()):return self.reply(409,{'error':'Aguarde a leitura dos três KMZ antes do primeiro envio.'})
+                                    baseline={key:value[0] for key,value in snapshots.items()}
+                                    self.situation.freeze(user,baseline,{key:hashlib.sha256(value).hexdigest() for key,value in baseline.items()},initial_effect={'id':effect_parts[3],'revision':data.get('expected_revision')})
+                        return self.reply(200,self.situation.effect_decide(user,effect_parts[3],data))
+                if path.startswith('/api/control/events'):return self.reply(410,{'error':'Fluxo antigo substituído. Use o controle de efeitos.'})
                 return self.reply(404,{'error':'Serviço de controle desconhecido.'})
             except SituationError as error:return self.reply(error.status,{'error':str(error),**error.details})
             except (ValueError,TypeError,KeyError):return self.reply(400,{'error':'Dados de controle inválidos.'})
@@ -214,16 +246,24 @@ def main():
     parser.add_argument('--secure-cookie', action='store_true', help='Ativar quando servido por HTTPS')
     parser.add_argument('--sync-interval', type=int, default=60)
     parser.add_argument('--no-sync', action='store_true', help='Somente usar o cache validado')
+    parser.add_argument('--allow-party-preview', action='store_true', help='Teste local: consulta segregada dos partidos antes do fechamento')
     args = parser.parse_args()
+    if args.allow_party_preview and args.host not in ('127.0.0.1', 'localhost', '::1'):
+        parser.error('A prévia de partidos só pode ser servida em loopback.')
     args.data_dir.mkdir(parents=True, exist_ok=True)
     initialize_source_config(args.data_dir, ROOT / 'config/sources.example.json')
     auth = Auth(args.data_dir / 'accounts.json')
     sources = SourceStore(args.data_dir, args.sync_interval)
     situation = Situation(args.data_dir, ROOT / 'frontend/assets/status', auth.accounts)
-    auth.party_enabled = lambda: situation.closed
+    auth.party_enabled = lambda: args.allow_party_preview or situation.closed
     sources.official = situation
     if not args.no_sync:
         sources.start()
+    def scheduled_effects():
+        while not sources.stop.wait(1):
+            try: situation.effects_due()
+            except Exception as error: print('Agendamento: não foi possível verificar efeitos ('+type(error).__name__+').',flush=True)
+    threading.Thread(target=scheduled_effects,daemon=True).start()
     handler = partial(Handler, auth=auth, sources=sources, situation=situation, secure_cookie=args.secure_cookie)
     with ThreadingHTTPServer((args.host, args.port), handler) as server:
         print(f'ATLANTICADOR: http://{args.host}:{args.port}', flush=True)

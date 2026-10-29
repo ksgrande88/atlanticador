@@ -1,3 +1,7 @@
+> **Fluxo DIREx atualizado — 28 OUT:** Editar abre a box Efeitos ao lado de Camadas. Efeitos são compartilhados pela célula, recebem dois checks e entram em vigor na aprovação final ou no GDH real programado. A proposta da chefia já leva o primeiro check. Esta regra substitui a efetivação manual separada do fluxo anterior. Consulte [Efeitos da DIREx](EFEITOS-DIREX.md). Implementação local; sem commit/push e sem atualização do RPi nesta etapa.
+
+> **Acesso por partido — 28 OUT:** CPF aplicado às correspondências nominais confirmadas e nove tutores habilitados: 151 contas habilitadas no total. Azul recebe somente Azul; Vermelho, somente Vermelho; DIREx/tutores, visão geral. Consulta anterior ao fechamento está autorizada apenas para testes locais com `--allow-party-preview` em loopback. O serviço do RPi permanece sem esta atualização. Consulte [Cadastro e perfis](PERFIS.md).
+
 # ATLANTICADOR — passagem para novo sandbox
 
 Estado consolidado em **28 OUT 2026**, com o código da etapa publicado no GitHub no commit `bb4276f`. Este documento permite continuar sem recuperar toda a conversa. As regras completas e a operação estão em [TESTE-RPI-1.0.md](TESTE-RPI-1.0.md).

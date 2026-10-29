@@ -102,10 +102,15 @@ def apply_states(data,states,asset_directory):
                         if not -180<=x<=180 or not -90<=y<=90:raise ValueError('Movimento leva a geometria para fora dos limites geográficos.')
                         values.append(','.join([str(x),str(y),*xyz[2:]]))
                     coords.text=' '.join(values)
+            visual=read_data(pm).get('atl_visual')
+            if visual and (dx or dy):
+                vx,vy=map(float,visual.split(','));set_data(pm,'atl_visual',f'{vx+dx},{vy+dy}')
             for key in ('damage','condition','revision'):set_data(pm,'atl_'+key,state[key])
-            if state['condition']=='operacional' and not state['damage']:continue
-            label='Destruído' if state['condition']=='destruido' else 'Neutralizado' if state['condition']=='neutralizado' else f"Degrad {state['damage']}%"
-            filename='destroyed.png' if state['condition']=='destruido' else 'neutralized.png' if state['condition']=='neutralizado' else f"damage-{state['damage']}.png"
+            set_data(pm,'atl_direx_changed','1' if state.get('direx_changed') or state.get('revision',0)>0 else '0')
+            set_data(pm,'atl_public_history',json.dumps(state.get('public_history',[]),ensure_ascii=False))
+            if state['condition'] in ('operacional','recuperado','confirmado') and not state['damage']:continue
+            label='Destruído' if state['condition']=='destruido' else 'Neutralizado' if state['condition']=='neutralizado' else 'Bloqueado' if state['condition']=='bloqueado' else f"Degrad {state['damage']}%"
+            filename='destroyed.png' if state['condition']=='destruido' else 'neutralized.png' if state['condition']=='neutralizado' else 'blocked.png' if state['condition']=='bloqueado' else f"damage-{state['damage']}.png"
             icon_path='official-status/'+filename;entries[icon_path]=(Path(asset_directory)/filename).read_bytes()
             overlay=tag(parent,'Placemark');tag(overlay,'name',label);set_data(overlay,'atl_status_overlay','1');set_data(overlay,'atl_element',identity)
             style=tag(overlay,'Style');icon=tag(style,'IconStyle');tag(icon,'scale','1.3');tag(tag(icon,'Icon'),'href',icon_path);tag(icon,'hotSpot',x='0.5',y='0.5',xunits='fraction',yunits='fraction');tag(tag(style,'LabelStyle'),'scale','0')
@@ -149,7 +154,48 @@ def common_mirror(common,parties):
     doc.insert(0,folder)
     return pack(entries,name,root)
 
-def build_snapshots(baselines,states,asset_directory):
-    rendered={source:apply_states(data,states,asset_directory) for source,data in baselines.items()}
+def build_snapshots(baselines,states,asset_directory,effects=()):
+    from effect_kmz import add_effects
+    rendered={source:apply_states(add_effects(data,source,effects,states),states,asset_directory) for source,data in baselines.items()}
+    for source in ('azul','vermelho'):rendered[source]=confirmed_mirror(rendered[source],rendered['vermelho' if source=='azul' else 'azul'],states)
     rendered['direx']=common_mirror(rendered['direx'],{k:rendered[k] for k in ('azul','vermelho')})
     return rendered
+
+
+def confirmed_mirror(data,opposite,states):
+    entries,name,root=unpack(data);resources,donor_name,donor=unpack(opposite);doc=root.find(K+'Document')
+    styles={n.get('id'):n for n in donor.iter() if n.get('id')}
+    def resolve(node,seen=None):
+        seen=set() if seen is None else seen
+        if node is None:return None
+        if node.tag==K+'Style':return node
+        if node.tag==K+'StyleMap':
+            pair=next((p for p in node.findall(K+'Pair') if p.findtext(K+'key')=='normal'),None)
+            if pair is not None:
+                ref=pair.findtext(K+'styleUrl','').lstrip('#')
+                if ref not in seen:return resolve(styles.get(ref),seen|{ref})
+        return None
+    folder=None
+    for original in list(donor.iter(K+'Placemark')):
+        meta=read_data(original);state=states.get(meta.get('atl_id'))
+        if not state or not state.get('confirmed') or meta.get('atl_confirmed_enemy')=='1':continue
+        if folder is None:folder=tag(doc,'Folder');tag(folder,'name','Posicoes inimigas confirmadas');tag(folder,'visibility','1')
+        pm=deepcopy(original);tag_node=pm.find(K+'description')
+        if tag_node is not None:tag_node.text='Posicao inimiga confirmada pela DIREx.'
+        style=pm.find(K+'Style')
+        if style is None:
+            resolved=resolve(styles.get(pm.findtext(K+'styleUrl','').lstrip('#')))
+            if resolved is not None:pm.append(deepcopy(resolved))
+        for node in list(pm.findall(K+'styleUrl')):pm.remove(node)
+        for node in pm.iter(K+'href'):
+            href=node.text or '';key=str(PurePosixPath(donor_name).parent/href)
+            if key in resources:
+                dest='confirmed-enemy/'+state['source']+'/'+key;entries[dest]=resources[key];node.text=dest
+        allowed={'atl_id','atl_damage','atl_condition','atl_revision','atl_direx_changed','atl_public_history','atl_calunga','atl_visual','atl_hostile_icon'}
+        extended=pm.find(K+'ExtendedData')
+        if extended is not None:
+            for item in list(extended):
+                if item.get('name') not in allowed:extended.remove(item)
+        for node in pm.iter():node.attrib.pop('id',None)
+        set_data(pm,'atl_confirmed_enemy','1');set_data(pm,'atl_enemy_source',state['source']);folder.append(pm)
+    return pack(entries,name,root) if folder is not None else data

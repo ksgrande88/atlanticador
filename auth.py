@@ -10,6 +10,9 @@ from collections import OrderedDict
 from http.cookies import SimpleCookie
 from pathlib import Path
 
+from profiles import party_of, public_profile
+from profile_store import stored_accounts
+
 COOKIE = 'atlanticador_session'
 SESSION_SECONDS = 8 * 60 * 60
 
@@ -43,16 +46,23 @@ class Auth:
         self.dummy = {'password_hash': password_hash(secrets.token_hex(24))}
 
     def accounts(self):
-        if not self.path.exists():
-            return {}
-        data = json.loads(self.path.read_text(encoding='utf-8'))
-        # Party accounts require explicit provisioning and a manually closed official situation.
-        return {a['login']: a for a in data['accounts'] if a.get('enabled', True)
-                and (a.get('role') in ('direx', 'tutor') or (a.get('role') in ('azul', 'vermelho') and self.party_enabled()))}
+        data = stored_accounts(self.path.with_name('situation.sqlite3'))
+        if data is None:
+            if not self.path.exists():
+                return {}
+            data = json.loads(self.path.read_text(encoding='utf-8'))['accounts']
+        return {a['login']: {**a, **public_profile(a)} for a in data
+                if a.get('enabled', True) and a.get('password_hash')
+                and (party_of(a) in ('direx', 'tutor') or
+                     (party_of(a) in ('azul', 'vermelho') and self.party_enabled()))}
 
     @staticmethod
     def public(account):
-        return {k: account[k] for k in ('login', 'name', 'rank', 'role')}
+        return public_profile(account)
+
+    @staticmethod
+    def credential_tag(account):
+        return hashlib.sha256(json.dumps(account.get('password_hash'), sort_keys=True).encode()).hexdigest()
 
     def login(self, login, password, address):
         key = (address, login)
@@ -77,7 +87,7 @@ class Auth:
             self._expire(now)
             token = secrets.token_urlsafe(40)
             session = {'user': self.public(account), 'csrf': secrets.token_urlsafe(24),
-                       'expires': now + SESSION_SECONDS}
+                       'expires': now + SESSION_SECONDS, 'credential_tag': self.credential_tag(account)}
             self.sessions[token] = session
             while len(self.sessions) > 2048:
                 self.sessions.popitem(last=False)
@@ -103,9 +113,11 @@ class Auth:
             if not session:
                 return None
             account = self.accounts().get(session['user']['login'])
-            if not account:
+            if (not account or party_of(account) != session['user']['party']
+                    or session.get('credential_tag') != self.credential_tag(account)):
                 self.sessions.pop(self.token(headers), None)
                 return None
+            session['user'] = self.public(account)
             return session
 
     def logout(self, headers):

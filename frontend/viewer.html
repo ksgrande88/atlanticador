@@ -2,12 +2,12 @@
 <html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#142347"><title>ATLANTICADOR · DIREx AZUVER 2026</title>
-<link rel="stylesheet" href="./vendor/leaflet/leaflet.css"><link rel="stylesheet" href="./src/viewer.css">
+<link rel="stylesheet" href="./vendor/leaflet/leaflet.css"><link rel="stylesheet" href="./src/viewer.css"><link rel="stylesheet" href="./src/effects-panel.css">
 <script defer src="./vendor/leaflet/leaflet.js"></script><script defer src="./vendor/leaflet-rotate/leaflet-rotate.js"></script><script defer src="./vendor/polygon-clipping/polygon-clipping.js"></script><script defer src="./vendor/fflate/fflate.js"></script>
 <script type="module" src="./src/viewer.mjs"></script></head>
 <body>
 <header class="masthead metal">
- <div class="identity"><img src="./assets/login/direx.png" alt="DIREx"><div class="brand-copy"><h1>ATLANTICADOR</h1><p>Pacificando o Atlântico Sul na AZUVER</p></div><div class="viewer-release"><span>Versão 0.5</span><span>Situação e eventos</span></div></div>
+ <div class="identity"><img src="./assets/login/direx.png" alt="DIREx"><div class="brand-copy"><h1>ATLANTICADOR</h1><p>Pacificando o Atlântico Sul na AZUVER</p></div><div class="viewer-release"><span>Versão 0.9</span><span>Situação e efeitos</span></div></div>
  <nav class="modes" aria-label="Modos"><button disabled title="Em preparação">Importar</button><button id="export-points" title="Ferramentas de exportação" aria-haspopup="menu" aria-expanded="false">Exportar</button><button id="edit-situation" aria-haspopup="menu" aria-expanded="false">Editar</button><button disabled title="Em preparação">Mão Divina</button></nav>
  <div class="account"><strong id="user-name">Conectando…</strong><span id="user-role"></span></div>
  <div class="game-clock" aria-label="Tempo no jogo"><div><span>Dia no Jogo</span><output id="game-day">—</output></div><div><span>Hora no Jogo</span><output id="game-time">—:—</output></div></div>
@@ -30,32 +30,25 @@
  <p>Tropas, eventos e locais de interesse das camadas visíveis na aba atual. Linhas e áreas ficam de fora.</p>
  <label class="export-scope"><input id="export-viewport" type="checkbox"> Somente pontos no enquadramento atual</label>
  <p id="export-count" role="status" aria-live="polite"></p>
- <p class="export-detail">CSV para abrir no Excel: nome, fonte, camada e coordenadas GEO e UTM (WGS84). Usa a posição original, mesmo com símbolos dispersos em estrela.</p>
+ <p class="export-detail">Arquivos no formato CSV: nome, fonte, camada e coordenadas GEO e UTM (WGS84).</p>
  <div class="export-actions"><button class="control" value="cancel">Cancelar</button><button id="download-points" type="button" class="control">Baixar CSV</button></div></form>
 </dialog>
 <main>
  <div id="map" aria-label="Carta de situação AZUVER"></div>
- <nav class="tool-rail metal" aria-label="Ferramentas do mapa">
-  <button id="toggle-layers" class="control" title="Camadas" aria-label="Camadas" aria-expanded="true" data-icon="layers"></button>
-  <button class="control" title="Navegar" aria-label="Navegar" aria-pressed="true" data-icon="hand"></button>
-  <button class="control" disabled title="Seleção · em preparação" aria-label="Seleção" data-icon="cursor"></button>
-  <button class="control" disabled title="Símbolos · em preparação" aria-label="Símbolos" data-icon="point"></button>
-  <button class="control" disabled title="Linhas · em preparação" aria-label="Linhas" data-icon="line"></button>
-  <button class="control" disabled title="Áreas · em preparação" aria-label="Áreas" data-icon="area"></button>
- </nav>
+
  <aside id="layers-panel" class="layers-panel metal is-open" aria-label="Camadas">
-  <div class="panel-heading"><h2>Camadas</h2><button id="close-layers" class="control" aria-label="Fechar camadas" data-icon="close"></button></div>
+  <div class="panel-heading"><button id="toggle-layers" class="control" title="Camadas" aria-label="Camadas" aria-expanded="true" data-icon="layers"></button><h2>Camadas</h2><button id="close-layers" class="control" aria-label="Fechar camadas" data-icon="close"></button></div>
   <div class="panel-body">
    <input id="search" type="search" placeholder="Buscar nome ou camada" aria-label="Buscar nome ou camada">
    <nav id="party-tabs" class="party-tabs" aria-label="Visão de camadas" role="tablist"><button data-party="direx" role="tab" aria-selected="true">DIREx</button><button data-party="azul" role="tab" aria-selected="false">Azul</button><button data-party="vermelho" role="tab" aria-selected="false">Vermelho</button></nav>
    <div class="tree-toolbar" aria-label="Organização local das camadas"><button id="group" class="control action">Agrupar</button><button id="ungroup" class="control action">Desagrupar</button><button id="layer-up" class="control" aria-label="Subir seleção" title="Subir seleção" data-icon="up"></button><button id="layer-down" class="control" aria-label="Descer seleção" title="Descer seleção" data-icon="down"></button><button id="layer-settings" class="control" aria-label="Ações da seleção" title="Ações da seleção" data-icon="settings"></button></div>
    <div id="layer-tree" aria-label="Árvore de camadas"></div>
-   <div class="layer-appearance-controls">  <section class="feature-size-shell" aria-label="Tamanho temporário das feições" title="Amplia símbolos e textos visíveis sem alterar o mapa ou o KMZ. Recarregar restaura 100%.">
+   <div class="layer-appearance-controls">  <section class="feature-size-shell" aria-label="Tamanho temporário das feições" title="Amplia calungas e objetos e seus textos, sem alterar linhas ou áreas. Recarregar restaura 100%.">
    <div class="feature-size-heading"><label for="feature-size">Tamanho</label><button id="feature-size-reset" type="button" aria-label="Restaurar tamanho das feições" title="Voltar a 100%"><output id="feature-size-value" for="feature-size">100%</output></button></div>
    <div class="feature-size-controls"><button id="feature-size-less" type="button" class="control" aria-label="Diminuir feições" data-icon="minus"></button><input id="feature-size" type="range" min="50" max="300" step="10" value="100" aria-label="Tamanho das feições"><button id="feature-size-more" type="button" class="control" aria-label="Aumentar feições" data-icon="plus"></button></div>
-  </section><section class="feature-size-shell feature-opacity-shell" aria-label="Transparência temporária das feições" title="0% mantém a aparência original; 100% oculta as feições. Não altera o mapa-base ou o KMZ.">
+  </section><section class="feature-size-shell feature-opacity-shell" aria-label="Transparência temporária das feições" title="0% mantém a aparência original; 100% oculta somente linhas e áreas. Não altera o mapa-base ou o KMZ.">
  <div class="feature-size-heading"><label for="feature-opacity">Transparência</label><button id="feature-opacity-reset" type="button" aria-label="Restaurar transparência das feições" title="Voltar a 0%"><output id="feature-opacity-value" for="feature-opacity">0%</output></button></div>
- <div class="feature-size-controls"><button id="feature-opacity-less" type="button" class="control" aria-label="Diminuir transparência" data-icon="minus" disabled></button><input id="feature-opacity" type="range" min="0" max="100" step="5" value="0" aria-label="Transparência das feições"><button id="feature-opacity-more" type="button" class="control" aria-label="Aumentar transparência" data-icon="plus"></button></div>
+ <div class="feature-size-controls"><button id="feature-opacity-less" type="button" class="control" aria-label="Diminuir transparência" data-icon="minus" disabled></button><input id="feature-opacity" type="range" min="0" max="100" step="5" value="0" aria-label="Transparência de linhas e áreas"><button id="feature-opacity-more" type="button" class="control" aria-label="Aumentar transparência" data-icon="plus"></button></div>
 </section></div>
   </div>
   <div id="layer-resize" role="separator" tabindex="0" aria-label="Largura das camadas" aria-orientation="vertical"></div>

@@ -1,3 +1,11 @@
+> **Versao 0.9 — 29 OUT 2026:** candidata para apresentacao. Cfm compartilha apenas inimigos confirmados; hover mostra historico publico sucinto; D identifica alteracoes DIREx. Validacoes completas adiadas a pedido do usuario para a etapa anterior ao MVP 1.0.
+
+> **Calungas — 29 OUT:** Adição usa catálogo local de 497 ícones centrais e motor recuperado do portal do Exército. O nome é formado pela composição, sem campo de nome livre; por exemplo, `33º BIMec` e `2ª Bda L`. A descrição atual está em [Efeitos da DIREx](docs/EFEITOS-DIREX.md). Implementado e validado localmente; sem atualização do RPi.
+
+> **Fluxo DIREx atualizado — 28 OUT:** Editar abre a box Efeitos ao lado de Camadas. Efeitos são compartilhados pela célula, recebem dois checks e entram em vigor na aprovação final ou no GDH real programado. A proposta da chefia já leva o primeiro check. Esta regra substitui a efetivação manual separada do fluxo anterior. Consulte [Efeitos da DIREx](docs/EFEITOS-DIREX.md). Implementação local; sem commit/push e sem atualização do RPi nesta etapa.
+
+> **Acesso por partido — 28 OUT:** CPF aplicado às correspondências nominais confirmadas e nove tutores habilitados: 151 contas habilitadas no total. Azul recebe somente Azul; Vermelho, somente Vermelho; DIREx/tutores, visão geral. Consulta anterior ao fechamento está autorizada apenas para testes locais com `--allow-party-preview` em loopback. O serviço do RPi permanece sem esta atualização. Consulte [Cadastro e perfis](docs/PERFIS.md).
+
 > **Continuidade em outro sandbox:** leia [CONTINUIDADE-28-OUT-2026.md](docs/CONTINUIDADE-28-OUT-2026.md) para o estado da entrega, os testes e as pendências de publicação/implantação.
 
 > **Ampliação autorizada em 28 OUT, publicada em `bb4276f`:** Editar reúne fechamento manual e controle oficial por eventos, com aprovação e histórico. Espelho DIREx gerado localmente; publicação no Drive aguarda autorização e integração da fila. Consulte as decisões vigentes em [TESTE-RPI-1.0.md](docs/TESTE-RPI-1.0.md).

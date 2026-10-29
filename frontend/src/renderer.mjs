@@ -14,10 +14,11 @@ export function svg(tag, attrs={}, text) {
 }
 export function pixelSize(coord, metres, map) {return Math.max(3,Math.min(4096,metres/(40075016.686*Math.cos(coord[1]*Math.PI/180)/(256*2**map.getZoom()))));}
 export class Renderer {
-  constructor(map,root,overlay,{onAssetReady=()=>{}}={}){this.map=map;this.root=root;this.overlay=overlay;this.bounds=new Map();this.assetCache=new WeakMap();this.hostileCache=new WeakMap();this.onAssetReady=onAssetReady;}
+  constructor(map,root,overlay,{onAssetReady=()=>{}}={}){this.map=map;this.root=root;this.overlay=overlay;this.bounds=new Map();this.assetCache=new WeakMap();this.hostileCache=new WeakMap();this.frameCache=new WeakMap();this.onAssetReady=onAssetReady;}
   imageURL(asset,color){let cache=this.assetCache.get(asset);if(!cache||cache.color!==color){cache={color,url:asset.type==='svg'?svgURL(asset,color):asset.data};this.assetCache.set(asset,cache);}return cache.url;}
   displayImage(asset, hostile) {
     if(!hostile)return asset;
+    if(asset.hostile)return asset.hostile;
     let cached=this.hostileCache.get(asset);
     if(!cached){
       cached={asset:null,status:'pending'};this.hostileCache.set(asset,cached);
@@ -25,9 +26,12 @@ export class Renderer {
     }
     return cached.asset||asset;
   }
+  frameBox(asset){
+    if(!asset)return null;if(this.frameCache.has(asset))return this.frameCache.get(asset);this.frameCache.set(asset,null);const image=new Image();image.src=asset.type==='svg'?svgURL(asset):asset.data;image.onload=()=>{try{const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;const context=canvas.getContext('2d');context.drawImage(image,0,0);const data=context.getImageData(0,0,canvas.width,canvas.height).data;let left=canvas.width,top=canvas.height,right=0,bottom=0;for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){const i=(y*canvas.width+x)*4,r=data[i],g=data[i+1],b=data[i+2];if(data[i+3]>100&&Math.max(r,g,b)-Math.min(r,g,b)>50&&(b-r>35||r-g>35)){left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}}if(right>left&&bottom>top)this.frameCache.set(asset,{left:left/canvas.width,top:top/canvas.height,right:(right+1)/canvas.width,bottom:(bottom+1)/canvas.height});else this.frameCache.set(asset,false);this.onAssetReady();}catch{this.frameCache.set(asset,false);this.onAssetReady();}};image.onerror=()=>{this.frameCache.set(asset,false);this.onAssetReady();};return null;
+  }
   project=c=>{const p=this.map.latLngToContainerPoint([c[1],c[0]]);return {x:p.x,y:p.y};};
   unproject=p=>{const c=this.map.containerPointToLatLng([p.x,p.y]);return [c.lng,c.lat];};
-  render(scene,{observer,selection,editId,vertexMode,filter='',activeVertex,preview=[],cullOffscreen=false,featureScale=1,featureOpacity=1,spiderPositions=new Map()}){
+  render(scene,{observer,selection,editId,vertexMode,filter='',activeVertex,preview=[],cullOffscreen=false,featureScale=1,featureOpacity=1,editingIds=new Set(),spiderPositions=new Map()}){
     this.bounds.clear();this.root.replaceChildren();this.overlay.replaceChildren();
     const defs=svg('defs');this.root.append(defs);const viewport=this.map.getSize(),raised=[];
     const layers=orderedLayers(scene).filter(n=>visibleNode(scene,n));
@@ -35,16 +39,16 @@ export class Renderer {
     for(const layer of paintLayers(layers)) {
       const base=layer.source?presentation(layer.source,observer):null;
       const s={...layer.style,...(base&&!layer.style.custom?{color:base.color,fill:base.fill}: {})};
-      const group=svg('g',{'data-layer':layer.id,opacity:featureOpacity});this.root.append(group);
+      const group=svg('g',{'data-layer':layer.id,opacity:layer.type==='point'||editingIds.has(layer.officialId)?1:featureOpacity});this.root.append(group);
       for(const f of featuresByLayer.get(layer.id)||[]) {
         if(filter&&!`${f.name} ${layer.name}`.toLocaleLowerCase().includes(filter.toLocaleLowerCase()))continue;
         const selected=selection.get(f.id),points=[];
         const common={'data-fid':f.id,'data-official-id':layer.officialId,'data-hit':'feature',tabindex:0,role:'button','aria-label':f.name};
-        const title=()=>svg('title',{},f.name+(base?.estimated?' — Estimado pelo adversário':'')+' · rascunho local');
+        const title=()=>svg('title',{},f.name+(layer.publicHistory?.length?'\n'+layer.publicHistory.slice(-6).join('\n'):'')+(base?.estimated?' — Estimado pelo adversário':'')+' · rascunho local');
         if(layer.type==='point') {
           for(const v of f.vertices) {
             const anchor=this.project(v.coord),naturalBadge=this.project(f.badges[v.id]||v.coord),pointKey=f.id+'/'+v.id,spider=spiderPositions.get(pointKey),badge=spider||naturalBadge;
-            const pointTarget=spider?svg('g',{class:'spider-expanded',opacity:featureOpacity}):group;if(spider)raised.push(pointTarget);
+            const pointTarget=spider?svg('g',{class:'spider-expanded',opacity:1}):group;if(spider)raised.push(pointTarget);
             const imageAsset=s.symbol==='image'&&s.image?this.displayImage(s.image,s.symbolAffiliation==='vermelho'):null;
             const naturalWidth=s.sizeMode==='screen'?(s.screenSize??32)*s.size/6000:pixelSize(v.coord,s.size,this.map),baseWidth=(layer.kml&&!(s.symbol==='image'&&s.image)?Math.min(naturalWidth,12):naturalWidth)*featureScale,w=baseWidth*(spider?.scale??1),h=w/(s.symbol==='image'&&s.image?imageAsset.ratio:s.symbol==='circle'?1:72/70);
             const margin=Math.max(w,h)/2+32;if(cullOffscreen&&(w<=0||badge.x < -margin||badge.y < -margin||badge.x > viewport.x+margin||badge.y > viewport.y+margin))continue;
@@ -55,13 +59,13 @@ export class Renderer {
             const angle=(Number(s.rotation)+this.map.getBearing())*Math.PI/180;
             const corner=[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]].map(([x,y])=>({x:badge.x+x*Math.cos(angle)-y*Math.sin(angle),y:badge.y+x*Math.sin(angle)+y*Math.cos(angle)}));
             points.push(...corner,anchor);
-            if(s.symbol==='calunga') {
+            if(s.symbol==='calunga'||s.calunga) {
               const leader=svg('path',{d:`M${anchor.x},${anchor.y}L${badge.x},${badge.y}`,stroke:s.color,'stroke-width':1.5,opacity:s.opacity,fill:'none',...common,'data-hit':'whole','data-vid':v.id});pointTarget.append(leader);
               const hit=svg('path',{d:leader.getAttribute('d'),stroke:'transparent','stroke-width':14,fill:'none',...common,'data-hit':'whole','data-vid':v.id});pointTarget.append(hit);
               pointTarget.append(svg('circle',{cx:anchor.x,cy:anchor.y,r:12,fill:'transparent',...common,'data-hit':'whole','data-vid':v.id}));
               pointTarget.append(svg('circle',{cx:anchor.x,cy:anchor.y,r:4,fill:s.color,opacity:s.opacity,stroke:'#fff','stroke-width':1.5,...common,'data-hit':'whole','data-vid':v.id}));
             }
-            const holder=svg('g',{class:'point-symbol','data-point-key':pointKey,'data-origin-x':naturalBadge.x,'data-origin-y':naturalBadge.y,'data-point-width':baseWidth,'data-point-height':baseWidth/(s.symbol==='image'&&s.image?imageAsset.ratio:1),'data-point-opacity':s.opacity*featureOpacity,opacity:s.opacity,transform:`translate(${badge.x} ${badge.y}) rotate(${Number(s.rotation)+this.map.getBearing()})`,...common,'data-hit':s.symbol==='calunga'?'symbol':'feature','data-vid':v.id});
+            const holder=svg('g',{class:'point-symbol','data-point-key':pointKey,'data-origin-x':naturalBadge.x,'data-origin-y':naturalBadge.y,'data-point-width':baseWidth,'data-point-height':baseWidth/(s.symbol==='image'&&s.image?imageAsset.ratio:1),'data-point-opacity':s.opacity,opacity:s.opacity,transform:`translate(${badge.x} ${badge.y}) rotate(${Number(s.rotation)+this.map.getBearing()})`,...common,'data-hit':s.symbol==='calunga'||s.calunga?'symbol':'feature','data-vid':v.id});
             holder.append(title());
             if(s.symbol==='image'&&s.image){
               const image=svg('image',{'data-affiliation-frame':imageAsset.affiliation,href:this.imageURL(imageAsset,s.color),x:-w/2,y:-h/2,width:w,height:h,'pointer-events':'visiblePainted'});
@@ -74,7 +78,7 @@ export class Renderer {
               const source={id:f.id+'-'+v.id,party:layer.source?.party||observer,kind:layer.source?.kind||(observer==='direx'?'intervention':'position'),nature:s.nature,echelon:s.echelon};
               icon.innerHTML=symbolSVG(source,observer,{color:s.color,fill:base?.estimated?'#f3f3ee':s.fill});holder.append(icon);
             }
-            pointTarget.append(holder);this.conditionBadge(pointTarget,layer,badge.x,badge.y-h/2-15,featureScale);
+            pointTarget.append(holder);const frame=layer.officialState?.direxChanged||layer.officialState?.revision>0||layer.officialState?.damage||['neutralizado','bloqueado','destruido','recuperado','confirmado'].includes(layer.officialState?.condition)?this.frameBox(imageAsset):null;const fw=frame?w*(frame.right-frame.left):w,fh=frame?h*(frame.bottom-frame.top):h,fx=frame?badge.x-w/2+w*frame.right:badge.x+w/2,fy=frame?badge.y-h/2+h*frame.top:badge.y-h/2;if(!imageAsset||this.frameCache.get(imageAsset)!==null)this.conditionBadge(pointTarget,layer,fx+2,fy,featureScale,fw,fh);
             if(spider||(w>22&&f.vertices.length===1&&s.labelScale!==0))pointTarget.append(svg('text',{x:badge.x,y:badge.y+h/2+12*(spider?1:featureScale),'text-anchor':'middle','data-point-key':pointKey,class:'scene-label'+(spider?' spider-label':''),style:`font-size:${spider?Math.max(11,Math.min(16,10*(s.labelScale??1)*featureScale)):10*(s.labelScale??1)*featureScale}px;fill:${s.labelColor||'#162638'};opacity:${spider?1:s.labelOpacity??1}`},spider&&f.name.length>32?f.name.slice(0,31)+'…':f.name));
             if(selected) this.overlay.append(svg('circle',{cx:badge.x,cy:badge.y,r:Math.max(w,h)/2+5,fill:'none',stroke:'#f3c879','stroke-width':1.5,'stroke-dasharray':'3 3','pointer-events':'none'}));
             if(editId===f.id&&vertexMode==='move')this.handle(anchor,f.id,v.id,'vertex');
@@ -95,7 +99,7 @@ export class Renderer {
             if(s.arrows==='end'||s.arrows==='both')this.arrow(group,screen[0].at(-2),screen[0].at(-1),s);
             if(f.twist)this.twist(group,f,screen[0],s);
           }
-          if(screen[0]?.length){const p=screen[0][Math.floor(screen[0].length/2)];this.conditionBadge(group,layer,p.x,p.y-15,featureScale);}
+          if(screen[0]?.length){const p=screen[0][Math.floor(screen[0].length/2)];this.conditionBadge(group,layer,p.x,p.y-15,1);}
           if(editId===f.id){
             for(let r=0;r<rings.length;r++)for(let i=0;i<rings[r].length;i++) {
               const v=rings[r][i];this.handle(screen[r][i],f.id,v.id,'vertex',activeVertex===v.id);
@@ -127,12 +131,12 @@ export class Renderer {
     }
     if(preview.length)this.overlay.append(svg('path',{d:pathD(preview),fill:'none',stroke:'#bf822c','stroke-width':2,'stroke-dasharray':'6 4','pointer-events':'none'}));
   }
-  conditionBadge(parent,layer,x,y,scale=1){
-    const state=layer.officialState;if(!state||(!state.damage&&!['destruido','neutralizado'].includes(state.condition)))return;
-    const text=state.condition==='destruido'?'Destruído':state.condition==='neutralizado'?'Neutralizado':`Degrad ${state.damage}%`,size=Math.max(11,Math.min(18,12*scale)),width=text.length*size*.64+14;
-    const badge=svg('g',{'data-official-history':layer.officialId,'data-official-id':layer.officialId,tabindex:0,role:'button','aria-label':text+' · histórico do elemento',class:'official-condition'});
-    badge.append(svg('rect',{x:x-width/2,y:y-size,width,height:size+9,rx:3,fill:'#ffe144',stroke:'#111','stroke-width':2}),svg('text',{x,y:y+1,'text-anchor':'middle','font-size':size,'font-weight':800,fill:'#111','font-family':'Arial, sans-serif'},text));parent.append(badge);
+  conditionBadge(parent,layer,x,y,scale=1,w=90,h=50){
+    const state=layer.officialState;if(!state||(!state.direxChanged&&!state.revision&&!state.damage&&!['destruido','neutralizado','bloqueado','recuperado','confirmado'].includes(state.condition)))return;
+    const stateText={destruido:'Destr',neutralizado:'Ntz',bloqueado:'Blq',recuperado:'Rcp',confirmado:'Cfm'}[state.condition],labels=[];if(state.damage)labels.push([`(-${state.damage}%)`,y-h*.52]);if(state.direxChanged||state.revision>0)labels.push(['D',y+h*.3]);if(stateText)labels.push([stateText,y+h]);
+    for(const [text,top]of labels){const damage=text.startsWith('(-');const badge=svg('g',{'data-official-history':layer.officialId,'data-official-id':layer.officialId,tabindex:0,role:'button','aria-label':text,class:'official-condition'}),label=svg('svg',{x,y:top,width:w*(damage?.8:.6),height:h*(damage?.52:.42),viewBox:'0 0 100 40',overflow:'visible',preserveAspectRatio:'none'});label.append(svg('text',{x:2,y:31,'font-size':32,'font-weight':damage?800:400,fill:'#ffe144',stroke:'#000','stroke-width':damage?7:4,'paint-order':'stroke','stroke-linejoin':'round','font-family':'Arial, sans-serif',textLength:96,lengthAdjust:'spacingAndGlyphs'},text));badge.append(label);parent.append(badge);}
   }
+
   handle(p,fid,vid,hit,active=false){
     const h=svg('circle',{cx:p.x,cy:p.y,r:hit==='resize'?7:6,fill:active?'#f5b851':hit==='insert'?'#a8f0d0':'#fff',stroke:'#234460','stroke-width':2,'data-fid':fid,'data-vid':vid,'data-hit':hit,tabindex:0,role:'button','aria-label':hit==='resize'?'Redimensionar símbolo':hit==='insert'?'Adicionar vértice':'Editar vértice',class:'vertex-handle'});this.overlay.append(h);
   }

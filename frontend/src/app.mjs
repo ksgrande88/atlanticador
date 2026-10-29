@@ -1,3 +1,4 @@
+import './colour-picker.mjs';
 import { DEMO_FEATURES } from './demo.mjs';
 import { availableFeatures } from './model.mjs';
 import { clone, uid, vertex, verticesOf, initialScene, History, newLayer, addFeature, children, nodeIdsBelow, orderedLayers, visibleNode, writable, safeName, deleteVertex, deletePoint, translateFeature, moveNode, stepNode, groupNodes, toGeoJSON, styleDefaults } from './scene.mjs';

@@ -49,3 +49,15 @@ test('KMZ conserva condição oficial e selo independente, sem deslocar a tropa'
  assert(kml.includes('name="atl_revision"><value>2'));assert(kml.includes('name="atl_status_overlay"'));
  assert(kml.includes('<href>files/damage-20.png</href>'));assert(!kml.includes('-40,-20'));
 });
+
+ test('transparency affects lines and areas; size affects point symbols only',()=>{
+ const scene=fixture();scene.nodes.find(n=>n.id==='off').visible=true;
+ const kml=snapshotKML(scene,new Map(),{featureScale:3,opacity:0});
+ const point=kml.match(/<Placemark><name>A &lt; B<\/name>[\s\S]*?<\/Placemark>/)[0];
+ assert(point.includes('<IconStyle><color>ff563412</color><scale>3.75</scale>'));
+ assert(point.includes('<LabelStyle><color>ff382616</color><scale>3</scale>'));
+ const line=kml.match(/<Placemark><name><\/name>[\s\S]*?<LineString>[\s\S]*?<\/Placemark>/)[0];
+ assert(line.includes('<LineStyle><color>00382616</color>'));
+ assert(line.includes('<LabelStyle><color>00382616</color><scale>1</scale>'));
+ assert(kml.includes('<PolyStyle><color>00382616</color>'));
+ });

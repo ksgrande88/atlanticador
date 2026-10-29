@@ -1,3 +1,4 @@
+import {installEffectsPanel} from './effects-panel.mjs';
 // Event proposals never mutate the map directly. Only effective server snapshots do.
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 const append=(parent,...nodes)=>{parent.append(...nodes);return parent;};
@@ -11,7 +12,7 @@ const condition=element=>element.condition==='destruido'?'Destruído':element.co
 const statusLabels={proposto:'Proposto',em_aprovacao:'Em aprovação',efetivado:'Efetivado',rejeitado:'Rejeitado'};
 const stageLabels={proposta:'Preparação da proposta',celula:'Revisão da célula',direx:'Aprovação final DIREx',efetivacao:'Aprovado · aguardando efetivação',encerrado:'Encerrado'};
 
-export function installSituationUI({session,refreshSources,focusElement,onActor=()=>{}}) {
+export function installSituationUI({session,refreshSources,focusElement,onActor=()=>{},map,onMapMode=()=>{},onWorkspace=()=>{},onPreview=()=>{}}) {
   const trigger=document.getElementById('edit-situation'),menu=el('div',null,'export-tools situation-menu'),dialog=el('dialog',null,'situation-dialog metal');
   menu.id='situation-menu';menu.hidden=true;menu.setAttribute('role','menu');menu.setAttribute('aria-label','Editar');dialog.id='situation-dialog';dialog.setAttribute('aria-label','Controle da situação do jogo');document.body.append(menu,dialog);
   let state=null,catalog=[],items=[],view='status',busy=false,currentEvent=null,detailIdentity=null;
@@ -39,8 +40,8 @@ export function installSituationUI({session,refreshSources,focusElement,onActor=
     if(view==='status')renderStatus();else if(view==='new')renderForm(currentEvent);else if(view==='events')renderEvents();else if(view==='history')renderHistory();else renderAdministration();
   }
   function renderStatus(){
-    const parent=heading('Situação oficial');detailList(parent,[['Estado',state.closed?'Fontes fechadas · situação controlada por eventos':'Fontes abertas · sincronização normal dos KMZ'],['Sua função',state.functions[state.actor.function]],['Célula',state.actor.cell||'—']]);
-    parent.append(el('p','Somente eventos efetivados alteram a situação. Propostas e aprovações preservam o estado atual.'));
+    const parent=heading('Situação oficial');detailList(parent,[['Estado',state.closed?'Fontes fechadas · situação controlada por efeitos':'Fontes abertas · sincronização normal dos KMZ'],['Sua função',state.functions[state.actor.function]],['Célula',state.actor.cell||'—']]);
+    parent.append(el('p','Somente efeitos efetivados alteram a situação. Propostas e aprovações preservam o estado atual.'));
     if(!state.closed){
       parent.append(el('p','O fechamento congela as três fontes desta instalação e preserva cópias de segurança. Não é revertido pela interface. O espelho no Drive ficará pendente até configurarmos a autorização de escrita.','situation-warning'));
       if(state.can_direct){
@@ -52,7 +53,7 @@ export function installSituationUI({session,refreshSources,focusElement,onActor=
           state=await request('freeze',{expected_versions:Object.fromEntries(snapshots.map(s=>[s.id,s.version]))});await refreshSources();await load();renderStatus();
         }));freeze.disabled=true;confirm.oninput=()=>freeze.disabled=confirm.value!=='FECHAR';parent.append(freeze);
       }else parent.append(el('p','O fechamento será realizado pelo SCh ou Ch DIREx.'));
-    }else controls(parent,button('Novo evento',()=>{currentEvent=null;show('new');}),button('Propostas e decisões',()=>show('events')),button('Histórico por elemento',()=>show('history')));
+    }else controls(parent,button('Abrir efeitos',()=>{dialog.close();effects.open();}),button('Histórico por elemento',()=>show('history')));
     controls(parent,button('Atualizar',()=>show('status')));
   }
   function renderForm(previous=null){
@@ -127,7 +128,7 @@ export function installSituationUI({session,refreshSources,focusElement,onActor=
   async function openHistory(identity){
     open();heading('Histórico do elemento');await run(async()=>{
       await load();const element=catalog.find(e=>e.id===identity);if(!element)throw Error('Elemento não disponível para esta conta.');
-      const events=(await request('events?element='+encodeURIComponent(identity))).events,parent=heading(element.name);
+      const previous=(await request('events?element='+encodeURIComponent(identity))).events;const current=(await request('effects')).effects.filter(e=>e.status==='efetivado'&&((e.operations||[]).some(o=>o.element_id===identity)||(e.additions||[]).some(a=>a.id===identity)));const events=[...previous,...current.map(e=>({...e,effects:[...(e.operations||[]),...(e.additions||[]).filter(a=>a.id===identity).map(a=>({element_id:a.id,name:a.name,source:a.source,action:'adicionar',before:{condition:'operacional',damage:0},result:{condition:'operacional',damage:0}}))],history:null}))],parent=heading(element.name);
       detailList(parent,[['Fonte',element.source],['Camada',element.path],['Condição atual',condition(element)],['Degradação',element.damage+'%'],['Coordenadas GEO',element.anchor[1]+', '+element.anchor[0]]]);
       controls(parent,button('Localizar no mapa',()=>{dialog.close();focusElement(element);}),button('Buscar outro elemento',renderHistory));
       if(!events.length)parent.append(el('p','Sem eventos registrados para este elemento.'));
@@ -144,6 +145,22 @@ export function installSituationUI({session,refreshSources,focusElement,onActor=
       const update=()=>{const person=data.roles.find(p=>p.login===people.value);functions.value=person.function;cell.value=person.cell;};people.onchange=update;update();
       append(roleHost,field('Integrante DIREx',people),field('Função',functions),field('Célula',cell),button('Salvar atribuição',()=>run(async()=>{await request('roles',{login:people.value,function:functions.value,cell:cell.value});await load();renderAdministration();message.textContent='Atribuição registrada.';})));
     }).catch(error);
+    const directoryHost=el('section',null,'situation-card');parent.append(directoryHost);
+    request('profiles').then(({profiles})=>{
+      append(directoryHost,el('h3','Cadastro de usuários'),el('p',`${profiles.length} pessoas · partido e função separados. Novas contas sem credencial permanecem bloqueadas.`));
+      const search=input('search');search.placeholder='Buscar nome, partido, estrutura ou função';
+      const results=el('div',null,'situation-profile-results');
+      const labels={azul:'Azul',vermelho:'Vermelho',direx:'DIREx',tutor:'Tutor',adjunto:'Adjunto',chefe:'Chefe',comandante:'Comandante',leitor:'Consulta / a definir'};
+      const render=()=>{results.replaceChildren();const query=search.value.toLocaleLowerCase();
+        for(const person of profiles){const memberships=person.assignments||[];
+          if(query&&!JSON.stringify([person.name,person.login,person.party,memberships]).toLocaleLowerCase().includes(query))continue;
+          const row=el('details'),title=el('summary',`${person.rank} ${person.name} · ${labels[person.party]||'Vínculo a confirmar'} · ${labels[person.role]||person.role} · ${person.enabled&&person.credential_ready?'Conta habilitada':'Conta bloqueada'}`);
+          row.append(title,el('p',`Login: ${person.login}`));
+          for(const member of memberships)row.append(el('p',`${labels[member.party]||member.party} · ${member.structure} · ${member.section} · ${member.title} (${labels[member.role]||member.role})`));
+          results.append(row);
+        }
+      };search.oninput=render;append(directoryHost,field('Pesquisar cadastro',search),results);render();
+    }).catch(error);
     parent.append(el('h3','Espelho KMZ DIREx · fila de publicação'),el('p','Autorização de escrita no Drive ainda não configurada. As versões abaixo aguardam publicação; baixar um arquivo não confirma sua atualização no Drive.','situation-warning'));
     if(!state.publications.length)parent.append(el('p','Nenhum espelho oficial gerado.'));
     for(const job of state.publications){const card=el('section',null,'situation-card'),link=el('a','Baixar espelho KMZ');link.href='/api/control/publication/'+job.id;link.download='KMZ-DIREx-'+job.id+'.kmz';append(card,el('strong',`Versão ${job.id} · ${job.status}`),el('p',time(job.created_at)),el('p',job.details),link);parent.append(card);}
@@ -153,5 +170,7 @@ export function installSituationUI({session,refreshSources,focusElement,onActor=
   trigger.onclick=()=>{const openMenu=menu.hidden;closeMenu();if(!openMenu)return;const box=trigger.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(innerWidth-240,box.left))+'px';menu.style.top=box.bottom+6+'px';menu.hidden=false;trigger.setAttribute('aria-expanded','true');menu.querySelector('button').focus();};
   document.addEventListener('pointerdown',event=>{if(!event.target.closest('#situation-menu')&&!event.target.closest('#edit-situation'))closeMenu();});
   document.addEventListener('keydown',event=>{if(event.key==='Escape')closeMenu();});
-  refresh();return {refresh,openHistory};
+  const effects=installEffectsPanel({session,map,onMapMode,onWorkspace,onPreview,refreshSources,openUtility:show});
+  const originalRefresh=refresh;
+  refresh();return {refresh:async()=>{await originalRefresh();await effects.refresh();},openHistory};
 }

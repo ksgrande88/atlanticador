@@ -1,3 +1,11 @@
+> **Versao 0.9 — 29 OUT 2026:** candidata para apresentacao. Cfm compartilha apenas inimigos confirmados; hover mostra historico publico sucinto; D identifica alteracoes DIREx. Validacoes completas adiadas a pedido do usuario para a etapa anterior ao MVP 1.0.
+
+> **Calungas — 29 OUT:** Adição usa catálogo local de 497 ícones centrais e motor recuperado do portal do Exército. O nome é formado pela composição, sem campo de nome livre; por exemplo, `33º BIMec` e `2ª Bda L`. A descrição atual está em [Efeitos da DIREx](EFEITOS-DIREX.md). Implementado e validado localmente; sem atualização do RPi.
+
+> **Fluxo DIREx atualizado — 28 OUT:** Editar abre a box Efeitos ao lado de Camadas. Efeitos são compartilhados pela célula, recebem dois checks e entram em vigor na aprovação final ou no GDH real programado. A proposta da chefia já leva o primeiro check. Esta regra substitui a efetivação manual separada do fluxo anterior. Consulte [Efeitos da DIREx](EFEITOS-DIREX.md). Implementação local; sem commit/push e sem atualização do RPi nesta etapa.
+
+> **Acesso por partido — 28 OUT:** CPF aplicado às correspondências nominais confirmadas e nove tutores habilitados: 151 contas habilitadas no total. Azul recebe somente Azul; Vermelho, somente Vermelho; DIREx/tutores, visão geral. Consulta anterior ao fechamento está autorizada apenas para testes locais com `--allow-party-preview` em loopback. O serviço do RPi permanece sem esta atualização. Consulte [Cadastro e perfis](PERFIS.md).
+
 # ATLANTICADOR — referência de decisões e operação
 
 Consolidado em 28 OUT 2026. Este arquivo reúne as decisões vigentes, seus fundamentos e as instruções necessárias para continuar o projeto. É a referência de estado atual; não é um histórico de alterações. Para abrir um novo sandbox, ler também [a passagem detalhada de 28 OUT](CONTINUIDADE-28-OUT-2026.md), que mapeia arquivos, testes, limitações e próximos passos. Atualizá-lo quando uma decisão mudar, preservando a justificativa e distinguindo implementação, teste local e confirmação no Raspberry.
@@ -193,8 +201,8 @@ UTM/GEO escolhe a referência. Grades On/Off/Auto controla as linhas: On as mant
 
 Os dois controles ficam lado a lado no rodapé de Camadas e afetam somente a apresentação:
 
-- Tamanho: 50–300% para símbolos e textos, incluindo texto dentro das imagens. Passos de 10%; clicar no valor restaura 100%. Não amplia áreas geográficas nem larguras de linhas.
-- Transparência: 0% mantém a aparência original; 100% oculta as feições. Passos de 5%; clicar no valor restaura 0%. Respeitar opacidades da fonte; mapa-base e grade não são afetados.
+- Tamanho: 50–300% para calungas e objetos e seus textos, incluindo texto dentro das imagens. Passos de 10%; clicar no valor restaura 100%. Não amplia áreas geográficas nem larguras de linhas.
+- Transparência: 0% mantém a aparência original; 100% oculta somente linhas e áreas. Calungas e objetos permanecem visíveis, clicáveis e disponíveis na lista de coordenadas. A mesma separação vale para o KMZ exportado. Passos de 5%; clicar no valor restaura 0%. Respeitar opacidades da fonte; mapa-base e grade não são afetados.
 
 Ambos voltam ao padrão ao recarregar. São recursos temporários de leitura, independentes de zoom e da edição de dados.
 

@@ -32,3 +32,7 @@ Thumbs.db
 
 # Generated browser screenshots and local verification artifacts
 output/
+
+# Private personnel source documents (not runtime assets)
+/docs/*.pdf
+/docs/funcoes azuver completo/

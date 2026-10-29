@@ -87,6 +87,17 @@ try{
  const labels=nodes.map(n=>n.textContent),angles=axis=>[...new Set(labels.filter(t=>axis.test(t)).map(t=>{const m=t.match(/(\d+)°(\d+)′/);return Number(m[1])*60+Number(m[2]);}))].sort((a,b)=>a-b);
  const longitude=angles(/[WE]$/),latitude=angles(/[NS]$/);return [longitude[1]-longitude[0],latitude[1]-latitude[0]];
  });assert.equal(axisIntervals[0],axisIntervals[1]);assert(axisIntervals[0]>0);assert(await page.locator('.footer-grade-label').textContent()==='Grades');assert(await page.locator('#coordinates').evaluate(n=>parseFloat(getComputedStyle(n).fontSize)>=12));pass('grade geográfica com o mesmo intervalo nos dois eixos e rodapé identificado com letras maiores');
+ const mixed=await page.evaluate(async()=>{
+  const {Renderer}=await import('/src/renderer.mjs');
+  const root=document.createElementNS('http://www.w3.org/2000/svg','svg'),overlay=root.cloneNode();
+  const map={getSize:()=>({x:1000,y:1000}),getZoom:()=>7,getBearing:()=>0,latLngToContainerPoint:([y,x])=>({x:x*10+500,y:y*10+500})};
+  const renderer=new Renderer(map,root,overlay),style={custom:true,symbol:'circle',sizeMode:'screen',screenSize:32,size:6000,opacity:1,color:'#123456',fill:'#ffffff',fillOpacity:.5,width:3};
+  const scene={nodes:['point','line','area'].map(type=>({id:type,type,parent:null,visible:true,order:0,style:{...style}})),features:['point','line','area'].map(type=>({id:type,layerId:type,name:type,badges:{},vertices:[{id:'a',coord:[0,0]},{id:'b',coord:[1,1]},{id:'c',coord:[0,1]}]}))};
+  const draw=(scale,opacity)=>renderer.render(scene,{observer:'direx',selection:new Map(),featureScale:scale,featureOpacity:opacity});
+  draw(1,1);const before=root.querySelector('[data-layer=line] path').getAttribute('d');
+  draw(3,0);
+  return {opacities:['point','line','area'].map(type=>root.querySelector('[data-layer='+type+']').getAttribute('opacity')),radius:Number(root.querySelector('.point-symbol circle').getAttribute('r')),path:root.querySelector('[data-layer=line] path').getAttribute('d')===before,width:root.querySelector('[data-layer=line] path').getAttribute('stroke-width')};
+ });assert.deepEqual(mixed,{opacities:['1','0','0'],radius:48,path:true,width:'3'});pass('mixed scene: size changes points only; transparency hides lines and areas only');
  const baselineScene=await page.evaluate(()=>window.atlanticador.getState()),baselineZoom=await page.evaluate(()=>window.atlanticador.getZoom());
  const imageWidth=Number(await page.locator('#vector-scene image').first().getAttribute('width')),labelSize=await page.locator('#vector-scene .scene-label').first().evaluate(n=>parseFloat(n.style.fontSize));
  await page.locator('#feature-size').focus();await page.keyboard.press('End');await page.waitForTimeout(100);
@@ -98,7 +109,7 @@ try{
  assert(Math.abs(sizeBox.y-opacityBox.y)<1);assert(opacityBox.x>sizeBox.x);assert(sizeBox.y>panelBox.y+panelBox.height-100);assert(sizeBox.y+sizeBox.height<panelBox.y+panelBox.height);
  await page.locator('#feature-opacity').focus();await page.keyboard.press('End');await page.keyboard.press('ArrowLeft');assert(Math.abs(await page.evaluate(()=>window.atlanticador.getFeatureOpacity())-.05)<.0001);
  for(let i=0;i<9;i++)await page.keyboard.press('ArrowLeft');await page.waitForTimeout(100);
- assert.equal(await page.evaluate(()=>window.atlanticador.getFeatureOpacity()),.5);assert(await page.locator('#vector-scene > g[data-layer]').evaluateAll(nodes=>nodes.every(n=>n.getAttribute('opacity')==='0.5')));assert.equal(await page.locator('.map-grid').evaluate(n=>getComputedStyle(n).opacity),'1');
+ assert.equal(await page.evaluate(()=>window.atlanticador.getFeatureOpacity()),.5);assert(await page.locator('#vector-scene > g[data-layer]').evaluateAll(nodes=>nodes.every(n=>n.getAttribute('opacity')==='1')));assert.equal(await page.locator('.map-grid').evaluate(n=>getComputedStyle(n).opacity),'1');
  assert.deepEqual(await page.evaluate(()=>window.atlanticador.getState()),baselineScene);await page.locator('#feature-opacity-reset').click();assert.equal(await page.evaluate(()=>window.atlanticador.getFeatureOpacity()),1);pass('tamanho e transparência lado a lado no rodapé de Camadas, sem mudar o KMZ ou o mapa-base');
 
  await page.locator('#feature-size').focus();await page.keyboard.press('End');await page.reload();await page.waitForFunction(()=>window.atlanticador?.getState().features.length===2);assert.equal(await page.evaluate(()=>window.atlanticador.getFeatureScale()),1);assert.equal(await page.evaluate(()=>window.atlanticador.getFeatureOpacity()),1);await page.selectOption('#basemap','none');pass('recarregar restaura 100% sem gravar a ampliação');

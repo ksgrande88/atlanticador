@@ -108,7 +108,7 @@ export async function kmzExport(scene,{selection=null,featureScale=1,opacity=1,s
     if(s.image){
       href=s.image.type==='svg'?svgURL(s.image,s.color):s.image.data;
       if(!href.startsWith('data:'))href=await blobData(await resource(href,signal));
-      if(s.symbolAffiliation==='vermelho'){const converted=await hostileSymbol({type:'png',data:href});if(converted)href=converted.data;}
+      if(s.symbolAffiliation==='vermelho'){const converted=s.image.hostile||await hostileSymbol({type:'png',data:href});if(converted)href=converted.type==='svg'?svgURL(converted,s.color):converted.data;}
     }else if(s.symbol==='circle'){
       const color=layer.kml?'none':s.color||'#ffffff',stroke=layer.kml?'#314c65':'#ffffff';
       href='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="32" r="29" fill="${color}" stroke="${stroke}" stroke-width="3"/></svg>`);
@@ -117,7 +117,7 @@ export async function kmzExport(scene,{selection=null,featureScale=1,opacity=1,s
     const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!png)throw Error('Falha ao incorporar um símbolo.');
     const path=`files/symbol-${cache.size+1}.png`;entries[path]=new Uint8Array(await png.arrayBuffer());cache.set(key,path);icons.set(layer.id,path);
   }
-  const statusIcons=new Map();for(const layer of subset.nodes){const state=layer.officialState,key=state?.condition==='destruido'?'destroyed':state?.condition==='neutralizado'?'neutralized':state?.damage?`damage-${state.damage}`:null;if(!key||statusIcons.has(key))continue;check(signal);const response=await fetch(`/assets/status/${key}.png`,{signal});if(!response.ok)throw Error('Selo de condição indisponível.');const path=`files/${key}.png`;entries[path]=new Uint8Array(await response.arrayBuffer());statusIcons.set(key,path);}
+  const statusIcons=new Map();for(const layer of subset.nodes){const state=layer.officialState,key=state?.condition==='destruido'?'destroyed':state?.condition==='neutralizado'?'neutralized':state?.condition==='bloqueado'?'blocked':state?.damage?`damage-${state.damage}`:null;if(!key||statusIcons.has(key))continue;check(signal);const response=await fetch(`/assets/status/${key}.png`,{signal});if(!response.ok)throw Error('Selo de condição indisponível.');const path=`files/${key}.png`;entries[path]=new Uint8Array(await response.arrayBuffer());statusIcons.set(key,path);}
   check(signal);progress('Organizando as camadas do KMZ…');entries['doc.kml']=fflate.strToU8(snapshotKML(subset,icons,{featureScale,opacity,statusIcons}));
   return new Blob([fflate.zipSync(entries,{level:6})],{type:'application/vnd.google-earth.kmz'});
 }

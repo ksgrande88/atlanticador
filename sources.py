@@ -97,6 +97,7 @@ class SourceStore:
         self.stop = threading.Event()
         self.states = {}
         self.official = None
+        self.preview_indexes = {}
         self.worker = None
         self.icon_indexes = {}
         self.icon_locks = {}
@@ -133,7 +134,15 @@ class SourceStore:
             if not state or not state.get('version'):
                 return None
             path = self.cache / f"{key}-{state['version']}.kmz"
-            return (path.read_bytes(), state['version']) if path.exists() else None
+            if not path.exists():return None
+            if not self.official:return path.read_bytes(),state['version']
+            cached=self.preview_indexes.get(key)
+            if not cached or cached[0]!=state['version']:
+                from official_kmz import index_baseline
+                indexed,rows=index_baseline(path.read_bytes(),key)
+                fields=('id','source','name','path','kind','anchor','revision','damage','condition')
+                cached=(state['version'],indexed,[{k:r[k] for k in fields} for r in rows]);self.preview_indexes[key]=cached
+            return cached[1],cached[0]
 
     def icon_manifest(self, key):
         """Return only supported image references present in this authorized KMZ snapshot."""

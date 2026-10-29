@@ -8,6 +8,8 @@ import math
 import sqlite3
 import threading
 import uuid
+from effect_workflow import EffectWorkflow
+from profiles import party_of, public_profile, FUNCTION_ROLES
 from function_roles import FUNCTIONS, initial_assignment
 from official_kmz import index_baseline, build_snapshots
 
@@ -18,7 +20,7 @@ FINAL=('sch_direx','ch_direx')
 class SituationError(Exception):
     def __init__(self,message,status=400,**details):super().__init__(message);self.status=status;self.details=details
 
-class Situation:
+class Situation(EffectWorkflow):
     def __init__(self,directory,asset_directory,accounts):
         self.directory=Path(directory);self.directory.mkdir(parents=True,exist_ok=True)
         self.path=self.directory/'situation.sqlite3';self.assets=Path(asset_directory);self.accounts=accounts;self.lock=threading.RLock()
@@ -35,6 +37,7 @@ class Situation:
              CREATE TABLE IF NOT EXISTS triggers(id TEXT PRIMARY KEY,name TEXT NOT NULL);
              CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON audit BEGIN SELECT RAISE(ABORT,'Histórico imutável'); END;
              CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON audit BEGIN SELECT RAISE(ABORT,'Histórico imutável'); END;''')
+            self.init_effects(db)
             for account in self.accounts().values():
                 assignment=initial_assignment(account);db.execute('INSERT OR IGNORE INTO roles VALUES(?,?,?)',(account['login'],assignment['function'],assignment['cell']))
             for name in ('Problema Militar Simulado nº 1','Confronto do dia X','Fogos de artilharia inimiga','Atuação de Op Esp'):
@@ -58,7 +61,8 @@ class Situation:
 
     def actor(self,db,user):
         role=db.execute('SELECT function,cell FROM roles WHERE login=?',(user['login'],)).fetchone()
-        return {**{k:user.get(k,'') for k in ('login','name','rank','role')},**(dict(role) if role and user.get('role')=='direx' else {'function':'leitor','cell':''})}
+        assignment = dict(role) if role and party_of(user)=='direx' else {'function':'leitor','cell':''}
+        return {**public_profile(user), **assignment, 'role': FUNCTION_ROLES.get(assignment['function'], 'leitor') if party_of(user)=='direx' else public_profile(user)['role']}
 
     @staticmethod
     def log(db,actor,action,event_id=None,**payload):
@@ -72,8 +76,8 @@ class Situation:
         with self.transaction() as db:
             actor=self.actor(db,user);closed=self.closed_in(db)
             return {'closed':closed,'actor':actor,'functions':FUNCTIONS,'can_propose':actor['function']!='leitor','can_direct':actor['function'] in FINAL,
-                'triggers':[dict(r) for r in db.execute('SELECT * FROM triggers ORDER BY name')] if user['role'] in ('direx','tutor') else [],
-                'publications':[dict(r) for r in db.execute('SELECT * FROM publications ORDER BY id DESC LIMIT 20')] if user['role'] in ('direx','tutor') else []}
+                'triggers':[dict(r) for r in db.execute('SELECT * FROM triggers ORDER BY name')] if party_of(user) in ('direx','tutor') else [],
+                'publications':[dict(r) for r in db.execute('SELECT * FROM publications ORDER BY id DESC LIMIT 20')] if party_of(user) in ('direx','tutor') else []}
 
     def roles(self,user,body=None):
         with self.transaction() as db:
@@ -81,25 +85,35 @@ class Situation:
             if body is not None:
                 login=body.get('login');function=body.get('function');cell=body.get('cell','')
                 account=self.accounts().get(login)
-                if not account or account['role']!='direx' or function not in FUNCTIONS or not isinstance(cell,str) or len(cell)>100:raise SituationError('Atribuição funcional inválida.')
+                if not account or party_of(account)!='direx' or function not in FUNCTIONS or not isinstance(cell,str) or len(cell)>100:raise SituationError('Atribuição funcional inválida.')
                 if function in ('adjunto','chefe_celula') and not cell.strip():raise SituationError('Informe a célula.')
                 previous=db.execute('SELECT * FROM roles WHERE login=?',(login,)).fetchone()
                 db.execute('INSERT OR REPLACE INTO roles VALUES(?,?,?)',(login,function,cell.strip()))
                 if not db.execute("SELECT 1 FROM roles WHERE function IN ('sch_direx','ch_direx')").fetchone():raise SituationError('Mantenha ao menos uma função de direção configurada.')
                 self.log(db,actor,'atribuir_funcao',previous=dict(previous) if previous else None,result=body)
             people=self.accounts()
-            return [{**{k:people[r['login']][k] for k in ('login','name','rank','role')},'function':r['function'],'cell':r['cell']} for r in db.execute('SELECT * FROM roles') if r['login'] in people]
+            return [self.actor(db,people[r['login']]) for r in db.execute('SELECT * FROM roles') if r['login'] in people]
 
     def add_trigger(self,user,name):
         with self.transaction() as db:
             actor=self.actor(db,user)
             if actor['function']=='leitor':raise SituationError('Sem função para cadastrar modelos.',403)
             if not isinstance(name,str) or not name.strip() or len(name)>160:raise SituationError('Nome de modelo inválido.')
+            normalized_name=''.join(name.strip().casefold().split())
+            existing=next((row['id'] for row in db.execute('SELECT * FROM triggers') if ''.join(row['name'].casefold().split())==normalized_name),None)
+            if existing:return existing
             identity=uuid.uuid4().hex;db.execute('INSERT INTO triggers VALUES(?,?)',(identity,name.strip()));self.log(db,actor,'criar_modelo',name=name.strip());return identity
 
-    def freeze(self,user,snapshots,expected_versions):
+    def freeze(self,user,snapshots,expected_versions,initial_effect=None):
         with self.transaction() as db:
-            actor=self.actor(db,user);self.require_final(actor)
+            actor=self.actor(db,user)
+            if initial_effect is None:self.require_final(actor)
+            else:
+                row=db.execute('SELECT body FROM effect_records WHERE id=?',(initial_effect['id'],)).fetchone()
+                if not row:raise SituationError('Efeito desconhecido.',404)
+                effect=json.loads(row[0]);self.effect_permission(db,user,effect,True)
+                if actor['function'] not in ('adjunto','chefe_celula') or effect['status'] not in ('rascunho','devolvido'):raise SituationError('Sem permissão para enviar este efeito.',403)
+                if effect['revision']!=initial_effect['revision']:raise SituationError('O efeito mudou; recarregue.',409)
             if self.closed_in(db):raise SituationError('O fechamento já foi realizado.',409)
             if set(snapshots)!={'azul','vermelho','direx'}:raise SituationError('Aguarde as três fontes válidas.')
             if expected_versions!={key:hashlib.sha256(data).hexdigest() for key,data in snapshots.items()}:raise SituationError('As fontes mudaram. Confira as versões antes do fechamento.',409)
@@ -109,6 +123,7 @@ class Situation:
                 db.execute('INSERT INTO baselines VALUES(?,?)',(source,baseline))
                 for record in records:db.execute('INSERT INTO elements VALUES(?,?)',(record['id'],dump(record)));states.update({r['id']:r for r in records})
                 self._backup(data,source,'fechamento-original')
+            if initial_effect is not None:self.effect_validate(db,effect)
             self._publish(db,baselines,states)
             db.execute("INSERT INTO meta VALUES('closed',?)",(dump({'at':now(),'actor':actor,'versions':expected_versions}),))
             self.log(db,actor,'fechar_situacao',versions=expected_versions)
@@ -119,7 +134,7 @@ class Situation:
         version=hashlib.sha256(data).hexdigest();path=directory/f'{datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")}-{kind}-{source}-{version[:12]}.kmz';path.write_bytes(data)
 
     def _publish(self,db,baselines,states):
-        for source,data in build_snapshots(baselines,states,self.assets).items():
+        for source,data in build_snapshots(baselines,states,self.assets,[json.loads(r[0]) for r in db.execute('SELECT body FROM effect_records')]).items():
             version=hashlib.sha256(data).hexdigest();old=db.execute('SELECT version FROM current WHERE source=?',(source,)).fetchone()
             if old and old['version']==version:continue
             db.execute('INSERT OR IGNORE INTO snapshots VALUES(?,?,?,?)',(version,source,data,now()));db.execute('INSERT OR REPLACE INTO current VALUES(?,?)',(source,version))
@@ -138,7 +153,7 @@ class Situation:
     def catalog(self,user):
         with self.transaction() as db:
             rows=[json.loads(r['body']) for r in db.execute('SELECT body FROM elements')]
-            if user['role'] in ('azul','vermelho'):rows=[r for r in rows if r['source']==user['role']]
+            if party_of(user) in ('azul','vermelho'):rows=[r for r in rows if r['source']==party_of(user)]
             return [{k:r[k] for k in ('id','source','name','path','kind','anchor','revision','damage','condition')} for r in rows]
 
     @staticmethod
@@ -164,10 +179,10 @@ class Situation:
             seen.add(identity)
             if effect.get('expected_revision')!=element['revision']:raise SituationError('A condição do elemento mudou. Revise a proposta.',409,element=identity)
             action=effect.get('action')
-            if action not in ('mover','degradar','destruir','neutralizar','recuperar'):raise SituationError('Ação inválida.')
-            if element['condition']=='destruido' and action!='recuperar':raise SituationError('Elemento destruído exige evento de recuperação antes de outra alteração.',409,element=identity)
-            if action=='mover' and element['condition']=='neutralizado':raise SituationError('Elemento neutralizado não pode mover ou empregar meios.',409,element=identity)
-            target={k:element[k] for k in ('damage','condition','anchor')}
+            if action not in ('mover','degradar','destruir','neutralizar','bloquear','recuperar','restaurar','confirmar'):raise SituationError('Ação inválida.')
+            if element['condition']=='destruido':raise SituationError('Elemento destruído não pode ser recuperado ou alterado.',409,element=identity)
+            if action=='mover' and element['condition'] in ('neutralizado','bloqueado'):raise SituationError('Elemento neutralizado não pode mover ou empregar meios.',409,element=identity)
+            target={k:element[k] for k in ('damage','condition','anchor')};target['confirmed']=element.get('confirmed',False)
             if action=='mover':
                 dest=effect.get('destination')
                 if not isinstance(dest,list) or len(dest)!=2 or any(isinstance(v,bool) or not isinstance(v,(int,float)) or not math.isfinite(v) for v in dest) or not -180<=dest[0]<=180 or not -90<=dest[1]<=90:raise SituationError('Destino geográfico inválido.')
@@ -178,13 +193,17 @@ class Situation:
                 delta=effect.get('amount')
                 if type(delta) is not int or not 1<=delta<=100:raise SituationError('Degradação adicional deve ser inteira de 1 a 100%.')
                 target['damage']=min(100,element['damage']+delta)
-                if target['condition']!='neutralizado':target['condition']='degradado'
-            elif action=='destruir':target.update(condition='destruido',damage=100)
-            elif action=='neutralizar':target['condition']='neutralizado'
+                if target['condition'] not in ('neutralizado','bloqueado','recuperado'):target['condition']='degradado'
+            elif action=='restaurar':
+                amount=effect.get('amount')
+                if type(amount) is not int or not 1<=amount<=100:raise SituationError('Recuperação deve ser inteira de 1 a 100 pontos percentuais.')
+                target['damage']=max(0,element['damage']-amount)
+                if target['condition'] not in ('neutralizado','bloqueado'):target['condition']='recuperado'
+            elif action=='confirmar':target.update(condition='confirmado',confirmed=True)
+            elif action=='destruir':target.update(condition='destruido')
+            elif action in ('neutralizar','bloquear'):target['condition']='neutralizado' if action=='neutralizar' else 'bloqueado'
             else:
-                damage=effect.get('remaining_damage',0)
-                if type(damage) is not int or not 0<=damage<=99:raise SituationError('Degradação após recuperação deve ser de 0 a 99%.')
-                target.update(damage=damage,condition='degradado' if damage else 'operacional')
+                target['condition']='recuperado'
             validated.append({**effect,'before':{k:element[k] for k in ('damage','condition','anchor','revision')},'result':target,'name':element['name'],'source':element['source']})
         employed=body.get('employed',[]);means=[];seen=set()
         if not isinstance(employed,list) or len(employed)>200:raise SituationError('Meios empregados inválidos.')
@@ -211,8 +230,8 @@ class Situation:
             for row in db.execute('SELECT body FROM events'):
                 event=json.loads(row['body'])
                 if element_id and not any(e['element_id']==element_id for e in event['effects']):continue
-                if user['role'] in ('azul','vermelho'):
-                    effects=[e for e in event['effects'] if e['source']==user['role'] and (not element_id or e['element_id']==element_id)]
+                if party_of(user) in ('azul','vermelho'):
+                    effects=[e for e in event['effects'] if e['source']==party_of(user) and (not element_id or e['element_id']==element_id)]
                     if event['status']!='efetivado' or not effects:continue
                     result.append({k:event[k] for k in ('id','event_gdh','trigger_name','effective_at')}|{'description':event.get('public_description',''),'effects':effects})
                 else:

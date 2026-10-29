@@ -1,0 +1,43 @@
+// Temporary drawing only. The official scene changes through approved effects.
+export function effectMapTools(map,{onMode=()=>{}}={}){
+ let stopCurrent=null;
+ function stop(){stopCurrent?.();stopCurrent=null;}
+ function begin(kind,{onDone,onPick=()=>{},onCancel=()=>{},onDestination=null,onUndo=null,damageControl=null,stateControl=null}){
+  stop();onMode(true);const container=map.getContainer(),points=[],preview=L.layerGroup().addTo(map),hint=document.createElement('div');
+  hint.className='effect-draw-hint metal';hint.setAttribute('role','status');
+  const text=document.createElement('span');text.textContent=kind==='select'?'Clique ou arraste no terreno para selecionar por área. Shift + clique/arraste adiciona; Ctrl + clique/arraste subtrai.':kind==='point'?'Clique na posição real e depois na posição gráfica da calunga.':kind==='destination'?'Clique no destino.':'Clique para desenhar. Duplo clique ou Concluir encerra.';
+  const controls=document.createElement('div');hint.append(text,controls);container.parentElement.append(hint);
+  const wasDouble=map.doubleClickZoom.enabled();map.doubleClickZoom.disable();container.classList.add('effect-map-drawing');
+  function button(label,action){const b=document.createElement('button');b.type='button';b.className='control';b.textContent=label;b.onclick=action;controls.append(b);return b;}
+  function finish(){if(kind==='select'){cleanup();onDone?.([]);return;}const minimum=kind==='point'?2:kind==='area'?3:kind==='destination'?1:2;if(points.length<minimum){text.textContent=`Marque pelo menos ${minimum} posições.`;return;}const result=structuredClone(points);cleanup();onDone(result);}
+  if(!['destination','point','select'].includes(kind))button('Desfazer ponto',()=>{points.pop();draw();});
+  button(kind==='select'?'Concluir seleção':'Concluir',finish);button('Cancelar',()=>{cleanup();onCancel();});if(kind==='select'){controls.classList.add('selection-actions');if(stateControl){const row=document.createElement('div');row.className='selection-states';for(const [value,text]of stateControl.options){const item=document.createElement('button');item.type='button';item.className='control';item.textContent=text;item.onclick=async()=>{item.disabled=true;try{await stateControl.apply(value);}finally{item.disabled=false;}};row.append(item);}controls.append(row);}else if(damageControl){const row=document.createElement('label'),label=document.createElement('span'),amount=document.createElement('input'),ok=document.createElement('button');row.className='selection-damage';label.textContent='Degradação';amount.type='number';amount.min=0;amount.max=100;amount.value=damageControl.value();const rcpLabel=document.createElement('span'),rcp=document.createElement('input');rcpLabel.textContent='Rcp';rcp.type='number';rcp.min=0;rcp.max=100;rcp.value=damageControl.recovery?.()||0;rcp.setAttribute('aria-label','Recuperação (p.p.)');amount.setAttribute('aria-label','Degradação (%)');ok.type='button';ok.textContent='OK';ok.className='control';ok.onclick=async()=>{const value=Number(amount.value);if(!Number.isFinite(value)||value<0||value>100){amount.reportValidity();return;}ok.disabled=true;try{if(await damageControl.apply(value,Number(rcp.value))){amount.value='';rcp.value='';}}finally{ok.disabled=false;}};row.append(label,amount,rcpLabel,rcp,ok);controls.append(row);}else{const destination=button('Indicar destino',()=>{cleanup();onDestination?.();});destination.disabled=!onDestination;}const undo=button('Desfazer',()=>onUndo?.());undo.disabled=!onUndo;}
+  function draw(cursor){preview.clearLayers();const ll=points.map(p=>[p[1],p[0]]);for(const p of ll)L.circleMarker(p,{radius:4,color:'#152c49',fillColor:'#ffd18a',fillOpacity:1}).addTo(preview);
+   const path=cursor?[...ll,[cursor[1],cursor[0]]]:ll;if(path.length>1)(kind==='area'?L.polygon(path,{color:'#d1a94f',dashArray:'6 4',fillOpacity:.12}):L.polyline(path,{color:'#d1a94f',dashArray:'6 4'})).addTo(preview);
+  }
+  let streaming=false,lastStream=0,streamMoved=false;
+  const continuous=kind==='line';
+  function streamPoint(event){const p=map.mouseEventToLatLng(event),coord=[p.lng,p.lat];if(!points.length||Math.hypot(coord[0]-points.at(-1)[0],coord[1]-points.at(-1)[1])>1e-9){points.push(coord);draw();}}
+  function streamDown(event){if(!continuous||event.button!==0)return;event.preventDefault();event.stopPropagation();streaming=true;streamMoved=false;lastStream=performance.now();streamPoint(event);}
+  function streamMove(event){if(!streaming)return;streamMoved=true;if(performance.now()-lastStream>=200){lastStream=performance.now();streamPoint(event);}}
+  function streamUp(event){if(!streaming)return;if(streamMoved)streamPoint(event);streaming=false;suppressClick=true;}
+  if(continuous){container.addEventListener('mousedown',streamDown,true);document.addEventListener('mousemove',streamMove);document.addEventListener('mouseup',streamUp);text.textContent+=' Segure o botão do mouse para traçar continuamente (5 Hz).';}
+  function click(event){if(suppressClick){suppressClick=false;return;}if(event.target.closest('.effect-draw-hint'))return;event.preventDefault();event.stopImmediatePropagation();
+   if(kind==='select'){const hit=event.target.closest('[data-official-id]');if(hit?.dataset.officialId)onPick(hit.dataset.officialId,event.ctrlKey?'remove':event.shiftKey?'add':'toggle');return;}
+   if(event.detail>1)return;const p=map.mouseEventToLatLng(event),coord=[p.lng,p.lat];points.push(coord);draw();if(kind==='destination'||kind==='point'&&points.length===2)finish();
+  }
+  let rectangle=null,start=null,dragged=false,suppressClick=false;
+  const wasDragging=map.dragging.enabled(),wasBoxZoom=map.boxZoom.enabled();
+  if(kind==='select'||continuous){map.dragging.disable();map.boxZoom.disable();if(kind==='select')container.classList.add('effect-selecting');}
+  function down(event){if(kind!=='select'||event.button!==0||event.target.closest('[data-official-id]'))return;start={x:event.clientX,y:event.clientY};dragged=false;event.preventDefault();}
+  function drag(event){if(!start)return;const dx=event.clientX-start.x,dy=event.clientY-start.y;if(Math.hypot(dx,dy)<5&&!dragged)return;dragged=true;if(!rectangle){rectangle=document.createElement('div');rectangle.className='effect-selection-rectangle';container.append(rectangle);}const bounds=container.getBoundingClientRect();Object.assign(rectangle.style,{left:Math.min(start.x,event.clientX)-bounds.left+'px',top:Math.min(start.y,event.clientY)-bounds.top+'px',width:Math.abs(dx)+'px',height:Math.abs(dy)+'px'});}
+  function up(event){if(!start)return;if(dragged){const x0=Math.min(start.x,event.clientX),x1=Math.max(start.x,event.clientX),y0=Math.min(start.y,event.clientY),y1=Math.max(start.y,event.clientY),ids=new Set();for(const node of container.querySelectorAll('[data-official-id][data-fid]')){const b=node.getBoundingClientRect();if(b.width&&b.height&&b.right>=x0&&b.left<=x1&&b.bottom>=y0&&b.top<=y1)ids.add(node.dataset.officialId);}for(const id of ids)onPick(id,event.ctrlKey?'remove':'add');suppressClick=true;}rectangle?.remove();rectangle=null;start=null;}
+  container.addEventListener('mousedown',down,true);document.addEventListener('mousemove',drag);document.addEventListener('mouseup',up);
+  function double(event){event.preventDefault();event.stopImmediatePropagation();if(!['point','destination','select'].includes(kind))finish();}
+  function move(event){if(points.length){const p=map.mouseEventToLatLng(event);draw([p.lng,p.lat]);}}
+  function key(event){if(event.key==='Escape'){cleanup();onCancel();}if(event.key==='Enter')finish();}
+  function cleanup(){streaming=false;container.removeEventListener('mousedown',streamDown,true);document.removeEventListener('mousemove',streamMove);document.removeEventListener('mouseup',streamUp);container.removeEventListener('mousedown',down,true);document.removeEventListener('mousemove',drag);document.removeEventListener('mouseup',up);rectangle?.remove();container.classList.remove('effect-selecting');if(kind==='select'||continuous){if(wasDragging)map.dragging.enable();if(wasBoxZoom)map.boxZoom.enable();}container.removeEventListener('click',click,true);container.removeEventListener('dblclick',double,true);container.removeEventListener('mousemove',move);document.removeEventListener('keydown',key);preview.remove();hint.remove();container.classList.remove('effect-map-drawing');if(wasDouble)map.doubleClickZoom.enable();onMode(false);stopCurrent=null;}
+  container.addEventListener('click',click,true);container.addEventListener('dblclick',double,true);container.addEventListener('mousemove',move);document.addEventListener('keydown',key);stopCurrent=cleanup;
+ }
+ return {begin,stop};
+}

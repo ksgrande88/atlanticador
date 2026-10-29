@@ -8,6 +8,7 @@ export function partyReference(path) {
   });
 }
 export function sourceVisible(node,activeParty,source=node.kmzParty||node.branch) {
+  if(activeParty==='direx'&&node.confirmedEnemy)return false;
   if(activeParty!=='direx')return source===activeParty;
   return !(['azul','vermelho'].includes(source)&&(node.partyReference||partyReference(node.kmzPath)));
 }
@@ -20,6 +21,7 @@ export function startupVisibility(nodes) {
     const selected=nodes.filter(n=>n.kmzParty===source&&String(n.kmzPath||'').split('/').some(part=>wanted.includes(plain(part))));
     // Preserve source-declared visibility for custom/minimal files without the
     // exercise folders; never turn an unrecognized file into an empty map.
+    selected.push(...nodes.filter(n=>n.kmzParty===source&&n.effectLayer));
     if(!selected.length)continue;
     for(const n of nodes)if(n.kmzParty===source)result.set(n.id,false);
     for(const n of selected){
@@ -27,5 +29,6 @@ export function startupVisibility(nodes) {
       while(node&&!seen.has(node.id)){seen.add(node.id);result.set(node.id,true);node=lookup.get(node.parent);}
     }
   }
+  for(const node of nodes){let n=node,seen=new Set();while(n&&!seen.has(n.id)){seen.add(n.id);if(n.effectLayer){result.set(node.id,node.visible);break;}n=lookup.get(n.parent);}}
   return result;
 }

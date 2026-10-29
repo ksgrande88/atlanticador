@@ -1,4 +1,5 @@
 """Functional assignments from the supplied DIREx organisation; not access passwords."""
+from profiles import party_of
 import unicodedata
 import re
 
@@ -24,6 +25,6 @@ GROUPS={
 }
 def normalized(name):return re.sub('[^a-z0-9]','',unicodedata.normalize('NFD',name).encode('ascii','ignore').decode().lower())
 def initial_assignment(account):
-    if account.get('role')!='direx':return {'function':'leitor','cell':''}
+    if party_of(account)!='direx':return {'function':'leitor','cell':''}
     matches=[{'function':role,'cell':cell} for cell,people in GROUPS.items() for name,role in people if normalized(account['name'])==normalized(name)]
     return matches[0] if len(matches)==1 else {'function':'leitor','cell':''}
