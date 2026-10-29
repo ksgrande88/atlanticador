@@ -4,7 +4,9 @@ import argparse
 import hmac
 import json
 import posixpath
+import sqlite3
 import threading
+from http.cookies import SimpleCookie
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -57,7 +59,11 @@ class Handler(SimpleHTTPRequestHandler):
         path = posixpath.normpath(unquote(urlsplit(self.path).path))
         session = self.auth.session(self.headers)
         if path == '/api/session':
-            return self.reply(200, {'user': session['user'], 'csrf': session['csrf']}) if session else self.reply(401, {'error': 'Entre para acessar.'})
+            return self.reply(200, {'user': session['user'], 'csrf': session['csrf'], 'password_change_required': session.get('password_change_required', False)}) if session else self.reply(401, {'error': 'Entre para acessar.'})
+        if session and session.get('password_change_required') and path not in ('/', '/index.html', '/login', '/login.html', '/azul', '/vermelho', '/azul.html', '/vermelho.html', '/src/login.mjs', '/src/login.css', '/src/party-entry.mjs', '/src/party-entry.css', '/src/access-card.css') and not path.startswith('/assets/login/'):
+            if path.startswith('/api/'):
+                return self.reply(403, {'error': 'TROCA DE SENHA OBRIGATÓRIA', 'password_change_required': True})
+            self.send_response(303);self.send_header('Location', '/');self.end_headers();return
         if path.startswith('/api/'):
             if not session:
                 return self.reply(401, {'error': 'Entre para acessar.'})
@@ -84,6 +90,10 @@ class Handler(SimpleHTTPRequestHandler):
                         return self.reply(200,{'elements':rows})
                     if path=='/api/control/effects':return self.reply(200,{'effects':self.situation.effect_list(user,parse_qs(urlsplit(self.path).query).get('archived',['0'])[0]=='1')})
                     if path=='/api/control/events':return self.reply(200,{'events':self.situation.events(user,parse_qs(urlsplit(self.path).query).get('element',[None])[0])})
+                    if path=='/api/control/access-blocks':
+                        with self.situation.transaction() as db:
+                            self.situation.require_final(self.situation.actor(db,user))
+                        return self.reply(200,self.auth.blocks.report())
                     if path=='/api/control/profiles':
                         with self.situation.transaction() as db:
                             self.situation.require_final(self.situation.actor(db,user))
@@ -148,7 +158,7 @@ class Handler(SimpleHTTPRequestHandler):
                     self.wfile.write(data)
                 return
             return self.reply(404, {'error': 'Serviço desconhecido.'})
-        public = path in ('/', '/index.html', '/src/login.mjs', '/src/login.css') or path.startswith('/assets/login/')
+        public = path in ('/', '/index.html', '/login', '/login.html', '/azul', '/vermelho', '/azul.html', '/vermelho.html', '/src/login.mjs', '/src/login.css', '/src/party-entry.mjs', '/src/party-entry.css', '/src/access-card.css') or path.startswith('/assets/login/')
         if not public and not session:
             if path.endswith('.html') or path in ('/mapa','/direx'):
                 self.send_response(303)
@@ -161,6 +171,8 @@ class Handler(SimpleHTTPRequestHandler):
             if session['user']['party'] not in ('direx','tutor'):
                 self.send_response(303);self.send_header('Location','/mapa');self.end_headers();return
             path='/direx.html'
+        if path in ('/login','/azul','/vermelho'):
+            path += '.html'
         if path == '/mapa':
             path = '/viewer.html'
         candidate = (ROOT / 'frontend' / path.lstrip('/')).resolve()
@@ -187,20 +199,48 @@ class Handler(SimpleHTTPRequestHandler):
                 raise ValueError()
         except (ValueError, TypeError):
             return self.reply(400, {'error': 'Requisição inválida.'})
+        if path == '/api/entry/start':
+            try: token = self.auth.begin_entry(data.get('party'))
+            except ValueError as error: return self.reply(400, {'error': str(error)})
+            cookie = f'atlanticador_entry={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=30' + ('; Secure' if self.secure_cookie else '')
+            return self.reply(200, {'seconds': 30}, {'Set-Cookie': cookie})
+        if path == '/api/entry/identify':
+            cookies = SimpleCookie()
+            try: cookies.load(self.headers.get('Cookie',''))
+            except Exception: return self.reply(400, {'error':'Ingresso inválido.'})
+            token=cookies.get('atlanticador_entry')
+            if not token:return self.reply(400, {'error':'Reabra as instruções de ingresso.'})
+            try:self.auth.identify_entry(token.value,data.get('login',''),data.get('sequence',0))
+            except ValueError as error:return self.reply(400,{'error':str(error)})
+            return self.reply(200, {'ok':True})
         if path == '/api/login':
             login, password = data.get('username', ''), data.get('password', '')
             if not isinstance(login, str) or not isinstance(password, str) or len(login) > 100 or len(password) > 128:
                 return self.reply(400, {'error': 'Credenciais inválidas.'})
-            result, status = self.auth.login(login.strip().lower(), password, self.client_address[0])
+            entry = SimpleCookie()
+            try: entry.load(self.headers.get('Cookie', ''))
+            except Exception: pass
+            result, status = self.auth.login(login.strip().lower(), password, self.client_address[0], entry.get('atlanticador_entry').value if entry.get('atlanticador_entry') else None)
             if not result:
+                if status == 423:
+                    return self.reply(423, {'error':'Conta bloqueada. Solicite liberação à DIREx.', 'account_blocked':True})
+                if status == 428:
+                    return self.reply(428, {'error': 'O prazo de primeiro ingresso expirou. Reabra as instruções no card do seu partido.', 'entry_expired': True})
                 return self.reply(status, {'error': 'Muitas tentativas. Aguarde 15 minutos.' if status == 429 else 'Login ou senha inválidos.'})
             token, session = result
-            return self.reply(200, {'user': session['user'], 'csrf': session['csrf']}, {'Set-Cookie': self.cookie(token, SESSION_SECONDS)})
+            return self.reply(200, {'user': session['user'], 'csrf': session['csrf'], 'password_change_required': session.get('password_change_required', False)}, {'Set-Cookie': self.cookie(token, SESSION_SECONDS)})
         session = self.auth.session(self.headers)
         if not session:
             return self.reply(401, {'error': 'Entre para acessar.'})
         if not hmac.compare_digest(self.headers.get('X-CSRF-Token', ''), session['csrf']):
             return self.reply(403, {'error': 'Sessão inválida. Atualize a página.'})
+        if path == '/api/password/change':
+            try: token, changed = self.auth.change_password(self.headers, data.get('password'))
+            except ValueError as error: return self.reply(400, {'error': str(error)})
+            except (OSError, sqlite3.Error): return self.reply(503, {'error': 'Não foi possível salvar a nova senha. Tente novamente.'})
+            return self.reply(200, {'user': changed['user'], 'csrf': changed['csrf'], 'password_change_required': False}, {'Set-Cookie': self.cookie(token, SESSION_SECONDS)})
+        if session.get('password_change_required') and path != '/api/logout':
+            return self.reply(403, {'error': 'TROCA DE SENHA OBRIGATÓRIA', 'password_change_required': True})
         if path.startswith('/api/control/'):
             if not self.situation:return self.reply(503,{'error':'Controle não configurado.'})
             try:
@@ -210,8 +250,18 @@ class Handler(SimpleHTTPRequestHandler):
                         if {s['id'] for s in self.sources.status() if s.get('status')=='ok'}!=set(SOURCE_IDS):return self.reply(409,{'error':'Aguarde as três fontes sem erros de sincronização.'})
                         snapshots={key:self.sources.snapshot(key) for key in SOURCE_IDS}
                         if any(value is None for value in snapshots.values()):return self.reply(409,{'error':'Aguarde as três fontes.'})
-                        result=self.situation.freeze(user,{k:v[0] for k,v in snapshots.items()},data.get('expected_versions'))
+                        if data.get('expected_versions')!={k:v[1] for k,v in snapshots.items()}:return self.reply(409,{'error':'As fontes mudaram. Confira as versoes antes do fechamento.'})
+                        import hashlib
+                        result=self.situation.freeze(user,{k:v[0] for k,v in snapshots.items()},{k:hashlib.sha256(v[0]).hexdigest() for k,v in snapshots.items()})
                     return self.reply(200,result)
+                if path=='/api/control/access-blocks/release':
+                    with self.situation.transaction() as db:
+                        self.situation.require_final(self.situation.actor(db,user))
+                    login=data.get('login')
+                    if not isinstance(login,str) or len(login)>100:return self.reply(400,{'error':'Login inválido.'})
+                    try:self.auth.release_account(login,user['login'])
+                    except ValueError as error:return self.reply(400,{'error':str(error)})
+                    return self.reply(200,{'ok':True})
                 if path=='/api/control/triggers':return self.reply(200,{'id':self.situation.add_trigger(user,data.get('name'))})
                 if path=='/api/control/roles':return self.reply(200,{'roles':self.situation.roles(user,data)})
                 if path=='/api/control/effects':return self.reply(200,self.situation.effect_create(user))
@@ -261,7 +311,9 @@ def main():
         sources.start()
     def scheduled_effects():
         while not sources.stop.wait(1):
-            try: situation.effects_due()
+            try:
+                auth.expire_entries()
+                situation.effects_due()
             except Exception as error: print('Agendamento: não foi possível verificar efeitos ('+type(error).__name__+').',flush=True)
     threading.Thread(target=scheduled_effects,daemon=True).start()
     handler = partial(Handler, auth=auth, sources=sources, situation=situation, secure_cookie=args.secure_cookie)

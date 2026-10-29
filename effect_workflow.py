@@ -117,7 +117,7 @@ class EffectWorkflow:
         for op in ops:
             category='estado' if op.get('action') in ('neutralizar','bloquear','destruir','recuperar','confirmar') else 'quantitativo' if op.get('action') in ('degradar','restaurar') else op.get('action')
             key=(op.get('element_id'),category)
-            if key in seen: fail('Há alterações repetidas do mesmo tipo para uma feição.')
+            if key in seen and category!='quantitativo': fail('Há alterações repetidas do mesmo tipo para uma feição.')
             seen.add(key)
             body={**effect,'effects':[op],'employed':[]}
             valid=self.validate_event(db,body,working)['effects'][0]

@@ -334,3 +334,6 @@ dialog.situation-dialog.metal::before{inset:0;padding:4px}dialog.situation-dialo
 .effect-edit-blink{animation:effect-edit-pulse 1s ease-in-out infinite;animation-delay:var(--edit-pulse-delay,0ms)}
 
 .effect-selecting,.effect-selecting.leaflet-grab{cursor:crosshair!important}.effect-selecting [data-official-id][data-fid]{cursor:pointer!important}.effect-selection-rectangle{position:absolute;z-index:600;border:2px dashed #ffd18a;background:#ffd18a25;pointer-events:none}
+
+/* Recolher: desenho centrado geometricamente, independente da linha-base da fonte. */
+.dock-heading .dock-collapse{display:flex;align-items:center;justify-content:center;padding:0;line-height:1}.dock-heading .dock-collapse>svg{display:block;width:1em;height:1em;flex:none;pointer-events:none}

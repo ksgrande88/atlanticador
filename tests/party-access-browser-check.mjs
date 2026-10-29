@@ -43,7 +43,7 @@ try{
  const context=await browser.newContext(),page=await open(context,'direx');
  assert.equal((await page.evaluate(()=>window.atlanticador.getState().features)).length,3);
  await login(context,'azul');await page.evaluate(()=>window.atlanticador.refreshSources());
- await page.waitForFunction(()=>window.atlanticador?.getUser().party==='azul'&&window.atlanticador.getState().features.length===1);
+ await page.waitForURL(url+'/');await page.goto(url+'/mapa');await page.waitForFunction(()=>window.atlanticador?.getUser().party==='azul'&&window.atlanticador.getState().features.length===1);
  assert.deepEqual(await page.locator('[data-party]').evaluateAll(tabs=>tabs.map(t=>t.dataset.party)),['azul']);
  pass('troca de sessão no mesmo navegador limpa a visão anterior e recarrega só o partido autorizado');
  const status=await (await page.request.get(url+'/api/control/status')).json();assert.equal(status.closed,false);assert.equal(status.can_propose,false);assert.equal(status.can_direct,false);

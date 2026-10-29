@@ -10,7 +10,7 @@ try {
  const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const sizes=[[1920,1080],[1366,768],[1366,650],[1280,600],[1093,550],[1093,530],[390,760],[360,640],[320,568]];
  for(const [width,height] of sizes){
-  await page.setViewportSize({width,height});await page.goto(`http://127.0.0.1:${port}/`);await page.locator('.school img').last().waitFor();
+  await page.setViewportSize({width,height});await page.goto(`http://127.0.0.1:${port}/login`);await page.locator('.school img').last().waitFor();
   await page.evaluate(()=>Promise.all([...document.images].map(i=>i.decode().catch(()=>{}))));
   const check=async()=>{
    const box=await page.locator('.login-card').boundingBox();
@@ -27,7 +27,7 @@ try {
  if(process.env.ATLANTICADOR_CARD_REFERENCE){
   const ref=await browser.newPage();
   for(const [width,height] of [[1366,650],[820,700],[390,760]]){
-   await page.setViewportSize({width,height});await page.goto(`http://127.0.0.1:${port}/`);
+   await page.setViewportSize({width,height});await page.goto(`http://127.0.0.1:${port}/login`);
    await ref.setViewportSize({width,height});await ref.goto(pathToFileURL(process.env.ATLANTICADOR_CARD_REFERENCE).href);
    await Promise.all([page,ref].map(p=>p.evaluate(()=>Promise.all([...document.images].map(i=>i.decode().catch(()=>{}))))));
    const composition=p=>p.evaluate(()=>({
@@ -43,7 +43,7 @@ try {
   await ref.close();
  }
  if(process.env.ATLANTICADOR_LOGIN_PREVIEW){
-  await page.setViewportSize({width:1366,height:650});await page.goto(`http://127.0.0.1:${port}/`);
+  await page.setViewportSize({width:1366,height:650});await page.goto(`http://127.0.0.1:${port}/login`);
   await page.screenshot({path:process.env.ATLANTICADOR_LOGIN_PREVIEW});
  }
  await loginEditor(page,port);assert.equal((await page.request.get(`http://127.0.0.1:${port}/api/session`)).status(),200);assert.deepEqual(errors,[]);

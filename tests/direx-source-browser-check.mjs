@@ -38,7 +38,7 @@ try{
  const order=await page.locator('#vector-scene > g[data-layer]').evaluateAll(nodes=>nodes.map(n=>{const scene=window.atlanticador.getState();return scene.nodes.find(layer=>layer.id===n.dataset.layer)?.kmzParty;}));
  assert(order.includes('direx')&&order.includes('azul')&&order.includes('vermelho'));
  assert(order.lastIndexOf('direx')<order.indexOf('azul'));assert(order.lastIndexOf('direx')<order.indexOf('vermelho'));
- assert.match(await page.locator('#sync-status').textContent(),/DIREx: sincronizado/);console.log('PASS árvore Azul/Vermelho/DIREx fixa, base abaixo dos partidos e documentação única na visão conjunta');
+ assert.match(await page.locator('#sync-status').textContent(),/DIREx: (?:sincronizado|✓)/);console.log('PASS árvore Azul/Vermelho/DIREx fixa, base abaixo dos partidos e documentação única na visão conjunta');
  for(const id of ['azul','vermelho']){
   await page.locator(`[data-party=${id}]`).click();await page.waitForTimeout(120);assert(!(await rendered()).includes('Referência '+id));await page.locator('#layer-tree .node-name').filter({hasText:'Documentação de Exercício'}).locator('..').locator('input[type=checkbox]').click();await page.waitForFunction(id=>!document.querySelector('#vector-scene [aria-label="Base comum"]')&&document.querySelector(`#vector-scene [aria-label="Referência ${id}"]`),id);
   assert.deepEqual(await rootNames(),['País '+(id==='azul'?'Azul':'Vermelho')]);assert.equal(await documentationCount(),1);

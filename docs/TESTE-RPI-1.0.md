@@ -1,3 +1,5 @@
+> **Validação completa local — 29 OUT 2026:** concluída a rodada autorizada após a publicação 0.9; ver [resultado e correções](VALIDACAO-MVP-1.0.md). As correções locais ainda não foram implantadas no RPi. As notas antigas abaixo sobre ausência de implantação, cadastro inicial e bloqueio manual descrevem etapas anteriores e não representam o estado atual: 0.9 foi implantada com 257 contas; o primeiro envio válido inicia a base oficial; a segunda aprovação efetiva o efeito, respeitando eventual GDH. Calungas já integram a Adição. A referência funcional atual está em [Efeitos DIREx](EFEITOS-DIREX.md).
+
 > **Versao 0.9 — 29 OUT 2026:** candidata para apresentacao. Cfm compartilha apenas inimigos confirmados; hover mostra historico publico sucinto; D identifica alteracoes DIREx. Validacoes completas adiadas a pedido do usuario para a etapa anterior ao MVP 1.0.
 
 > **Calungas — 29 OUT:** Adição usa catálogo local de 497 ícones centrais e motor recuperado do portal do Exército. O nome é formado pela composição, sem campo de nome livre; por exemplo, `33º BIMec` e `2ª Bda L`. A descrição atual está em [Efeitos da DIREx](EFEITOS-DIREX.md). Implementado e validado localmente; sem atualização do RPi.
@@ -58,6 +60,9 @@ As cópias recebidas são validadas e mantidas em `data/kmz-cache`. Se o downloa
 O GDH de sincronização usa Brasília. Quando disponível, exibe a data da fonte informada pelo Drive; caso contrário, a hora de recebimento da nova versão. O detalhe distingue os dois casos. O indicador deve comunicar a atualização dos dados, sem se confundir com o relógio do jogo.
 
 ## Controle da situação oficial — menu Editar
+
+Referência atual dos controles e da revisão no mapa: [EFEITOS-DIREX.md — conclusão das ferramentas, decisões e prévia do aprovador](EFEITOS-DIREX.md#conclusão-das-ferramentas-decisões-e-prévia-do-aprovador). As correções de campos/Enter, rolagem, processamento, largura de Ch/SCh e D proporcional foram testadas localmente; ainda aguardam commit e implantação. O tratamento de HTML inesperado foi validado por simulação, sem confirmação da origem do erro remoto.
+
 
 O fechamento previsto para a noite de **29 OUT 2026** é manual, exclusivo do SCh/Ch DIREx. Exige as três fontes válidas, confirmação digitada e comparação das versões apresentadas: se mudarem, a direção deve conferir novamente. Não há acionamento automático nem reversão pela interface. Os testes não fecharam a base real.
 
@@ -332,3 +337,55 @@ Para a próxima sessão, prevista para 28 OUT: ampliar os testes, explorar a abe
 Fluxo de trabalho combinado: executar ajustes e testes localmente e aguardar o usuário pedir commit. Conforme confirmação expressa do usuário, “commit” inclui criar o commit e enviá-lo ao GitHub; não exigir uma autorização adicional para o push correspondente. A implantação no RPi continua sendo uma etapa separada. Manter neste Markdown as decisões fundamentadas e os limites de validação. O commit de encerramento de 27 OUT foi solicitado expressamente.
 
 Validação local em 28 OUT: contornos escuros sobre o halo, OpenTopoMap inicial e moldura de inimigo do Vermelho na visão conjunta passaram na conferência de navegador e pixels, preservando amplificadores e a cena original ao alternar abas. Na cópia local do KMZ Vermelho foram reconhecidos e convertidos 38 símbolos terrestres; cinco rótulos azuis não militares foram preservados. A comparação visual incluiu infantaria tracejada e posto de comando. Também passaram 52 testes de lógica e 24 fluxos do visualizador. A implantação desses ajustes no RPi depende de atualizar sua cópia do repositório e recarregar o navegador; a validação local não confirma essa instalação remota.
+
+
+## Cards dos partidos e primeiro ingresso — 29 OUT 2026
+
+Implementação local, ainda sem publicação no GitHub/RPi: páginas públicas `/azul` e `/vermelho`, cada uma com seu símbolo original extraído do slide 8 da apresentação `1EkB1n5TK9qeeC5gK8NQtjfKBc9LPiHbjAhP8msjUQwc`. Azul: Comando Operacional Conjunto Cobra. Vermelho: Guardião Vermelho. A apresentação foi somente lida. Os cards reutilizam o fundo, as cores e o acabamento do login existente, com aviso explícito de que os partidos por enquanto NÃO FAZEM ALTERAÇÕES no jogo.
+
+O popup inicial informa login no formato posto+nome (`majfulano`) e senha inicial como CPF de 11 dígitos, sem pontuação, preservando zeros à esquerda. Fechar pelo botão ou Escape solicita ao servidor uma janela de primeiro ingresso de 30 segundos e só então fecha o popup. A janela é um token aleatório em cookie HttpOnly, SameSite Strict, limitado ao partido e consumido na autenticação inicial. A contagem visual usa relógio monotônico; a decisão de expiração é do servidor. Alterar o relógio/JavaScript do navegador não prorroga o prazo. Senha incorreta não consome a janela. Regra final, alterada a pedido do usuário: login válido com senha errada bloqueia a conta; ao expirar, o login válido informado também é bloqueado até liberação da DIREx. O login é acompanhado durante o preenchimento, sem guardar a senha. Campo vazio ou login desconhecido não bloqueia terceiros por aproximação. Não é necessário enviar o formulário para o bloqueio por prazo: o servidor verifica as janelas a cada segundo.
+
+**Limite da medida:** o prazo não comprova identidade: quem já conhece CPF alheio pode tentar usá-lo. A regra expressamente escolhida pelo usuário também permite a alguém bloquear outra conta sabendo apenas seu login; isso foi informado antes da implementação. Não apresentar o prazo como garantia contra personificação. Não houve inclusão de outro fator ou alteração da forma de provisionar os CPFs.
+
+Uma conta Azul/Vermelho com `password_kind=cpf` autenticada recebe sessão restrita de até dez minutos e o popup **TROCA DE SENHA OBRIGATÓRIA**. Não é possível dispensá-lo por Escape. O servidor bloqueia dados, módulos do mapa e operações enquanto a senha não for trocada, inclusive em chamadas diretas, não apenas na interface. A nova senha precisa ter de 8 a 128 caracteres e diferir da inicial; a interface exige confirmação. Os horários da janela não limitam a digitação da nova senha: os 30 segundos são para autenticar, contados desde o fechamento das instruções.
+
+A nova senha é armazenada somente como hash PBKDF2 com sal aleatório, no cadastro SQLite quando migrado, ou no JSON por substituição atômica quando não migrado. Preservam-se perfis e vínculos existentes. A troca invalida sessões anteriores e renova token e CSRF. Uma segunda sessão pendente não pode sobrescrever uma senha já trocada. Nos acessos seguintes usa-se a senha pessoal, sem prazo de 30 segundos nem nova exigência de troca. DIREx e tutores não recebem essa exigência.
+
+As regras existentes de habilitação dos partidos, fechamento e segregação das fontes não foram flexibilizadas. Estas alterações não habilitam contas, não mudam funções nem efetuam qualquer evento ou confirmação real. Cadastro operacional e banco real não foram modificados. O RPi precisa receber o código e reiniciar somente `atlanticador.service`; não reiniciar o túnel. Trocas feitas no RPi passam a integrar seu banco/cadastro local, não o Git nem automaticamente outro servidor.
+
+Validação dirigida em dez cenários com contas fictícias: páginas/ícones públicos, exigência da janela, expiração e vínculo ao partido, bloqueio antes da troca, persistência JSON e SQLite, validação/CSRF, duas sessões concorrentes, DIREx preservada e segregação após troca, e fluxo real de navegador. A persistência SQLite passou após corrigir o fechamento da conexão; repetiu-se somente esse caso. Conferência visual desktop 1366x768 e móvel 390x844. Testes permanentes: `tests/test_first_entry.py`; o cenário de navegador requer `ATLANTICADOR_BROWSER_CHECKS=1`, `ATLANTICADOR_NODE`, `ATLANTICADOR_PLAYWRIGHT_MODULE` e, se necessário, `ATLANTICADOR_CHROME`. Suíte completa reservada ao commit.
+
+
+## Fechamento da versão 1.0 — 29 OUT 2026
+
+Autorização explícita do usuário: commit online e atualização do RPi5 para v1.0. A identificação da interface e o pacote passam a 1.0/1.0.0. O commit reúne os ajustes de efeitos, prévia dos aprovadores, persistência de operações, marca D, recolhimento dos painéis, prioridade da fila de aprovação, card DIREx preservado e a nova entrada dos partidos. Seleção da direção: efeitos com um check vêm primeiro, dois checks ao final; zero checks não aparece na lista de Ch/SCh. O botão OK no rodapé das ferramentas apenas recolhe e preserva o preenchimento.
+
+A raiz `/` agora apresenta um card de redirecionamento DIREx/Azul/Vermelho. O login anterior da DIREx foi preservado em `/login`; o card de links autenticado permanece em `/direx`. Os partidos usam `/azul` e `/vermelho`. O cabeçalho Cartas/KMZ foi preservado no card DIREx e somente ATLANTICADOR no primeiro link recebe ênfase.
+
+### Bloqueios e liberação
+
+`data/access.sqlite3` guarda bloqueios ativos, motivos e histórico nominal de liberação. É um banco privado separado da situação oficial e fica fora do Git. Guarda identidade funcional, partido, motivo e horários; não guarda CPF, senha, corpo da requisição ou token de janela em texto aberto. O token de janela é armazenado por hash. O histórico mostra as 500 ocorrências mais recentes na interface/CSV, mas os registros anteriores permanecem no banco.
+
+A regra de senha errada aplica-se às contas dos partidos, inclusive depois da troca de senha. DIREx e tutores mantêm o controle anterior de tentativas. O prazo de 30 segundos se destina ao primeiro ingresso, ainda com CPF. O login válido preenchido é informado ao servidor conforme a digitação; atualizações fora de ordem são descartadas. Campo apagado/inválido ou de outro partido não gera bloqueio por tempo. Autenticar corretamente consome a janela. Bloqueios persistem após reiniciar o servidor e revogam sessões existentes da conta. Janelas expiradas identificadas também são verificadas pelo servidor após reinício. A sincronização do campo depende de o navegador conseguir enviar a identificação ao servidor; não é possível ao servidor ler um campo que nunca lhe foi transmitido.
+
+Consulta em **Editar → Funções e publicação → Relatório de contas bloqueadas**, reservada a Ch/SCh DIREx. Exibe nome, posto, login, partido, motivo e horário de Brasília; permite baixar CSV e liberar a conta. A liberação mantém a senha e o histórico, registra nominalmente o responsável e cancela janelas antigas relacionadas. Não habilita cadastro desativado nem atribui poderes. Reabrir as instruções, sozinho, não libera uma conta bloqueada.
+
+### Verificação de publicação e instalação
+
+Suíte de commit: **94 testes Python e 72 testes JavaScript aprovados**. Os 19 roteiros de navegador `.mjs` passaram, além dos dois fluxos novos executados pela suíte Python (primeiro ingresso/troca e bloqueio/relatório/CSV/liberação). As cópias privadas dos KMZ completos renderizaram 12.882 feições, catálogo Azul 446/Vermelho 524/DIREx 1.480, zero espelhos duplicados e zero erros JavaScript. As falhas de rótulos/caminhos de testes anteriores foram atualizadas conforme os comportamentos aprovados, sem remover verificações funcionais. Somente os casos que falharam foram repetidos.
+
+A tentativa de SSH para `ksgrande88@100.72.95.20` chegou ao servidor mas recebeu `Permission denied (publickey,password)`. Não há chave SSH local nem sessão de terminal autenticada disponível para este chat. Portanto a instalação remota permanece pendente de autenticação, independentemente do commit/push. O túnel Cloudflare não foi reiniciado; não modificar o endereço público ao atualizar o aplicativo.
+
+Após autenticar no RPi:
+
+```bash
+cd ~/atlanticador
+git status --short --branch
+git pull --ff-only origin main
+sudo systemctl restart atlanticador
+systemctl status atlanticador --no-pager
+git log -1 --oneline
+curl -fsS http://127.0.0.1:8787/ | head -c 200
+```
+
+Conferir árvore limpa antes do pull; não usar reset ou sobrescrever dados locais para resolver divergência. Os três destinos de entrada devem responder HTTP 200; a interface autenticada deve mostrar Versão 1.0. Não copiar cadastro ou banco do PC sobre o RPi: senhas pessoais e bloqueios pertencem ao cadastro de cada instalação. Guardar `access.sqlite3` junto dos backups privados, além de `situation.sqlite3` e do cadastro, usando backup SQLite quando o serviço estiver ativo.

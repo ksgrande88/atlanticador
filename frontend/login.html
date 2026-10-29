@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#142347">
+  <title>DIREx · Login</title>
+  <link rel="stylesheet" href="./src/login.css">
+  <script type="module" src="./src/login.mjs"></script>
+</head>
+<body>
+<aside class="schools left" aria-label="Símbolos à esquerda"><figure class="school"><img src="./assets/login/left-0.webp" alt="EMCFA"></figure><figure class="school"><img src="./assets/login/left-1.webp" alt="EGN"></figure><figure class="school"><img src="./assets/login/left-2.webp" alt="ECEMAR"></figure></aside>
+<aside class="schools right" aria-label="Símbolos à direita"><figure class="school"><img src="./assets/login/right-0.webp" alt="ESG"></figure><figure class="school"><img src="./assets/login/right-1.webp" alt="ECEME"></figure><figure class="school"><img src="./assets/login/right-2.png" alt="AZUVER"></figure></aside>
+  <main class="login-card">
+    <header>
+      <img class="brand-symbol direx-logo" src="./assets/login/direx.png" alt="Logotipo da DIREx">
+      <h1>DIREx</h1>
+      <p class="subtitle">FTC - Op Esp - Ciber - CLTO</p>
+      <div class="heading-rule"></div>
+    </header>
+    <form id="login-form">
+      <label for="login">Login</label>
+      <input id="login" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      <label for="password">Senha</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <button type="submit">Entrar</button>
+      <p id="login-status" role="status" aria-live="polite" hidden></p>
+    </form>
+    <a class="password-help" href="https://wa.me/5548991759586" target="_blank" rel="noopener noreferrer">Problemas com senha</a>
+  </main>
+</body>
+</html>

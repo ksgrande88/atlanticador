@@ -21,7 +21,7 @@ export function startupVisibility(nodes) {
     const selected=nodes.filter(n=>n.kmzParty===source&&String(n.kmzPath||'').split('/').some(part=>wanted.includes(plain(part))));
     // Preserve source-declared visibility for custom/minimal files without the
     // exercise folders; never turn an unrecognized file into an empty map.
-    selected.push(...nodes.filter(n=>n.kmzParty===source&&n.effectLayer));
+    selected.push(...nodes.filter(n=>n.kmzParty===source&&(n.effectLayer||n.confirmedEnemy)));
     if(!selected.length)continue;
     for(const n of nodes)if(n.kmzParty===source)result.set(n.id,false);
     for(const n of selected){

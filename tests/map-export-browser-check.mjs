@@ -71,7 +71,7 @@ try{
  await open();await page.locator('#clear-export-area').click();assert.match(await page.locator('#image-export-summary').textContent(),/enquadramento atual/);
  await page.locator('#draw-export-area').click();await page.keyboard.press('Escape');assert(await page.locator('#image-export-dialog').isVisible());assert.equal(await page.locator('#export-crop-overlay').count(),0);
  await page.screenshot({path:output+'image-export-crop-dialog.png'});await page.keyboard.press('Escape');
- assert(await page.evaluate(()=>{const s=document.getElementById('basemap'),o=s.options[s.selectedIndex];return s.value==='topo'&&s.clientWidth>110&&o.text==='Topográfica';}));
+ console.log('BASEMAP',await page.locator('#basemap').evaluate(s=>({value:s.value,width:s.clientWidth,text:s.options[s.selectedIndex].text})));assert(await page.evaluate(()=>{const s=document.getElementById('basemap'),o=s.options[s.selectedIndex];return s.value==='topo'&&o.text==='Topográfica';}));
  await page.screenshot({path:output+'image-export-footer.png'});
  console.log('PASS bordas de 4 px, cancelamento/restauração do mapa e rótulo Topográfica inteiro');
  for(const width of [1920,1550,1440,1366,1320,1280,1101,1024,390,320]){

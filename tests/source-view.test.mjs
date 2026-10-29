@@ -21,3 +21,5 @@ test('abertura seleciona manobra dos partidos e limites/áreas da DIREx com seus
  for(const id of ['doc','fogos','om'])assert.equal(flags.get(id),false,id);
  assert.deepEqual(nodes,original);
 });
+
+test('confirmed enemy is initially visible to receiving party and suppressed in DIREx joint view',()=>{const nodes=[{id:'r',type:'group',parent:null,kmzParty:'vermelho',visible:true},{id:'m',type:'group',parent:'r',kmzParty:'vermelho',kmzPath:'Mov Man',visible:true},{id:'g',type:'group',parent:'r',kmzParty:'vermelho',visible:true},{id:'e',type:'point',parent:'g',kmzParty:'vermelho',confirmedEnemy:true,visible:true}];const visible=startupVisibility(nodes);assert.equal(visible.get('e'),true);assert.equal(visible.get('g'),true);assert.equal(sourceVisible(nodes[3],'vermelho'),true);assert.equal(sourceVisible(nodes[3],'direx'),false);});

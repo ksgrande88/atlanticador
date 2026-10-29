@@ -2,16 +2,20 @@
 import hashlib
 import hmac
 import json
+import os
+import sqlite3
 import re
 import secrets
 import threading
 import time
 from collections import OrderedDict
+from contextlib import closing
 from http.cookies import SimpleCookie
 from pathlib import Path
 
 from profiles import party_of, public_profile
 from profile_store import stored_accounts
+from access_blocks import AccessBlocks
 
 COOKIE = 'atlanticador_session'
 SESSION_SECONDS = 8 * 60 * 60
@@ -42,6 +46,8 @@ class Auth:
         self.party_enabled = lambda: False
         self.sessions = OrderedDict()
         self.failures = OrderedDict()
+        self.entries = OrderedDict()
+        self.blocks = AccessBlocks(self.path.with_name('access.sqlite3'))
         self.lock = threading.RLock()
         self.dummy = {'password_hash': password_hash(secrets.token_hex(24))}
 
@@ -64,7 +70,7 @@ class Auth:
     def credential_tag(account):
         return hashlib.sha256(json.dumps(account.get('password_hash'), sort_keys=True).encode()).hexdigest()
 
-    def login(self, login, password, address):
+    def login(self, login, password, address, entry=None):
         key = (address, login)
         now = time.time()
         with self.lock:
@@ -78,16 +84,35 @@ class Auth:
         account = self.accounts().get(login)
         valid = verify_password(password, account or self.dummy)
         with self.lock:
+            if account and party_of(account) in ('azul','vermelho'):
+                if self.blocks.blocked(login):
+                    return None, 423
+                if not valid:
+                    self.blocks.block(account, 'Senha incorreta para login válido')
+                    self.blocks.complete_entry(entry)
+                    return None, 423
             if not account or not valid:
                 self.failures.setdefault(key, []).append(now)
                 while len(self.failures) > 4096:
                     self.failures.popitem(last=False)
                 return None, 401
+            if self.needs_password_change(account):
+                window = self.entries.get(entry)
+                if window and window['party'] == party_of(account) and window['expires'] <= time.time():
+                    self.blocks.block(account, 'Prazo de 30 segundos expirado no primeiro ingresso')
+                    self.blocks.complete_entry(entry)
+                    return None, 423
+                if not window or window['party'] != party_of(account):
+                    return None, 428
+                self.entries.pop(entry, None)
+                self.blocks.complete_entry(entry)
             self.failures.pop(key, None)
             self._expire(now)
             token = secrets.token_urlsafe(40)
             session = {'user': self.public(account), 'csrf': secrets.token_urlsafe(24),
-                       'expires': now + SESSION_SECONDS, 'credential_tag': self.credential_tag(account)}
+                       'expires': now + (600 if self.needs_password_change(account) else SESSION_SECONDS),
+                       'password_change_required': self.needs_password_change(account),
+                       'credential_tag': self.credential_tag(account)}
             self.sessions[token] = session
             while len(self.sessions) > 2048:
                 self.sessions.popitem(last=False)
@@ -114,12 +139,107 @@ class Auth:
                 return None
             account = self.accounts().get(session['user']['login'])
             if (not account or party_of(account) != session['user']['party']
-                    or session.get('credential_tag') != self.credential_tag(account)):
+                    or session.get('credential_tag') != self.credential_tag(account)
+                    or self.blocks.blocked(account['login'])):
                 self.sessions.pop(self.token(headers), None)
                 return None
             session['user'] = self.public(account)
+            session['password_change_required'] = self.needs_password_change(account)
             return session
 
     def logout(self, headers):
         with self.lock:
             self.sessions.pop(self.token(headers), None)
+
+    @staticmethod
+    def needs_password_change(account):
+        return party_of(account) in ('azul', 'vermelho') and account.get('password_kind') == 'cpf'
+
+    def begin_entry(self, party):
+        if party not in ('azul', 'vermelho'):
+            raise ValueError('Partido inválido.')
+        with self.lock:
+            now = time.time()
+            for token, window in list(self.entries.items()):
+                if window['expires'] <= now:
+                    self.entries.pop(token, None)
+            token = secrets.token_urlsafe(32)
+            self.entries[token] = {'party': party, 'expires': now + 30}
+            self.blocks.begin_entry(token,party)
+            while len(self.entries) > 2048:
+                self.entries.popitem(last=False)
+            return token
+
+    def change_password(self, headers, password):
+        if not isinstance(password, str) or not 8 <= len(password) <= 128:
+            raise ValueError('A nova senha deve ter de 8 a 128 caracteres.')
+        with self.lock:
+            session = self.session(headers)
+            if not session or not session.get('password_change_required'):
+                raise ValueError('Entre novamente pelo card do seu partido.')
+            login = session['user']['login']
+            account = self.accounts()[login]
+            if verify_password(password, account):
+                raise ValueError('Escolha uma senha diferente do CPF inicial.')
+            updated = {**account, 'password_kind': 'personal', 'password_hash': password_hash(password)}
+            database = self.path.with_name('situation.sqlite3')
+            if stored_accounts(database) is not None:
+                with closing(sqlite3.connect(database)) as db, db:
+                    db.execute('BEGIN IMMEDIATE')
+                    row = db.execute('SELECT body FROM user_accounts WHERE login=?', (login,)).fetchone()
+                    if not row or self.credential_tag(json.loads(row[0])) != session['credential_tag']:
+                        raise ValueError('A senha já foi alterada. Entre novamente.')
+                    # Preserve directory metadata and assignments maintained by other workflows.
+                    original = json.loads(row[0])
+                    original.update(password_kind=updated['password_kind'], password_hash=updated['password_hash'])
+                    db.execute('UPDATE user_accounts SET body=? WHERE login=?', (json.dumps(original, ensure_ascii=False), login))
+            else:
+                data = json.loads(self.path.read_text(encoding='utf-8'))
+                for original in data['accounts']:
+                    if original['login'] == login:
+                        if self.credential_tag(original) != session['credential_tag']:
+                            raise ValueError('A senha já foi alterada. Entre novamente.')
+                        original.update(password_kind=updated['password_kind'], password_hash=updated['password_hash'])
+                        break
+                temporary = self.path.with_suffix('.json.password-tmp')
+                try:
+                    temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
+                    os.replace(temporary, self.path)
+                finally:
+                    temporary.unlink(missing_ok=True)
+            for token, other in list(self.sessions.items()):
+                if other['user']['login'] == login:
+                    self.sessions.pop(token, None)
+            token = secrets.token_urlsafe(40)
+            session = {'user': self.public(updated), 'csrf': secrets.token_urlsafe(24),
+                       'expires': time.time() + SESSION_SECONDS, 'password_change_required': False,
+                       'credential_tag': self.credential_tag(updated)}
+            self.sessions[token] = session
+            return token, session
+
+    def identify_entry(self,token,login,sequence):
+        with self.lock:
+            if not isinstance(login,str) or len(login)>100 or not isinstance(sequence,int) or sequence<0:
+                raise ValueError('Dados de ingresso inválidos.')
+            login=login.strip().lower()
+            account=self.accounts().get(login)
+            self.blocks.identify_entry(token,login if account and party_of(account) in ('azul','vermelho') else '',sequence)
+            self.expire_entries()
+
+    def expire_entries(self):
+        with self.lock:
+            accounts=self.accounts()
+            for window in self.blocks.expired_entries():
+                account=accounts.get(window['login'])
+                if account and party_of(account)==window['party'] and self.needs_password_change(account):
+                    self.blocks.block(account,'Prazo de 30 segundos expirado com login válido preenchido')
+
+    def release_account(self,login,actor):
+        with self.lock:
+            self.blocks.release(login,actor)
+            for key in list(self.failures):
+                if key[1]==login:self.failures.pop(key,None)
+            # Old entry windows must not immediately block a released account again.
+            if self.blocks.path.exists():
+                with closing(self.blocks.connect()) as db,db:
+                    db.execute('DELETE FROM entry_windows WHERE login=?',(login,))

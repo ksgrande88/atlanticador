@@ -8,7 +8,7 @@ Editar abre Efeitos imediatamente à direita de Camadas. Para adjuntos e chefes 
 
 Adição, Movimentação, Degradação e Estado admitem seleção múltipla. Cada seleção abre uma box ao lado. A interface preserva os campos das outras ferramentas ao acrescentar uma alteração. Em telas menores, a área de boxes permite navegação horizontal. Durante o desenho ou escolha no mapa, as boxes são temporariamente ocultadas; Concluir ou Cancelar desenho as restaura.
 
-A direção (SCh e Ch DIREx) abre uma lista expandida, sem ferramentas de criação. Chefes de célula e direção dispõem de Negar, Devolver e Aprovar quando competentes. Um check verde identifica cada aprovação, com a pessoa no detalhe. Negado recebe X vermelho. Devolver retorna o efeito à célula e invalida as aprovações para permitir correção e nova decisão. Qualquer adjunto ou chefe da mesma célula pode corrigir um rascunho/devolvido; atualizações concorrentes exigem recarregar a versão vigente.
+A direção (SCh e Ch DIREx) usa a mesma largura de box dos demais perfis e recebe mais altura na lista interna de efeitos, sem ferramentas de criação. A largura da janela não é duplicada. Chefes de célula e direção dispõem de Negar, Devolver e Aprovar quando competentes. Um check verde identifica cada aprovação, com a pessoa no detalhe. Negado recebe X vermelho. Devolver retorna o efeito à célula e invalida as aprovações para permitir correção e nova decisão. Qualquer adjunto ou chefe da mesma célula pode corrigir um rascunho/devolvido; atualizações concorrentes exigem recarregar a versão vigente.
 
 ## Duas aprovações
 
@@ -70,3 +70,30 @@ Boxes recolhíveis (29 OUT): barra antiga retirada; cada box tem ícone, recolhe
 
 
 Selecao e movimento em edicao: o catalogo somente de leitura e os identificadores estaveis tambem ficam disponiveis antes do fechamento, sem modificar os arquivos-fonte ou a situacao oficial. A busca ignora acentos e aceita varios termos. Selecoes piscam em ciclo de 1 segundo, incluindo ao recolher a box; Cancelar encerra a selecao e a previa daquela ferramenta. O destino indicado e desenhado imediatamente na tela, com translacao preservando geometria e deslocamento grafico. A gravacao do movimento na situacao oficial continua dependente das aprovacoes.
+
+
+## Conclusão das ferramentas, decisões e prévia do aprovador
+
+Degradação e recuperação quantitativa funcionam nos campos laterais e nos campos sobre o mapa. Enter nos campos laterais inclui o saldo no efeito; no controle do mapa, Enter ou **Concluir degradação** inclui o saldo e encerra a seleção. OK permite incluir e continuar selecionando. Os dois conjuntos de campos ficam sincronizados; os valores são limpos somente depois da persistência. Entradas inválidas ou seleção vazia deixam a ferramenta aberta e mostram a orientação no próprio controle.
+
+**Concluir estado** confirma o estado para os elementos selecionados. Os atalhos Ntz/Blq/Destr/Rcp/Cfm substituem o estado proposto anterior da mesma feição, sem empilhar estados incompatíveis. Concluir após usar um atalho não duplica sua operação. Alterações quantitativas continuam sendo incrementos sucessivos no efeito, conforme a regra do servidor; não confundir esse comportamento com múltiplos estados categóricos.
+
+**Concluir movimentação** inclui a movimentação na lista de alterações. Indicar o destino por clique também grava a proposta de movimento; a entrada numérica pode ser incluída pelo botão próprio. Repetir a indicação substitui o movimento proposto da mesma feição. A posição oficial permanece intacta até a aprovação final.
+
+As alterações da lista são persistidas em sequência, esperando gravações anteriores terminarem. Remover usa o item efetivamente selecionado e preserva a posição de rolagem do detalhe e as ferramentas abertas; a interface não volta ao início após cada remoção. Uma falha de gravação não é apresentada como alteração concluída.
+
+Enviar e decidir exibem texto de processamento, botão ocupado e animação durante a requisição, bloqueando repetição da mesma decisão. A interface confirma **Envio processado** ou **Aprovação processada** somente após uma resposta válida; a primeira aprovação já dada pela pessoa fica identificada por **✓ Aprovado**. A largura da direção permanece a padrão; a lista interna, mais alta.
+
+Ao selecionar um efeito em aprovação, agendado ou em conflito, o chefe da célula, SCh ou Ch DIREx vê automaticamente seus elementos com ciclo de **1 segundo**, contorno tracejado e apresentação das coordenadas, degradação e estado propostos. A vista considera origem e destino para enquadrar movimentações. Adições também são exibidas e destacadas para análise, sem entrar no catálogo oficial. Fechar Efeitos encerra o destaque e recolhe as adições reveladas automaticamente para revisão; efetivar encerra a prévia e mostra a situação oficial resultante. A seleção para análise é somente apresentação no navegador, sem publicação de coordenadas ou efeitos.
+
+O indicador **D** usa caixa menor, proporção natural do texto e não recebe o estiramento horizontal aplicado às legendas compostas. As demais marcações de degradação/estado mantêm sua apresentação.
+
+### Respostas de erro e validação desta etapa
+
+Uma resposta HTML do servidor/proxy não é interpretada diretamente como JSON nem mostrada como erro técnico de parser. A mensagem informa o código HTTP e que não foi possível confirmar a operação, orientando conferir o efeito antes de tentar novamente. Não há repetição automática de POST, pois o servidor pode ter processado uma requisição cuja resposta foi perdida. Falhas de autorização/validação em JSON continuam exibindo a orientação recebida.
+
+O erro remoto apresentado pelo usuário foi uma resposta HTML no lugar de JSON. A origem específica no RPi/proxy não foi comprovada: uma tentativa de leitura dos logs via SSH não autenticou. O tratamento e a recuperação do botão foram testados localmente com HTTP 502 simulado; isso não prova que a causa do erro remoto esteja resolvida. Confirmar envio e aprovação na instalação remota após a publicação/atualização autorizada.
+
+Validação local concluída: **72 testes de lógica JavaScript**, **16 cenários do fluxo de efeitos**, os testes de seleção/movimentação ao vivo e **16 verificações específicas dos controles e aprovadores** em `tests/effect-controls-browser-check.mjs`. A suíte específica cobre campos e Enter, conclusão, validação, estado sem repetição, movimentos na lista, remoção com rolagem preservada, HTML 502 sem repetição automática, animação/resultado, largura de Ch/SCh, prévia com movimento/degradação/estado, proporção do D e adições para análise. Usa contas e fontes fictícias e confirma que os dados oficiais só mudam no momento previsto pelas aprovações. Os testes de animação esperam a estabilização do redesenho, sem depender de um elemento SVG que já tenha sido substituído.
+
+As correções desta seção permanecem locais até novo pedido de commit. Neste projeto, o pedido de commit inclui push, conforme instrução do usuário; a implantação no RPi é etapa separada. Não foram aplicados efeitos de teste em dados reais.

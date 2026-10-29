@@ -145,6 +145,19 @@ export function installSituationUI({session,refreshSources,focusElement,onActor=
       const update=()=>{const person=data.roles.find(p=>p.login===people.value);functions.value=person.function;cell.value=person.cell;};people.onchange=update;update();
       append(roleHost,field('Integrante DIREx',people),field('Função',functions),field('Célula',cell),button('Salvar atribuição',()=>run(async()=>{await request('roles',{login:people.value,function:functions.value,cell:cell.value});await load();renderAdministration();message.textContent='Atribuição registrada.';})));
     }).catch(error);
+    const blockedHost=el('section',null,'situation-card');parent.append(blockedHost);
+    const showBlocks=async()=>{
+      const report=await request('access-blocks');blockedHost.replaceChildren(el('h3','Relatório de contas bloqueadas'));
+      blockedHost.append(el('p',`${report.blocked.length} bloqueios ativos de ingresso. Horários de Brasília.`));
+      for(const account of report.blocked){const row=el('section',null,'situation-card');append(row,el('strong',`${account.rank} ${account.name} · ${account.login}`),el('p',`${account.party} · ${account.reason}`),el('p',time(account.blocked_at)),button('Liberar conta',()=>run(async()=>{await request('access-blocks/release',{login:account.login});await showBlocks();message.textContent='Conta liberada. O usuário pode reabrir as instruções e tentar novamente.';})));blockedHost.append(row);}
+      const history=el('details');history.append(el('summary','Histórico de bloqueios e liberações'));
+      for(const entry of report.history)history.append(el('p',`${time(entry.at)} · ${entry.login} · ${entry.action} · ${entry.reason} · responsável: ${entry.actor}`));
+      blockedHost.append(history,button('Baixar relatório CSV',()=>{
+        const cell=value=>'"'+String(value??'').replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"';
+        const rows=[['Horário Brasília','Login','Posto','Nome','Partido','Ação','Motivo','Responsável'],...report.history.map(e=>[time(e.at),e.login,e.rank,e.name,e.party,e.action,e.reason,e.actor])];
+        const url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(row=>row.map(cell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'})),link=el('a');link.href=url;link.download='atlanticador-contas-bloqueadas.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      }));
+    };showBlocks().catch(error);
     const directoryHost=el('section',null,'situation-card');parent.append(directoryHost);
     request('profiles').then(({profiles})=>{
       append(directoryHost,el('h3','Cadastro de usuários'),el('p',`${profiles.length} pessoas · partido e função separados. Novas contas sem credencial permanecem bloqueadas.`));

@@ -1,0 +1,9 @@
+const dialog=document.getElementById('entry-dialog'),ready=document.getElementById('entry-ready'),error=document.getElementById('entry-error'),clock=document.getElementById('entry-clock');let interval,sequence=0;const login=document.getElementById('login');
+async function identify(){await fetch('/api/entry/identify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({login:login.value,sequence:++sequence})});}
+login.addEventListener('input',()=>{if(!dialog.open)identify().catch(()=>{});});
+function show(){dialog.showModal();}
+dialog.addEventListener('cancel',event=>{event.preventDefault();ready.click();});
+ready.onclick=async()=>{ready.disabled=true;error.textContent='';try{const response=await fetch('/api/entry/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({party:document.body.dataset.party})});const result=await response.json();if(!response.ok)throw Error(result.error||'Não foi possível iniciar o ingresso.');const deadline=performance.now()+result.seconds*1000;clearInterval(interval);function tick(){const remaining=Math.max(0,Math.ceil((deadline-performance.now())/1000));clock.textContent=remaining?'Primeiro ingresso: '+remaining+' segundos':'Prazo encerrado. Login válido preenchido: solicite liberação à DIREx.';if(!remaining)clearInterval(interval);}tick();interval=setInterval(tick,250);dialog.close();identify().catch(()=>{});document.getElementById('login').focus();}catch(e){error.textContent=e.message;}finally{ready.disabled=false;}};
+document.getElementById('entry-instructions').onclick=show;
+fetch('/api/session').then(async response=>{if(!response.ok)show();}).catch(show);
+document.addEventListener('atl-password-change',()=>{clearInterval(interval);clock.textContent='';if(dialog.open)dialog.close();});

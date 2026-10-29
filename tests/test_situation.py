@@ -77,14 +77,14 @@ class SituationTests(unittest.TestCase):
         self.freeze();event=self.s.propose(self.people['final'],self.body());event=self.change(event,'enviar')
         with self.assertRaises(SituationError):self.change(event,'aprovar')
         event=self.change(event,'aprovar','sub');event=self.change(event,'efetivar','sub');self.assertEqual(event['status'],'efetivado')
-    def test_destroyed_and_neutralized_cannot_move_until_approved_recovery(self):
+    def test_neutralized_can_recover_but_destroyed_is_irreversible(self):
         self.freeze();self.apply(self.approved(self.body(action='neutralizar')))
         with self.assertRaises(SituationError):self.s.propose(self.people['chief'],self.body(action='mover',destination=[-44,-23]))
         self.apply(self.approved(self.body(action='recuperar',remaining_damage=10)))
         self.apply(self.approved(self.body(action='mover',destination=[-44,-23])));self.assertEqual(self.element()['anchor'],[-44,-23])
         self.apply(self.approved(self.body(action='destruir')))
         with self.assertRaises(SituationError):self.s.propose(self.people['chief'],self.body(action='degradar'))
-        self.apply(self.approved(self.body(action='recuperar',remaining_damage=30)));self.assertEqual(self.element()['damage'],30)
+        with self.assertRaises(SituationError):self.s.propose(self.people['chief'],self.body(action='recuperar',remaining_damage=30))
     def test_pending_must_be_explicitly_reconciled_and_other_proposal_becomes_stale(self):
         self.freeze();one=self.approved(self.body());two=self.approved(self.body(action='mover',destination=[-44,-23]))
         with self.assertRaises(SituationError) as error:self.change(one,'efetivar')
