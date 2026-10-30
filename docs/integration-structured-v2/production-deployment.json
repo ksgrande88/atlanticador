@@ -5,10 +5,18 @@
   "backup": "/home/ksgrande88/atlanticador-backups/20261030T104031892814Z",
   "structured_map": true,
   "https_direct": true,
-  "cloudflare_retired": true,
+  "cloudflare_retired": false,
   "independent_public_root_status": 200,
   "independent_public_tls_validation": true,
   "independent_public_card_has_ipv6_without_cloudflare": true,
   "real_account_browser_verification": "pending; do not create operational test events",
-  "independent_public_session_without_login_status": 401
+  "independent_public_session_without_login_status": 401,
+  "initial_reported_cloudflare_retired": true,
+  "current_public_entry": "https://suites-cgi-information-volunteer.trycloudflare.com/",
+  "current_card_commit": "d17475e7cbda7d68a9a3102ed211640d3a304e5b",
+  "current_public_ipv4_status_from_agent_machine": 200,
+  "current_session_without_login_ipv4_status": 401,
+  "current_card_published": true,
+  "external_eceme_access": "pending retest via restored tunnel; direct IPv6 failed from ECEME",
+  "verification_scope": "Checks from the agent Windows environment are not proof of connectivity from unrelated networks"
 }
