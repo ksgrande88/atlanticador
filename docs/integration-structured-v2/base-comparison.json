@@ -1,0 +1,42 @@
+{
+  "head": "ca157d07b76c2a6d27e2dfe22e30ae8915867e19",
+  "manifest_files": 43,
+  "manifest_errors": [],
+  "files": [
+    {
+      "path": "serve.py",
+      "head_sha256": "b0a0626528995c7ba061462ec118a1a848e44107d19288794f375159589f9871",
+      "base_sha256": "b4ed053aa1ddb0888b22ad77d98e80874dcd7d3e6c957024383f103a97767321",
+      "base_hash_verified": true,
+      "equal_after_line_ending_normalization": true
+    },
+    {
+      "path": "situation.py",
+      "head_sha256": "63fb0e9c6c44bea761fbc31bcd960aa154516c4e2878439efe4ae711861c6352",
+      "base_sha256": "d144b8526277bb059b59928652b12f67a2c47891b84b4d19bdbbeb33441422b0",
+      "base_hash_verified": true,
+      "equal_after_line_ending_normalization": true
+    },
+    {
+      "path": "effect_workflow.py",
+      "head_sha256": "c1ea1d55c4d7169a01d2c484f5cc63b98d23d0bd1a0ef4a4ea27cf90855e8c1e",
+      "base_sha256": "8f8ac8c461fa97fa9f6e5a9f4d4a659d1f8d8c24fb7def959b099782694a848c",
+      "base_hash_verified": true,
+      "equal_after_line_ending_normalization": true
+    },
+    {
+      "path": "sources.py",
+      "head_sha256": "d57ff594032cb514902c31e78e78a801c3330cee07adc0e3a64e3a698bc9b0d2",
+      "base_sha256": "62c1bc46ab8de79dbbffd89d1eae65ca0380632144b5974a46e996ef61a57e0c",
+      "base_hash_verified": true,
+      "equal_after_line_ending_normalization": true
+    },
+    {
+      "path": "frontend/src/viewer.mjs",
+      "head_sha256": "dc45ca5c577828011f5985358d0f1657bc09a5ed6140df22b19147cd4df5aab3",
+      "base_sha256": "010b1e3f1c4bcd58b30cbb7a33ddb805c1ae57b96e25a60da3ecfb06e95ba884",
+      "base_hash_verified": true,
+      "equal_after_line_ending_normalization": true
+    }
+  ]
+}

@@ -202,7 +202,7 @@ class EffectWorkflow:
             states[state['id']]=state;db.execute('INSERT INTO elements VALUES(?,?)',(state['id'],encode(state)))
         effect.update(operations=checked['operations'],additions=checked['additions'],status='efetivado',effective_at=clock(),effective_by=actor)
         self.save_effect(db,actor,effect,'efetivar_efeito')
-        self._publish(db,{r['source']:bytes(r['data']) for r in db.execute('SELECT * FROM baselines')},states)
+        self._after_effect(db,states)
 
     def effect_decide(self,user,identity,body):
         with self.transaction() as db:

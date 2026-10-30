@@ -1,0 +1,30 @@
+{
+  "checks": 6,
+  "allPassed": true,
+  "report": [
+    {
+      "name": "shared colors and opacity",
+      "passed": true
+    },
+    {
+      "name": "inline overrides shared style",
+      "passed": true
+    },
+    {
+      "name": "zero width suppresses polygon outline",
+      "passed": true
+    },
+    {
+      "name": "highlight-only StyleMap",
+      "passed": true
+    },
+    {
+      "name": "numeric style limits",
+      "passed": true
+    },
+    {
+      "name": "multipart geometry with hole",
+      "passed": true
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+{
+  "kind": "synthetic-local-python-api-no-network-or-pixels",
+  "results": [
+    {
+      "elements_per_source": 100,
+      "total_elements": 300,
+      "mode": "kmz",
+      "approval": {
+        "median_ms": 51.159,
+        "p95_ms": 56.892,
+        "samples": 8
+      },
+      "approval_cpu": {
+        "median_ms": 46.875,
+        "p95_ms": 62.5,
+        "samples": 8
+      },
+      "read_and_encode": {
+        "median_ms": 1.102,
+        "p95_ms": 1.29,
+        "samples": 8
+      },
+      "payload_bytes": 3807,
+      "database_bytes": 417792,
+      "baseline_kmz_bytes": 3570
+    },
+    {
+      "elements_per_source": 100,
+      "total_elements": 300,
+      "mode": "structured-v2",
+      "approval": {
+        "median_ms": 10.392,
+        "p95_ms": 13.274,
+        "samples": 8
+      },
+      "approval_cpu": {
+        "median_ms": 7.812,
+        "p95_ms": 15.625,
+        "samples": 8
+      },
+      "read_and_encode": {
+        "median_ms": 2.58,
+        "p95_ms": 2.814,
+        "samples": 8
+      },
+      "payload_bytes": 18145,
+      "database_bytes": 1032192,
+      "baseline_kmz_bytes": 3570,
+      "read_during_export_ms": 1.8943999893963337,
+      "approval_during_export": true,
+      "last_export_ms": 52.30310000479221,
+      "bounded_batch_and_idempotence": true
+    },
+    {
+      "elements_per_source": 1500,
+      "total_elements": 4500,
+      "mode": "kmz",
+      "approval": {
+        "median_ms": 682.821,
+        "p95_ms": 702.653,
+        "samples": 8
+      },
+      "approval_cpu": {
+        "median_ms": 679.688,
+        "p95_ms": 687.5,
+        "samples": 8
+      },
+      "read_and_encode": {
+        "median_ms": 1.159,
+        "p95_ms": 1.586,
+        "samples": 8
+      },
+      "payload_bytes": 43420,
+      "database_bytes": 3395584,
+      "baseline_kmz_bytes": 24108
+    },
+    {
+      "elements_per_source": 1500,
+      "total_elements": 4500,
+      "mode": "structured-v2",
+      "approval": {
+        "median_ms": 118.116,
+        "p95_ms": 122.984,
+        "samples": 8
+      },
+      "approval_cpu": {
+        "median_ms": 109.375,
+        "p95_ms": 125.0,
+        "samples": 8
+      },
+      "read_and_encode": {
+        "median_ms": 20.906,
+        "p95_ms": 23.04,
+        "samples": 8
+      },
+      "payload_bytes": 262647,
+      "database_bytes": 11780096,
+      "baseline_kmz_bytes": 24108,
+      "read_during_export_ms": 19.77319992147386,
+      "approval_during_export": true,
+      "last_export_ms": 697.468499885872,
+      "bounded_batch_and_idempotence": true
+    }
+  ]
+}

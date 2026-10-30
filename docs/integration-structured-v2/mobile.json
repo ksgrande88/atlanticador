@@ -1,0 +1,25 @@
+{
+  "checks": 4,
+  "allPassed": true,
+  "mobile": true,
+  "extraFeaturesPerSource": 120,
+  "report": [
+    {
+      "check": 2,
+      "name": "Aprovação real atualiza estado por JSON e grava primeira revisão sem gerar KMZ"
+    },
+    {
+      "check": 4,
+      "name": "Espelhos confirmados chegam por JSON com símbolos sanitizados e sem liberar base adversária"
+    },
+    {
+      "check": 5,
+      "name": "Adversário confirmado acompanha movimento e degradação sem geração ou download KMZ"
+    },
+    {
+      "check": 10,
+      "name": "Adição inválida preserva mapa completo; recuperação e HEAD não contornam segregação"
+    }
+  ],
+  "pageErrors": []
+}

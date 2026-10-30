@@ -1,3 +1,5 @@
+import {appendOfficialDetails} from './official-additions.mjs';
+import {applyOfficialState} from './official-scene.mjs';
 import './colour-picker.mjs';
 import {liveEditingScene} from './effect-live-edit.mjs';
 import {dockBox} from './box-dock.mjs';
@@ -59,6 +61,7 @@ const overlay = svg('svg', {class:'vector-scene edit-overlay', 'aria-hidden':'tr
 map.getContainer().append(grid, root, overlay, gridLabels);
 const renderer = new Renderer(map, root, overlay,{onAssetReady:schedule});
 let scene = {version:2,nodes:[],features:[]}, activeParty = ['azul','vermelho'].includes(session.user.party)?session.user.party:'direx', selected = new Set(), tree;
+const structuredBaselines = new Map();
 let sources = new Map(), remoteStatus = [], sourceErrors = new Map(), expanded = new Map();
 let frame, baseLayer, noticeTimer, fitted = false, menuTarget = null, menuTimer;
 let spiderPositions=new Map();
@@ -282,11 +285,18 @@ function stableScene(input,party) {
     badges:Object.fromEntries(Object.entries(f.badges||{}).map(([id,c])=>[vmap.get(id),c]))};});
   return {version:2,nodes,features};
 }
-async function loadSource(state) {
+async function loadSource(state,structured,target=sources) {
   if(!allowedSources.has(state.id))return;
   if(!state.version||sources.get(state.id)?.version===state.version)return;
   try {
-    const response=await fetch('/api/kmz/'+state.id);
+    const isStructured=state.transport==='structured-v2';
+    const known=structuredBaselines.get(state.id);
+    if(isStructured&&known?.version===state.baseline_version){
+      const current=structured.sources.find(s=>s.id===state.id);
+      const projected=appendOfficialDetails(applyOfficialState(known.scene,current.states),current);
+      target.set(state.id,{version:state.version,scene:projected,warnings:known.warnings});sourceErrors.delete(state.id);return;
+    }
+    const response=await fetch((isStructured?'/api/map-baseline/':'/api/kmz/')+state.id);
     if(response.status===401){endSession();return;}
     if(!response.ok)throw Error('Fonte indisponível');
     const {scene:incoming,warnings}=await readMapFile(new File([await response.blob()],state.id+'.kmz'));
@@ -304,7 +314,14 @@ async function loadSource(state) {
 
     // ETag binds the bytes to their actual snapshot even if the server updated after the manifest response.
     const version=response.headers.get('ETag')?.replaceAll('"','')||state.version;
-    sources.set(state.id,{version,scene:stableScene(incoming,state.id),warnings});
+    const imported=stableScene(incoming,state.id);
+    if(isStructured){
+      if(version!==state.baseline_version)throw Error('A base oficial mudou durante a leitura.');
+      const current=structured.sources.find(s=>s.id===state.id);
+      const projected=appendOfficialDetails(applyOfficialState(imported,current.states),current);
+      structuredBaselines.set(state.id,{version,scene:imported,warnings});
+      target.set(state.id,{version:state.version,scene:projected,warnings});
+    }else target.set(state.id,{version,scene:imported,warnings});
     sourceErrors.delete(state.id);
   } catch(error) {sourceErrors.set(state.id,error.message);}
 }
@@ -329,6 +346,7 @@ function endSession(){
   root.replaceChildren();renderTree();location.replace('/');
 }
 async function poll() {
+  const started=performance.now();
   clearTimeout(pollTimer);
   try {
     const current=await fetch('/api/session');
@@ -341,12 +359,23 @@ async function poll() {
     remoteStatus=(await response.json()).sources.filter(s=>allowedSources.has(s.id));
     for(const key of sources.keys())if(!allowedSources.has(key))sources.delete(key);
     const before=[...sources.values()].map(s=>s.version).join();
-    await Promise.all(remoteStatus.map(loadSource));
+    let structured=null;
+    if(remoteStatus.some(s=>s.transport==='structured-v2')){
+      const response=await fetch('/api/map-state');if(!response.ok)throw Error('Estado oficial indisponível.');
+      structured=await response.json();if(structured.schema!==2||structured.transport!=='structured-v2')throw Error('Formato oficial inválido.');
+      remoteStatus=remoteStatus.map(s=>s.transport==='structured-v2'?{...s,...structured.sources.find(current=>current.id===s.id)}:s);
+    }
+    const nextSources=structured?new Map(sources):sources;
+    await Promise.all(remoteStatus.map(state=>loadSource(state,structured,nextSources)));
+    if(structured&&remoteStatus.some(s=>s.transport==='structured-v2'&&nextSources.get(s.id)?.version!==s.version))throw Error('Conjunto oficial incompleto; última visualização preservada.');
+    sources=nextSources;
     if(before!==[...sources.values()].map(s=>s.version).join()){
       assemble();if(!fitted&&scene.features.length){fitStartup();fitted=true;}
     }
     syncLabel();await situationUI?.refresh();
   } catch { $('sync-status').textContent='Sem conexão com o servidor · última visualização preservada';$('sync-status').classList.add('is-error'); }
+  performance.clearMeasures('atlanticador-refresh');
+  performance.measure('atlanticador-refresh',{start:started,end:performance.now()});
   pollTimer=setTimeout(poll,15000);
 }
 function fitNode(id) {

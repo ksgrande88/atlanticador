@@ -2,10 +2,12 @@
 from __future__ import annotations
 import argparse
 import hmac
+import gzip
 import json
 import posixpath
 import sqlite3
 import threading
+from time import perf_counter
 from http.cookies import SimpleCookie
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -21,12 +23,17 @@ ROOT = Path(__file__).resolve().parent
 
 
 class Handler(SimpleHTTPRequestHandler):
+    def handle_one_request(self):
+        self.request_started = perf_counter()
+        return super().handle_one_request()
+
     def __init__(self, *args, auth, sources, secure_cookie=False, situation=None, **kwargs):
         self.auth, self.sources, self.secure_cookie = auth, sources, secure_cookie
         self.situation = situation
         super().__init__(*args, directory=str(ROOT / 'frontend'), **kwargs)
 
     def end_headers(self):
+        self.send_header('Server-Timing', 'app;dur=%.3f' % ((perf_counter()-getattr(self,'request_started',perf_counter()))*1000))
         self.send_header('Cache-Control', getattr(self,'resource_cache','no-store, private'))
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Referrer-Policy', 'strict-origin-when-cross-origin')
@@ -39,9 +46,27 @@ class Handler(SimpleHTTPRequestHandler):
 
     def reply(self, status, payload, headers=None):
         data = json.dumps(payload, ensure_ascii=False).encode()
+        map_state = urlsplit(self.path).path == '/api/map-state'
+        compressed = False
+        if map_state and status == 200 and len(data) >= 16384:
+            encodings = {}
+            for item in self.headers.get('Accept-Encoding', '').split(','):
+                name, *parameters = item.strip().lower().split(';')
+                quality = 1.0
+                for parameter in parameters:
+                    key, _, value = parameter.strip().partition('=')
+                    if key == 'q':
+                        try:quality = float(value)
+                        except ValueError:quality = 0.0
+                encodings[name] = quality
+            if 0 < encodings.get('gzip', encodings.get('*', 0)) <= 1:
+                data = gzip.compress(data, compresslevel=1, mtime=0)
+                compressed = True
         self.send_response(status)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(data)))
+        if map_state:self.send_header('Vary', 'Accept-Encoding')
+        if compressed:self.send_header('Content-Encoding', 'gzip')
         for key, value in (headers or {}).items():
             self.send_header(key, value)
         self.end_headers()
@@ -68,7 +93,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not session:
                 return self.reply(401, {'error': 'Entre para acessar.'})
             # Parse and authorize the exact same source key used by the handler.
-            for prefix in ('/api/kmz/', '/api/icon-manifest/', '/api/icons/'):
+            for prefix in ('/api/kmz/', '/api/map-baseline/', '/api/icon-manifest/', '/api/icons/'):
                 if path.startswith(prefix):
                     parts = path[len(prefix):].split('/')
                     expected = 2 if prefix == '/api/icons/' else 1
@@ -76,11 +101,32 @@ class Handler(SimpleHTTPRequestHandler):
                         return self.reply(404, {'error': 'Endereço de fonte inválido.'})
                     if parts[0] not in allowed_sources(session['user']):
                         return self.reply(403, {'error': 'Fonte de outro partido não autorizada.'})
+            if path.startswith('/api/map-symbol/'):
+                try:
+                    source,token=self.situation.map_symbol(session['user'],path.rsplit('/',1)[-1])
+                    payload=self.sources.icon(source,token)
+                    if not payload:return self.reply(502,{'error':'Símbolo indisponível.'})
+                    self.send_response(200);self.send_header('Content-Type','image/png');self.send_header('Content-Length',str(len(payload)));self.end_headers()
+                    if self.command!='HEAD':self.wfile.write(payload)
+                    return
+                except SituationError as error:return self.reply(error.status,{'error':str(error)})
+            if path == '/api/map-state':
+                try:return self.reply(200,self.situation.map_state(session['user']))
+                except SituationError as error:return self.reply(error.status,{'error':str(error)})
+            if path.startswith('/api/map-baseline/'):
+                if not self.situation.structured_map:return self.reply(404,{'error':'Transporte estruturado não ativado.'})
+                snapshot=self.situation.baseline_snapshot(path.rsplit('/',1)[-1])
+                if not snapshot:return self.reply(409,{'error':'Base oficial ainda indisponível.'})
+                payload,version=snapshot
+                self.send_response(200);self.send_header('Content-Type','application/vnd.google-earth.kmz');self.send_header('ETag','"'+version+'"');self.send_header('Content-Length',str(len(payload)));self.end_headers()
+                if self.command!='HEAD':self.wfile.write(payload)
+                return
             if path.startswith('/api/control/'):
                 if not self.situation:return self.reply(503,{'error':'Controle não configurado.'})
                 try:
                     user=session['user']
                     if path=='/api/control/status':return self.reply(200,self.situation.status(user))
+                    if path=='/api/control/map-exports':return self.reply(200,self.situation.map_exports(user))
                     if path=='/api/control/elements':
                         if self.situation.closed:return self.reply(200,{'elements':self.situation.catalog(user)})
                         rows=[]
@@ -262,6 +308,7 @@ class Handler(SimpleHTTPRequestHandler):
                     try:self.auth.release_account(login,user['login'])
                     except ValueError as error:return self.reply(400,{'error':str(error)})
                     return self.reply(200,{'ok':True})
+                if path=='/api/control/map-exports/materialize':return self.reply(200,self.situation.map_exports(user,True))
                 if path=='/api/control/triggers':return self.reply(200,{'id':self.situation.add_trigger(user,data.get('name'))})
                 if path=='/api/control/roles':return self.reply(200,{'roles':self.situation.roles(user,data)})
                 if path=='/api/control/effects':return self.reply(200,self.situation.effect_create(user))
@@ -297,14 +344,17 @@ def main():
     parser.add_argument('--sync-interval', type=int, default=60)
     parser.add_argument('--no-sync', action='store_true', help='Somente usar o cache validado')
     parser.add_argument('--allow-party-preview', action='store_true', help='Teste local: consulta segregada dos partidos antes do fechamento')
+    parser.add_argument('--structured-map', action='store_true', help='Laboratório: estado por JSON e KMZ sob demanda')
     args = parser.parse_args()
+    if args.structured_map and args.host not in ('127.0.0.1','localhost','::1'):
+        parser.error('Transporte estruturado experimental restrito a loopback.')
     if args.allow_party_preview and args.host not in ('127.0.0.1', 'localhost', '::1'):
         parser.error('A prévia de partidos só pode ser servida em loopback.')
     args.data_dir.mkdir(parents=True, exist_ok=True)
     initialize_source_config(args.data_dir, ROOT / 'config/sources.example.json')
     auth = Auth(args.data_dir / 'accounts.json')
     sources = SourceStore(args.data_dir, args.sync_interval)
-    situation = Situation(args.data_dir, ROOT / 'frontend/assets/status', auth.accounts)
+    situation = Situation(args.data_dir, ROOT / 'frontend/assets/status', auth.accounts, structured_map=args.structured_map)
     auth.party_enabled = lambda: args.allow_party_preview or situation.closed
     sources.official = situation
     if not args.no_sync:

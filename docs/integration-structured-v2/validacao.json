@@ -1,0 +1,47 @@
+{
+  "checks": 10,
+  "allPassed": true,
+  "report": [
+    {
+      "check": 1,
+      "name": "Sessão, segregação e bloqueio de adversário não confirmado e da fila privada"
+    },
+    {
+      "check": 2,
+      "name": "Aprovação real atualiza estado por JSON e grava primeira revisão sem gerar KMZ"
+    },
+    {
+      "check": 3,
+      "name": "Ponto com calunga, linha, área, seta e camada vazia passam por JSON sem transporte KMZ"
+    },
+    {
+      "check": 4,
+      "name": "Espelhos confirmados chegam por JSON com símbolos sanitizados e sem liberar base adversária"
+    },
+    {
+      "check": 5,
+      "name": "Adversário confirmado acompanha movimento e degradação sem geração ou download KMZ"
+    },
+    {
+      "check": 6,
+      "name": "Quatro revisões imutáveis e pendentes sobrevivem à reabertura em outro processo"
+    },
+    {
+      "check": 7,
+      "name": "Falha no segundo KMZ preserva primeira revisão e conserva trabalhos restantes para retomada"
+    },
+    {
+      "check": 8,
+      "name": "Materialização preserva as quatro versões históricas, fila DIREx e idempotência"
+    },
+    {
+      "check": 9,
+      "name": "Banco e histórico reabrem nos modos padrão e estruturado sem perder versões ou duplicar fila"
+    },
+    {
+      "check": 10,
+      "name": "Adição inválida preserva mapa completo; recuperação e HEAD não contornam segregação"
+    }
+  ],
+  "pageErrors": []
+}

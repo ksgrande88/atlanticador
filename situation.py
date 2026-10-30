@@ -9,6 +9,7 @@ import sqlite3
 import threading
 import uuid
 from effect_workflow import EffectWorkflow
+from structured_map import StructuredMap
 from profiles import party_of, public_profile, FUNCTION_ROLES
 from function_roles import FUNCTIONS, initial_assignment
 from official_kmz import index_baseline, build_snapshots
@@ -20,8 +21,9 @@ FINAL=('sch_direx','ch_direx')
 class SituationError(Exception):
     def __init__(self,message,status=400,**details):super().__init__(message);self.status=status;self.details=details
 
-class Situation(EffectWorkflow):
-    def __init__(self,directory,asset_directory,accounts):
+class Situation(EffectWorkflow, StructuredMap):
+    def __init__(self,directory,asset_directory,accounts,structured_map=False):
+        self.structured_map=structured_map
         self.directory=Path(directory);self.directory.mkdir(parents=True,exist_ok=True)
         self.path=self.directory/'situation.sqlite3';self.assets=Path(asset_directory);self.accounts=accounts;self.lock=threading.RLock()
         with self.transaction() as db:
@@ -38,6 +40,7 @@ class Situation(EffectWorkflow):
              CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON audit BEGIN SELECT RAISE(ABORT,'Histórico imutável'); END;
              CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON audit BEGIN SELECT RAISE(ABORT,'Histórico imutável'); END;''')
             self.init_effects(db)
+            self._init_map_exports(db)
             for account in self.accounts().values():
                 assignment=initial_assignment(account);db.execute('INSERT OR IGNORE INTO roles VALUES(?,?,?)',(account['login'],assignment['function'],assignment['cell']))
             for name in ('Problema Militar Simulado nº 1','Confronto do dia X','Fogos de artilharia inimiga','Atuação de Op Esp'):
@@ -134,8 +137,8 @@ class Situation(EffectWorkflow):
         directory=self.directory/'situation-backups';directory.mkdir(exist_ok=True)
         version=hashlib.sha256(data).hexdigest();path=directory/f'{datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")}-{kind}-{source}-{version[:12]}.kmz';path.write_bytes(data)
 
-    def _publish(self,db,baselines,states):
-        for source,data in build_snapshots(baselines,states,self.assets,[json.loads(r[0]) for r in db.execute('SELECT body FROM effect_records')]).items():
+    def _publish(self,db,baselines,states,effects=None,prepared=None):
+        for source,data in (prepared if prepared is not None else build_snapshots(baselines,states,self.assets,effects if effects is not None else [json.loads(r[0]) for r in db.execute('SELECT body FROM effect_records')])).items():
             version=hashlib.sha256(data).hexdigest();old=db.execute('SELECT version FROM current WHERE source=?',(source,)).fetchone()
             if old and old['version']==version:continue
             db.execute('INSERT OR IGNORE INTO snapshots VALUES(?,?,?,?)',(version,source,data,now()));db.execute('INSERT OR REPLACE INTO current VALUES(?,?)',(source,version))
@@ -143,12 +146,19 @@ class Situation(EffectWorkflow):
             if source=='direx':db.execute('INSERT INTO publications(version,created_at) VALUES(?,?)',(version,now()))
 
     def snapshot(self,source):
+        if self.structured_map:
+            self.materialize_exports()
         with self.transaction() as db:
+            if not self.structured_map:self._ensure_kmz(db)
             row=db.execute('SELECT s.data,s.version FROM snapshots s JOIN current c ON c.version=s.version WHERE c.source=?',(source,)).fetchone()
             return (bytes(row['data']),row['version']) if row else None
 
     def sources_status(self):
         with self.transaction() as db:
+            if self.structured_map and self._structured_supported(db):
+                states=self._map_sources(db,('azul','vermelho','direx'))
+                return [{**{k:s[k] for k in ('id','version','baseline_version')},'transport':'structured-v2','name':s['id'],'status':'ok','time_kind':'official','official':True,'updated_at':s['updated_at'],'checked_at':now()} for s in states]
+            self._ensure_kmz(db)
             return [{'id':r['source'],'name':{'azul':'Azul','vermelho':'Vermelho','direx':'DIREx'}[r['source']],'version':r['version'],'updated_at':r['created_at'],'checked_at':now(),'status':'ok','time_kind':'official','official':True} for r in db.execute('SELECT s.* FROM snapshots s JOIN current c ON c.version=s.version')]
 
     def catalog(self,user):

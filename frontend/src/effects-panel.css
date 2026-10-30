@@ -22,7 +22,7 @@ main:has(#layers-panel:not(.is-open)) .effects-workspace{left:10px;max-width:cal
 .effects-workspace{top:10px;left:calc(var(--layer-width) + 20px);height:calc(100% - 10px - var(--footer-height) - 8px)}
 main:has(#layers-panel:not(.is-open)) .effects-workspace{left:62px;max-width:calc(100% - 72px)}
 .effect-box.is-collapsed,.effect-box.is-director.is-collapsed{flex-basis:44px;width:44px;min-width:44px}.effect-box.is-collapsed>:not(.panel-heading){display:none!important}.tool-box-actions{display:flex;justify-content:flex-end;gap:6px;padding:6px;border-top:1px solid #a7b1c155;flex-shrink:0}.tool-box-actions button{font-size:12px}.tool-box-actions[hidden]{display:none}
-@media(max-width:800px){.effects-workspace{left:calc(min(var(--layer-width),100vw - 20px) + 20px);max-width:calc(100% - 20px)}main:has(#layers-panel:not(.is-open)) .effects-workspace{left:62px;max-width:calc(100% - 72px)}}
+@media(max-width:800px){.effects-workspace,main:has(#layers-panel:not(.is-open)) .effects-workspace{left:10px;max-width:calc(100% - 20px)}}
 
 .effect-tool-box{flex-basis:calc(var(--layer-width)*.5);width:calc(var(--layer-width)*.5)}
 .effect-tool-box .dock-heading{gap:3px;padding:4px}.effect-tool-box .dock-heading h2{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.effect-tool-box .dock-heading .dock-icon{width:25px;min-width:25px;height:28px}.effect-tool-box .dock-heading .dock-icon svg{width:23px;height:23px}.effect-tool-box .dock-heading .dock-close,.effect-tool-box .dock-heading .dock-collapse{width:22px;min-width:22px;height:25px}.effect-tool-box .dock-heading .dock-collapse{font-size:19px}

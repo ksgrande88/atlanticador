@@ -1,0 +1,17 @@
+{
+  "total_elements": 4500,
+  "confirmed_enemies": 1000,
+  "payload_identical": true,
+  "movement_not_stale": true,
+  "revocation_not_stale": true,
+  "timings": {
+    "before": {
+      "median_ms": 67.47550005093217,
+      "samples": 8
+    },
+    "after": {
+      "median_ms": 28.787649935111403,
+      "samples": 8
+    }
+  }
+}

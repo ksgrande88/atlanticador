@@ -1,0 +1,58 @@
+{
+  "kind": "synthetic-local-bounded-resource-experiment",
+  "total_elements": 4500,
+  "revisions": 30,
+  "before_memory": {
+    "rss_bytes": 49975296,
+    "peak_rss_bytes": 93790208
+  },
+  "growth": [
+    {
+      "revisions": 10,
+      "database_bytes": 14266368,
+      "memory": {
+        "rss_bytes": 53698560,
+        "peak_rss_bytes": 93790208
+      }
+    },
+    {
+      "revisions": 20,
+      "database_bytes": 26861568,
+      "memory": {
+        "rss_bytes": 53866496,
+        "peak_rss_bytes": 93790208
+      }
+    },
+    {
+      "revisions": 30,
+      "database_bytes": 39706624,
+      "memory": {
+        "rss_bytes": 54480896,
+        "peak_rss_bytes": 93790208
+      }
+    }
+  ],
+  "approval": {
+    "median_ms": 115.995,
+    "p95_ms": 163.355,
+    "samples": 30
+  },
+  "json_bytes": 263430,
+  "gzip_json_bytes_for_comparison_only": 40149,
+  "concurrent_readers": 3,
+  "reads": 60,
+  "read_during_export": {
+    "median_ms": 285.604,
+    "p95_ms": 802.118,
+    "samples": 60
+  },
+  "export_seconds": 22.940565400058404,
+  "after_memory": {
+    "rss_bytes": 78147584,
+    "peak_rss_bytes": 108265472
+  },
+  "database_after_exports_bytes": 46297088,
+  "backup_bytes": 5459551,
+  "reopen_and_idempotence": true,
+  "errors": []
+}

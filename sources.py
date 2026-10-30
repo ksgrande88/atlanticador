@@ -149,12 +149,12 @@ class SourceStore:
         state = next((s for s in self.status() if s['id'] == key), None)
         if not state or not state.get('version'):
             return {}
-        version = state['version']
+        version = state.get('baseline_version',state['version'])
         with self.lock:
             cached = self.icon_indexes.get(key)
             if cached and cached[0] == version:
                 return cached[1]
-        snapshot = self.snapshot(key)
+        snapshot = self.official.baseline_snapshot(key) if state.get('transport')=='structured-v2' else self.snapshot(key)
         if not snapshot:
             return {}
         with zipfile.ZipFile(io.BytesIO(snapshot[0])) as archive:
