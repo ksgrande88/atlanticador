@@ -1,0 +1,37 @@
+{
+  "report": [
+    {
+      "scenario": "isolated-blue-form",
+      "passed": true,
+      "user": {
+        "login": "azul",
+        "party": "azul",
+        "allowed_sources": [
+          "azul"
+        ]
+      }
+    },
+    {
+      "scenario": "blue-cannot-open-direx-card",
+      "passed": true
+    },
+    {
+      "scenario": "isolated-red-form",
+      "passed": true
+    },
+    {
+      "scenario": "existing-direx-session-on-blue-card",
+      "explicit_warning": true,
+      "passed": true
+    },
+    {
+      "scenario": "explicit-switch-to-blue",
+      "passed": true
+    },
+    {
+      "scenario": "other-party-credentials-on-blue-entry",
+      "explicit_warning": true,
+      "passed": true
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "source": "User-pasted RPi logs; not independently fetched",
+  "base": "ccd6d13acf3e14694bd8afee75bef9265003a38e",
+  "machine": "aarch64",
+  "python": "3.13.5",
+  "smoke_seconds": 15.682478725007968,
+  "benchmark_seconds": 57.79142852600489,
+  "resources_seconds": 95.50288052599353,
+  "passed": true,
+  "synthetic_only": true,
+  "approval_4500_elements": {
+    "kmz_median_ms": 2214.632,
+    "structured_median_ms": 470.679,
+    "structured_p95_ms": 506.984
+  },
+  "resources_30_revisions": {
+    "approval_median_ms": 447.731,
+    "approval_p95_ms": 486.065,
+    "reader_median_ms": 398.316,
+    "reader_p95_ms": 2169.503,
+    "rss_after_bytes": 86900736,
+    "peak_rss_bytes": 107347968,
+    "export_seconds": 64.50770805600041,
+    "database_bytes": 46501888,
+    "backups_bytes": 5641643,
+    "errors": [],
+    "reopen_and_idempotence": true
+  }
+}

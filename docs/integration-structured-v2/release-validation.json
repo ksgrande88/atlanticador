@@ -1,0 +1,160 @@
+{
+  "date": "2026-10-30",
+  "python": {
+    "discovered_before_new_deploy_tests": 133,
+    "passed": 130,
+    "optional_initially_skipped": 3,
+    "access_and_first_entry_executed_separately": true,
+    "admin_covered_by_browser_script": true
+  },
+  "javascript_passed": 72,
+  "browser_scripts": [
+    {
+      "script": "browser-check",
+      "status": 0,
+      "signal": null,
+      "error": null
+    },
+    {
+      "script": "modes-browser-check",
+      "status": 0,
+      "signal": null,
+      "error": null
+    },
+    {
+      "script": "layers-browser-check",
+      "status": 0,
+      "signal": null,
+      "error": null
+    },
+    {
+      "script": "viewer-browser-check",
+      "status": 0,
+      "signal": null,
+      "error": null
+    },
+    {
+      "script": "login-browser-check",
+      "status": 0,
+      "signal": null,
+      "error": null
+    },
+    {
+      "script": "cartography-browser-check",
+      "status": 0,
+      "signal": null,
+      "error": null
+    },
+    {
+      "script": "direx-source-browser-check",
+      "status": 0,
+      "signal": null,
+      "error": null
+    },
+    {
+      "script": "point-export-browser-check",
+      "status": 0,
+      "signal": null,
+      "error": null
+    },
+    {
+      "script": "map-export-browser-check",
+      "status": 0,
+      "signal": null,
+      "error": null
+    },
+    {
+      "script": "situation-browser-check",
+      "status": 0,
+      "signal": null,
+      "error": null
+    },
+    {
+      "script": "effects-browser-check",
+      "status": 0,
+      "signal": null,
+      "error": null
+    },
+    {
+      "script": "effect-controls-browser-check",
+      "status": 0,
+      "signal": null,
+      "error": null
+    },
+    {
+      "script": "mvp-browser-check",
+      "status": 0,
+      "signal": null,
+      "error": null
+    },
+    {
+      "script": "party-access-browser-check",
+      "status": 0,
+      "signal": null,
+      "error": null
+    },
+    {
+      "script": "profiles-browser-check",
+      "status": 0,
+      "signal": null,
+      "error": null
+    },
+    {
+      "script": "boxes-browser-check",
+      "status": 0,
+      "signal": null,
+      "error": null
+    },
+    {
+      "script": "live-edit-browser-check",
+      "status": 0,
+      "signal": null,
+      "error": null
+    },
+    {
+      "script": "card-entry-browser-check",
+      "status": 0,
+      "signal": null,
+      "error": null
+    },
+    {
+      "script": "admin-demo-browser-check",
+      "status": 0,
+      "signal": null,
+      "error": null
+    },
+    {
+      "script": "structured-full-browser-check",
+      "status": 0,
+      "signal": null,
+      "error": null
+    },
+    {
+      "script": "structured-fidelity-check",
+      "status": 0,
+      "signal": null,
+      "error": null
+    },
+    {
+      "script": "preview-browser-check",
+      "status": 0,
+      "signal": null,
+      "error": null
+    },
+    {
+      "script": "login-routing-browser-check",
+      "status": 0,
+      "signal": null,
+      "error": null
+    }
+  ],
+  "deployment_simulations_passed": 7,
+  "https_ipv6_verified": {
+    "url": "https://[2804:14d:5c6f:f2cc:54f4:1cf4:6254:665f]/",
+    "status": 200,
+    "tls_verification": true
+  },
+  "card_redirect_commit": "37f684642ffffe371eb4bafdf4a182920cc59937",
+  "card_pages_verified": true,
+  "production_app_deployment": "pending user execution with SSH password"
+}

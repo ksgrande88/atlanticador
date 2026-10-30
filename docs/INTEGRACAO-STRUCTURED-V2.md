@@ -153,3 +153,11 @@ Regressão concluída sem falhas:
 Registro estruturado: [closing-validation.json](integration-structured-v2/closing-validation.json). Logs detalhados ficam em `output/integration/`, ignorados pelo Git. A primeira revisão automática de permissão expirou antes de iniciar o comando; a repetição permitida executou normalmente. Nenhum teste falhou durante o fechamento.
 
 `git fetch origin` confirmou main e origin/main na mesma base antes da publicação. O conjunto versionado contém código, testes e resultados sintéticos; bancos, contas, fontes KMZ e capturas locais ficam fora do commit. Não há merge, deploy, alteração de serviços ou publicação no Drive. O modo estruturado permanece opcional e restrito a loopback; esta branch não habilita sua utilização pública automaticamente.
+
+## Preparação de transição IPv6 — 30 OUT 2026
+
+A pedido do usuário, a migração do acesso público foi separada da evolução da aplicação. O modo estruturado em loopback já é compatível com um terminador HTTPS que recebe por IPv6; não foi necessário remover a restrição ou expor o Python. Cinco testes com proxy IPv6 local e backend IPv4 passaram, incluindo cookies, Origin/Host, CSRF, logout e segregação. O teste não termina TLS nem valida Caddy, certificado ou conectividade pública. Roteiro e sequência de transição/reversão em [TRANSICAO-IPV6.md](TRANSICAO-IPV6.md). Nenhum serviço ou acesso operacional foi alterado. O Cloudflare será retirado somente na etapa futura após a validação direta.
+
+## Fechamento para implantação IPv6
+
+A transferência completa foi autorizada pelo usuário após o ensaio visual no RPi. Correção de sessão/login, instrumentos portáteis e procedimento de implantação com backup/reversão seguem neste fechamento. O acesso HTTPS IPv6 e o novo redirecionamento Card-DIREx foram verificados. As verificações de release e a distinção entre publicação Git, alteração do card e execução operacional estão em [TRANSICAO-IPV6.md](TRANSICAO-IPV6.md) e [release-validation.json](integration-structured-v2/release-validation.json).

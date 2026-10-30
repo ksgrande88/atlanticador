@@ -1,18 +1,40 @@
 const form=document.getElementById('login-form'),status=document.getElementById('login-status');
 let loginSession=null;
+let loginAttempt=0;
+const entryParty=document.body.dataset.party;
 const landing=user=>['direx','tutor'].includes(user?.party)?'/direx':'/mapa';
-fetch('/api/session').then(async response=>{if(response.ok)await enter(await response.json());}).catch(()=>{});
+fetch('/api/session').then(async response=>{if(response.ok){const result=await response.json();if(loginAttempt===0)await enter(result);}}).catch(()=>{});
 form.addEventListener('submit',async event=>{
- event.preventDefault();const button=form.querySelector('button[type=submit]');button.disabled=true;button.textContent='Entrando…';status.hidden=true;
+ event.preventDefault();loginAttempt++;const button=form.querySelector('button[type=submit]');button.disabled=true;button.textContent='Entrando…';status.hidden=true;
  try{
   const response=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:form.elements.username.value.trim(),password:form.elements.password.value})});
   const result=await response.json();if(!response.ok)throw Error(result.error||'Não foi possível entrar.');
   form.elements.password.value='';await enter(result);
  }catch(error){status.textContent=error instanceof TypeError?'Não foi possível conectar ao servidor. Tente novamente.':error.message;status.hidden=false;form.elements.password.value='';form.elements.password.focus();}
- finally{button.disabled=false;button.textContent='Entrar';}
+ finally{button.disabled=!!document.getElementById('switch-login-account');button.textContent='Entrar';}
 });
 
 async function enter(result){
+ if(entryParty&&result.user?.party!==entryParty){
+  loginSession=result;
+  const labels={azul:'Azul',vermelho:'Vermelho',direx:'DIREx',tutor:'Tutor'};
+  status.textContent=`Esta janela está autenticada como ${result.user?.login} (${labels[result.user?.party]||result.user?.party}). Para entrar como ${labels[entryParty]}, encerre essa sessão. As outras janelas que compartilham essa sessão também sairão.`;
+  status.hidden=false;
+  for(const control of form.elements)control.disabled=true;
+  if(!document.getElementById('switch-login-account')){
+   const change=document.createElement('button');change.type='button';change.id='switch-login-account';change.textContent=`Encerrar sessão e entrar como ${labels[entryParty]}`;
+   change.onclick=async()=>{
+    change.disabled=true;
+    try{
+     const response=await fetch('/api/logout',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':loginSession.csrf},body:'{}'});
+     if(!response.ok)throw Error('Não foi possível encerrar a sessão. Tente novamente.');
+     location.reload();
+    }catch(error){status.textContent=error.message;change.disabled=false;}
+   };
+   form.insertAdjacentElement('afterend',change);
+  }
+  return;
+ }
  if(!result.password_change_required){location.replace(landing(result.user));return;}
  loginSession=result;document.dispatchEvent(new Event('atl-password-change'));
  let dialog=document.getElementById('password-change-dialog');

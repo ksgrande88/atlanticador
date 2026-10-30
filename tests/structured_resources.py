@@ -6,16 +6,7 @@ from benchmark_structured import source,summary
 from test_effect_workflow import EffectTests
 from situation import Situation
 
-def memory():
-    if sys.platform!='win32':return None
-    from ctypes import wintypes
-    class Counters(ctypes.Structure):
-        _fields_=[('cb',wintypes.DWORD),('PageFaultCount',wintypes.DWORD)]+[(n,ctypes.c_size_t) for n in ('PeakWorkingSetSize','WorkingSetSize','QuotaPeakPagedPoolUsage','QuotaPagedPoolUsage','QuotaPeakNonPagedPoolUsage','QuotaNonPagedPoolUsage','PagefileUsage','PeakPagefileUsage')]
-    c=Counters();c.cb=ctypes.sizeof(c)
-    kernel=ctypes.WinDLL('kernel32');kernel.GetCurrentProcess.restype=wintypes.HANDLE
-    api=ctypes.WinDLL('psapi').GetProcessMemoryInfo;api.argtypes=[wintypes.HANDLE,ctypes.POINTER(Counters),wintypes.DWORD];api.restype=wintypes.BOOL
-    if not api(kernel.GetCurrentProcess(),ctypes.byref(c),c.cb):raise ctypes.WinError()
-    return {'rss_bytes':c.WorkingSetSize,'peak_rss_bytes':c.PeakWorkingSetSize}
+from runtime_metrics import memory
 
 fixture=EffectTests();fixture.setUp()
 try:
