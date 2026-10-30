@@ -44,6 +44,21 @@ class Handler(SimpleHTTPRequestHandler):
         # Log only method/path/status: never headers, credentials or URL queries.
         print(f'{self.address_string()} {self.command} {urlsplit(self.path).path} {args[1] if len(args)>1 else ""}', flush=True)
 
+    def send_response(self, code, message=None):
+        audit=getattr(self.auth,'audit',None)
+        path=posixpath.normpath(unquote(urlsplit(self.path).path))
+        resource=None;event=None
+        if self.command=='GET' and code==200 and path in ('/mapa','/viewer.html'):
+            event,resource='mapa','/mapa'
+        elif code==403:
+            for prefix in ('/api/control','/api/map','/api/kmz','/api/login','/editor.html','/direx'):
+                if path==prefix or path.startswith(prefix+'/') or (prefix=='/api/map' and path.startswith('/api/map-')):
+                    event,resource='acesso_negado',prefix;break
+        if audit and event:
+            session=self.auth.session(self.headers)
+            audit.record(event,code,session['user'] if session else None,resource=resource,peer=self.client_address[0])
+        return super().send_response(code,message)
+
     def reply(self, status, payload, headers=None):
         data = json.dumps(payload, ensure_ascii=False).encode()
         map_state = urlsplit(self.path).path == '/api/map-state'
@@ -291,6 +306,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not self.situation:return self.reply(503,{'error':'Controle não configurado.'})
             try:
                 user=session['user']
+                if party_of(user)!='direx':return self.reply(403,{'error':'Alterações operacionais reservadas às funções da DIREx.'})
                 if path=='/api/control/freeze':
                     with self.sources.lock:
                         if {s['id'] for s in self.sources.status() if s.get('status')=='ok'}!=set(SOURCE_IDS):return self.reply(409,{'error':'Aguarde as três fontes sem erros de sincronização.'})
@@ -330,7 +346,7 @@ class Handler(SimpleHTTPRequestHandler):
             except SituationError as error:return self.reply(error.status,{'error':str(error),**error.details})
             except (ValueError,TypeError,KeyError):return self.reply(400,{'error':'Dados de controle inválidos.'})
         if path == '/api/logout':
-            self.auth.logout(self.headers)
+            self.auth.logout(self.headers,self.client_address[0])
             return self.reply(200, {'ok': True}, {'Set-Cookie': self.cookie('', 0)})
         return self.reply(404, {'error': 'Serviço desconhecido.'})
 

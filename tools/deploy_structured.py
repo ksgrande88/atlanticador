@@ -30,8 +30,10 @@ def probe(url,expected):
     if code!=expected:raise RuntimeError(f'Health {url}: expected {expected}, got {code}')
 
 class Deployment:
-    def __init__(self,target,root=ROOT,dropin=DROPIN,run=command):
+    def __init__(self,target,root=ROOT,dropin=DROPIN,run=command,expected_base=OLD,preserve_service=False):
         if not re.fullmatch('[0-9a-f]{40}',target):raise ValueError('Expected a full commit SHA')
+        if not re.fullmatch('[0-9a-f]{40}',expected_base):raise ValueError('Expected a full base commit SHA')
+        self.expected_base=expected_base;self.preserve_service=preserve_service
         self.target=target;self.root=Path(root).resolve();self.dropin=Path(dropin);self.run=run
         self.data=self.root/'data';self.backup=None;self.started=False;self.data_saved=False;self.dropin_created=False
     def git(self,*args):return self.run(['git',*args],cwd=self.root)
@@ -41,7 +43,7 @@ class Deployment:
         if not self.root.is_dir() or self.root.name!='atlanticador':raise RuntimeError('Unexpected checkout directory')
         if self.git('status','--porcelain'):raise RuntimeError('Checkout has local changes; nothing changed')
         self.old=self.git('rev-parse','HEAD')
-        if self.old!=OLD:raise RuntimeError('Current version differs from the confirmed production base')
+        if self.old!=self.expected_base:raise RuntimeError('Current version differs from the confirmed production base')
         remote=self.git('remote','get-url','origin')
         if remote not in ('https://github.com/ksgrande88/atlanticador.git','git@github.com:ksgrande88/atlanticador.git'):raise RuntimeError('Unexpected Git origin')
         self.git('fetch','origin','main')
@@ -49,14 +51,14 @@ class Deployment:
         self.git('merge-base','--is-ancestor',self.old,self.target)
         info=self.run(['systemctl','show','atlanticador','--no-pager','-p','User','-p','WorkingDirectory','-p','MainPID','-p','ActiveState'])
         info=dict(line.split('=',1) for line in info.splitlines() if '=' in line)
-        expected=['/usr/bin/python3','-u',str(self.root/'serve.py'),'--secure-cookie']
+        expected=['/usr/bin/python3','-u',str(self.root/'serve.py'),'--secure-cookie']+(['--structured-map'] if self.preserve_service else [])
         if info.get('User')!='ksgrande88' or info.get('WorkingDirectory')!=str(self.root) or info.get('ActiveState')!='active':raise RuntimeError('Application service differs from confirmed configuration')
         if self.process_args(int(info['MainPID']))!=expected:raise RuntimeError('Running arguments differ from confirmed configuration')
-        if self.dropin.exists() or self.dropin.is_symlink():raise RuntimeError('Deployment drop-in already exists; refusing to overwrite it')
+        if not self.preserve_service and (self.dropin.exists() or self.dropin.is_symlink()):raise RuntimeError('Deployment drop-in already exists; refusing to overwrite it')
         if self.data.is_symlink() or not self.data.is_dir() or (self.data/'situation.sqlite3').is_symlink() or not (self.data/'situation.sqlite3').is_file():raise RuntimeError('Expected local operational data directory/database not found')
         needed=sum(p.stat().st_size for p in self.data.rglob('*') if p.is_file() and not p.is_symlink())
         if shutil.disk_usage(self.root.parent).free<needed*2+100*1024*1024:raise RuntimeError('Not enough free space for backup and recovery')
-        return {'root':str(self.root),'from':self.old,'to':self.target,'data':str(self.data),'public_url':PUBLIC,'restart_only':'atlanticador.service'}
+        return {'root':str(self.root),'from':self.old,'to':self.target,'data':str(self.data),'public_url':PUBLIC,'restart_only':'atlanticador.service','preserve_service_configuration':self.preserve_service}
     def save_backup(self):
         stamp=datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
         parent=self.root.parent/'atlanticador-backups';parent.mkdir(mode=0o700,exist_ok=True)
@@ -64,6 +66,7 @@ class Deployment:
         (self.backup/'unit-before.txt').write_text(self.run(['systemctl','cat','atlanticador','--no-pager']),encoding='utf-8')
         (self.backup/'deployment.json').write_text(json.dumps({'root':str(self.root),'old':self.old,'target':self.target,'dropin':str(self.dropin),'public':PUBLIC},indent=2),encoding='utf-8')
     def write_dropin(self):
+        if self.preserve_service:return
         source=self.backup/'90-structured-map.conf'
         source.write_text('[Service]\nExecStart=\nExecStart=/usr/bin/python3 -u "'+str(self.root/'serve.py')+'" --secure-cookie --structured-map\n',encoding='utf-8')
         self.run(['sudo','install','-d','-m','755',str(self.dropin.parent)])
@@ -96,6 +99,7 @@ class Deployment:
             shutil.copytree(self.backup/'data',self.data,symlinks=True)
         self.service('daemon-reload');self.service('start','atlanticador')
     def apply(self,retire_cloudflare=False):
+        if self.preserve_service and retire_cloudflare:raise ValueError('update-only does not change the tunnel')
         self.run(['sudo','-v']);self.save_backup()
         print('BACKUP_DIRECTORY '+str(self.backup),flush=True)
         try:
@@ -107,7 +111,7 @@ class Deployment:
             shutil.copytree(self.data,self.backup/'data',symlinks=True);self.data_saved=True
             with closing(sqlite3.connect((self.backup/'data/situation.sqlite3').as_uri()+'?mode=ro',uri=True)) as db:
                 if db.execute('PRAGMA quick_check').fetchone()[0]!='ok':raise RuntimeError('Backup database failed integrity check')
-            print('3/5 Atualizando a versao e ativando structured-v2.',flush=True)
+            print('3/5 Atualizando o codigo e preservando o modo estruturado.' if self.preserve_service else '3/5 Atualizando a versao e ativando structured-v2.',flush=True)
             self.git('merge','--ff-only',self.target)
             self.write_dropin();self.service('daemon-reload');self.service('start','atlanticador')
             print('4/5 Conferindo inicializacao e HTTPS direto.',flush=True)
@@ -130,11 +134,13 @@ class Deployment:
         (self.backup/'result.json').write_text(json.dumps(result,indent=2),encoding='utf-8');return result
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--target',required=True);parser.add_argument('--apply',action='store_true');parser.add_argument('--retire-cloudflare',action='store_true');args=parser.parse_args()
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--target',required=True);parser.add_argument('--apply',action='store_true');parser.add_argument('--retire-cloudflare',action='store_true');parser.add_argument('--update-only',action='store_true',help='Update code/data with the existing structured service configuration');parser.add_argument('--expected-base',help='Required full current commit SHA for update-only');args=parser.parse_args()
     if sys.platform!='linux':parser.error('Run only on the Raspberry/Linux, as ksgrande88')
     if os.getuid()==0:parser.error('Run as ksgrande88; privileged actions use sudo separately')
+    if args.update_only and not args.expected_base:parser.error('--update-only requires --expected-base')
+    if args.update_only and args.retire_cloudflare:parser.error('--update-only does not change the tunnel')
     os.umask(0o077)
-    deployment=Deployment(args.target);print(json.dumps(deployment.preflight(),indent=2),flush=True)
+    deployment=Deployment(args.target,expected_base=args.expected_base or OLD,preserve_service=args.update_only);print(json.dumps(deployment.preflight(),indent=2),flush=True)
     if not args.apply:print('PLAN ONLY: no application/configuration/data changes.');return 0
     result=deployment.apply(args.retire_cloudflare);print(json.dumps(result,indent=2),flush=True)
     return 0 if result['passed'] and (not args.retire_cloudflare or result['cloudflare_retired']) else 2

@@ -16,6 +16,7 @@ from pathlib import Path
 from profiles import party_of, public_profile
 from profile_store import stored_accounts
 from access_blocks import AccessBlocks
+from access_audit import AccessAudit
 
 COOKIE = 'atlanticador_session'
 SESSION_SECONDS = 8 * 60 * 60
@@ -48,6 +49,7 @@ class Auth:
         self.failures = OrderedDict()
         self.entries = OrderedDict()
         self.blocks = AccessBlocks(self.path.with_name('access.sqlite3'))
+        self.audit = AccessAudit(self.path.with_name('access-log.sqlite3'))
         self.lock = threading.RLock()
         self.dummy = {'password_hash': password_hash(secrets.token_hex(24))}
 
@@ -71,6 +73,12 @@ class Auth:
         return hashlib.sha256(json.dumps(account.get('password_hash'), sort_keys=True).encode()).hexdigest()
 
     def login(self, login, password, address, entry=None):
+        result,status=self._login(login,password,address,entry)
+        user=result[1]['user'] if result else self.accounts().get(login)
+        self.audit.record('login',status,user,resource='/api/login',peer=address)
+        return result,status
+
+    def _login(self, login, password, address, entry=None):
         key = (address, login)
         now = time.time()
         with self.lock:
@@ -147,9 +155,10 @@ class Auth:
             session['password_change_required'] = self.needs_password_change(account)
             return session
 
-    def logout(self, headers):
+    def logout(self, headers, address=''):
         with self.lock:
-            self.sessions.pop(self.token(headers), None)
+            session=self.sessions.pop(self.token(headers), None)
+        if session:self.audit.record('logout',200,session['user'],resource='/api/logout',peer=address)
 
     @staticmethod
     def needs_password_change(account):

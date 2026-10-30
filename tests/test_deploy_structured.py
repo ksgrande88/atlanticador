@@ -21,7 +21,7 @@ class DeployChecks(unittest.TestCase):
    if args[1:]==['rev-parse','origin/main']:return TARGET
    if args[1:]==['remote','get-url','origin']:return 'https://github.com/ksgrande88/atlanticador.git'
    if args[1]=='merge':self.head=TARGET
-   if args[1]=='reset':self.head=OLD
+   if args[1]=='reset':self.head=args[-1]
    return ''
   if args[0]=='systemctl':
    if args[1]=='cat':return '[Service]\nUser=ksgrande88\n'
@@ -66,4 +66,20 @@ class DeployChecks(unittest.TestCase):
   self.assertFalse(any(c[0]=='sudo' for c in self.calls))
  def test_tunnel_failure_keeps_healthy_updated_application(self):
   self.deploy.preflight();self.fail_tunnel=True;result=self.deploy.apply(True);self.assertTrue(result['passed']);self.assertIn('cloudflare_error',result);self.assertEqual(self.head,TARGET);self.assertTrue(self.active);self.assertTrue(self.dropin.exists())
+ def configure_update(self):
+  base='bd1fc8dddfb5de8b7a75dc3140d0f80d6bc16cca';self.head=base;self.deploy.expected_base=base;self.deploy.preserve_service=True
+  self.dropin.parent.mkdir();self.dropin.write_text('existing structured configuration')
+  self.deploy.process_args=lambda pid:['/usr/bin/python3','-u',str(self.root/'serve.py'),'--secure-cookie','--structured-map']
+  return base
+ def test_update_only_preserves_existing_override_and_tunnel(self):
+  self.configure_update();self.deploy.preflight();result=self.deploy.apply(False)
+  self.assertTrue(result['passed']);self.assertEqual(self.head,TARGET);self.assertEqual(self.dropin.read_text(),'existing structured configuration');self.assertFalse(self.retired);self.assertFalse(any(c[:2]==('sudo','install') for c in self.calls))
+ def test_update_only_failure_restores_code_and_keeps_original_override(self):
+  base=self.configure_update();self.deploy.preflight();self.deploy.health=lambda:(_ for _ in ()).throw(RuntimeError('failure'))
+  with self.assertRaisesRegex(RuntimeError,'restored'):self.deploy.apply(False)
+  self.assertEqual(self.head,base);self.assertEqual(self.dropin.read_text(),'existing structured configuration');self.assertTrue(self.active)
+ def test_update_only_cannot_retire_tunnel(self):
+  self.configure_update();self.deploy.preflight()
+  with self.assertRaisesRegex(ValueError,'tunnel'):self.deploy.apply(True)
+  self.assertFalse(any(c[0]=='sudo' for c in self.calls))
 if __name__=='__main__':unittest.main(verbosity=2)

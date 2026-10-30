@@ -45,3 +45,8 @@ main:has(#layers-panel:not(.is-open)) .effects-workspace{left:62px;max-width:cal
 .effect-bottom-actions button.is-processed{color:#85edb1}.is-processing-decision .effect-bottom-actions button,.is-processing-decision .effects-list,.is-processing-decision .effect-list-toolbar{pointer-events:none}
 @keyframes effect-processing{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.effect-bottom-actions button.is-processing::before{animation-duration:1.5s}}
+
+/* Keep both addition sections inside the scrollable body, above Cancel/OK. */
+.effect-tool-body:has(.effect-calunga){display:flex;flex-direction:column}
+.effect-tool-body>.effect-calunga,.effect-tool-body>.effect-shapes{flex:1 1 0;min-height:0;height:auto;overflow:auto;overscroll-behavior:contain}
+@media(max-height:600px){.effect-tool-box .calunga-live{position:static}}
