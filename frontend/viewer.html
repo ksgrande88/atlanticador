@@ -4,11 +4,11 @@
 <meta name="theme-color" content="#142347"><title>ATLANTICADOR · DIREx AZUVER 2026</title>
 <link rel="stylesheet" href="./vendor/leaflet/leaflet.css"><link rel="stylesheet" href="./src/viewer.css"><link rel="stylesheet" href="./src/effects-panel.css">
 <script defer src="./vendor/leaflet/leaflet.js"></script><script defer src="./vendor/leaflet-rotate/leaflet-rotate.js"></script><script defer src="./vendor/polygon-clipping/polygon-clipping.js"></script><script defer src="./vendor/fflate/fflate.js"></script>
-<script type="module" src="./src/viewer.mjs"></script></head>
+<script type="module" src="./src/viewer.mjs"></script><link rel="stylesheet" href="./src/tutorial.css"><script type="module" src="./src/tutorial.mjs"></script></head>
 <body>
 <header class="masthead metal">
  <div class="identity"><img src="./assets/login/direx.png" alt="DIREx"><div class="brand-copy"><h1>ATLANTICADOR</h1><p>Pacificando o Atlântico Sul na AZUVER</p></div><div class="viewer-release"><span>Versão 1.0</span><span>Situação e efeitos</span></div></div>
- <nav class="modes" aria-label="Modos"><button disabled title="Em preparação">Importar</button><button id="export-points" title="Ferramentas de exportação" aria-haspopup="menu" aria-expanded="false">Exportar</button><button id="edit-situation" aria-haspopup="menu" aria-expanded="false">Editar</button><button disabled title="Em preparação">Mão Divina</button></nav>
+ <nav class="modes" aria-label="Modos"><button disabled title="Em preparação">Importar</button><button id="export-points" title="Ferramentas de exportação" aria-haspopup="menu" aria-expanded="false">Exportar</button><button id="edit-situation" aria-haspopup="menu" aria-expanded="false">Editar</button><button disabled title="Em preparação">Mão Divina</button><button id="open-tutorial" type="button" aria-haspopup="dialog">Tutorial</button></nav>
  <div class="account"><strong id="user-name">Conectando…</strong><span id="user-role"></span></div>
  <div class="game-clock" aria-label="Tempo no jogo"><div><span>Dia no Jogo</span><output id="game-day">—</output></div><div><span>Hora no Jogo</span><output id="game-time">—:—</output></div></div>
  <strong class="edition">DIREx AZUVER 2026</strong><button id="logout" class="control logout" title="Encerrar sessão">Sair</button>
