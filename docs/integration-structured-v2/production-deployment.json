@@ -1,0 +1,14 @@
+{
+  "source": "User-reported deployment result, plus independent unauthenticated HTTPS checks",
+  "passed": true,
+  "commit": "bd1fc8dddfb5de8b7a75dc3140d0f80d6bc16cca",
+  "backup": "/home/ksgrande88/atlanticador-backups/20261030T104031892814Z",
+  "structured_map": true,
+  "https_direct": true,
+  "cloudflare_retired": true,
+  "independent_public_root_status": 200,
+  "independent_public_tls_validation": true,
+  "independent_public_card_has_ipv6_without_cloudflare": true,
+  "real_account_browser_verification": "pending; do not create operational test events",
+  "independent_public_session_without_login_status": 401
+}

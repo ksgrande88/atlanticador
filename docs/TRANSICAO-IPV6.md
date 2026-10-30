@@ -122,3 +122,11 @@ Regressão de fechamento: 133 métodos Python encontrados, 130 aprovados e três
 A execução no RPi continua a exigir a sessão do usuário, pois SSH automático por chave não está disponível. Copiar o utilitário para ~/deploy-atlanticador.py (fora do checkout para não sujá-lo) e executar com o hash completo publicado e --apply --retire-cloudflare. O script informa BACKUP_DIRECTORY e grava result.json nessa pasta privada. Esse JSON pode ser compartilhado; o backup completo contém dados privados e não deve ser enviado ao Git ou ao chat.
 
 A reversão automática vale para uma falha detectada na inicialização imediata. Depois de iniciar uso operacional, não restaurar cegamente o banco anterior: preservar os registros posteriores e planejar a compatibilidade/materialização da fila. A implantação e o login real em produção só poderão ser declarados concluídos depois da execução e das conferências no aparelho.
+
+## Implantação concluída no servidor — 30 OUT 2026
+
+O usuário executou o utilitário na sessão SSH e retornou passed=true para bd1fc8dddfb5de8b7a75dc3140d0f80d6bc16cca, structured_map=true, https_direct=true e cloudflare_retired=true. Backup informado: /home/ksgrande88/atlanticador-backups/20261030T104031892814Z. O utilitário só informa a retirada após o comando de desabilitar/parar atlanticador-tunnel, depois da conferência da aplicação pelo HTTPS direto.
+
+Verificação independente após o retorno: raiz HTTPS IPv6 respondeu HTTP 200 com validação TLS normal e Server-Timing da versão integrada; /api/session sem autenticação respondeu 401; o Card-DIREx publicado aponta ao IPv6 e não contém trycloudflare.com. Não foram utilizadas credenciais reais ou executados eventos operacionais nessa conferência.
+
+Registro: [production-deployment.json](integration-structured-v2/production-deployment.json). O código em produção é bd1fc8d; este registro posterior é apenas documentação e não exige nova implantação. Resta a conferência pelo usuário com contas reais, recarregando as páginas, verificando identidade, fontes, mapa e histórico em leitura. Não criar eventos reais apenas para testar. O banco e o backup privados permanecem no Raspberry e não integram o Git.
