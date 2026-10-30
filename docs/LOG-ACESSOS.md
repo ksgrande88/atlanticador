@@ -68,3 +68,7 @@ python3 /home/ksgrande88/atlanticador/create_tutor.py --apply
 O plano sem --apply não altera nada. O perfil criado é login celpeixoto, nome PEIXOTO, posto Cel, partido tutor, função leitor, habilitado e com troca obrigatória da senha inicial. Entra pela DIREx e mantém apenas leitura. A senha temporária aleatória é guardada em arquivo privado ~/credenciais-celpeixoto-DATA.txt; o resultado JSON informa o caminho, mas não revela a senha ou o hash. Não enviar esse arquivo ao Git ou ao chat.
 
 Se o cadastro estiver migrado ao SQLite, a inserção é transacional e não requer parar o serviço: preserva outras contas e seus vínculos, faz backup e registra a criação na auditoria operacional. Se ainda estiver em JSON, o utilitário exige o serviço parado para não disputar gravações de senha; recusa a alteração com a aplicação ativa. Um login existente nunca é sobrescrito nem tem senha reinicializada; conflito com outro partido é recusado. A criação efetiva em produção depende da execução e do resultado do comando, não dos testes fictícios.
+
+## Comandos curtos de consulta e exportação
+
+Após instalar o complemento de nova base do jogo, consultar acessos de hoje com `python3 ~/atlanticador/manage.py log`. Para gerar CSV privado: `python3 ~/atlanticador/manage.py log --exportar`. Os filtros `--since`, `--login` e `--party` continuam disponíveis. Consulta e exportação não apagam registros. Ver `docs/BASE-DO-JOGO.md` para adoção do mapa atual como base, com histórico de efeitos separado do log nominal.

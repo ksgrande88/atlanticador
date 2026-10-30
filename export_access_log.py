@@ -75,13 +75,20 @@ def write_csv(rows,path):
     return {'arquivo':str(path),'registros':count,'registros_com_login':nominal,'ip':'Conexao observada pelo backend; nao identifica necessariamente o IP do visitante'}
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--data-dir',type=Path,default=Path('/home/ksgrande88/atlanticador/data'));parser.add_argument('--source',choices=('auto','database','journal'),default='auto');parser.add_argument('--since',default='today',help='today or ISO date/time; dates without zone use Brasilia');parser.add_argument('--login');parser.add_argument('--party',choices=('azul','vermelho','direx','tutor'));parser.add_argument('--sudo-journal',action='store_true');parser.add_argument('--output',type=Path);args=parser.parse_args()
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--data-dir',type=Path,default=Path('/home/ksgrande88/atlanticador/data'));parser.add_argument('--source',choices=('auto','database','journal'),default='auto');parser.add_argument('--since',default='today',help='today or ISO date/time; dates without zone use Brasilia');parser.add_argument('--login');parser.add_argument('--party',choices=('azul','vermelho','direx','tutor'));parser.add_argument('--sudo-journal',action='store_true');parser.add_argument('--output',type=Path);parser.add_argument('--view',action='store_true',help='Mostrar acessos no terminal sem criar CSV');args=parser.parse_args()
     start=since_time(args.since);db=args.data_dir/'access-log.sqlite3';source='database' if args.source=='auto' and db.is_file() else 'journal' if args.source=='auto' else args.source
     if source=='database':rows=list(database_rows(db,start,args.login,args.party))
     else:
         command=(['sudo'] if args.sudo_journal else [])+['journalctl','-u','atlanticador','--since',start.strftime('%Y-%m-%d %H:%M:%S UTC'),'--no-pager','-o','json']
         run=subprocess.run(command,text=True,encoding='utf-8',stdout=subprocess.PIPE,check=True)
         rows=[r for r in journal_rows(run.stdout.splitlines(),start) if (not args.login or r['login']==args.login) and (not args.party or r['party']==args.party)]
+    if args.view:
+        print('DATA/HORA BRASILIA | EVENTO | LOGIN | NOME | PARTIDO | HTTP')
+        for row in rows:
+            at=datetime.fromisoformat(row['at_utc']).astimezone(BRASILIA).strftime('%d/%m/%Y %H:%M:%S')
+            print(' | '.join(safe_cell(v) for v in (at,row['event'],row['login'],row['name'],row['party'],row['http_status'])))
+        print(str(len(rows))+' registros; fonte: '+source)
+        return 0
     path=(args.output or Path.home()/('atlanticador-acessos-'+datetime.now(BRASILIA).strftime('%Y%m%d-%H%M%S%f')+'.csv')).expanduser().resolve()
     result=write_csv(rows,path);result['fonte']=source;result['desde_utc']=start.isoformat()
     if source=='journal':result['limite']='Registros HTTP antigos nao contem login ou nome. Nao foi inferida identidade. Disponibilidade depende da retencao do journal.'
