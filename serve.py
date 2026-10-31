@@ -5,6 +5,7 @@ import hmac
 import gzip
 import json
 import posixpath
+import re
 import sqlite3
 import threading
 from time import perf_counter
@@ -306,7 +307,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not self.situation:return self.reply(503,{'error':'Controle não configurado.'})
             try:
                 user=session['user']
-                if party_of(user)!='direx':return self.reply(403,{'error':'Alterações operacionais reservadas às funções da DIREx.'})
+                if party_of(user)!='direx' and not (party_of(user) in ('azul','vermelho') and (path=='/api/control/effects' or re.fullmatch(r'/api/control/effects/[a-f0-9]{32}/(?:revise|decision)',path))):return self.reply(403,{'error':'Alterações operacionais reservadas às funções da DIREx.'})
                 if path=='/api/control/freeze':
                     with self.sources.lock:
                         if {s['id'] for s in self.sources.status() if s.get('status')=='ok'}!=set(SOURCE_IDS):return self.reply(409,{'error':'Aguarde as três fontes sem erros de sincronização.'})
@@ -332,7 +333,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if len(effect_parts)==5 and effect_parts[:3]==['api','control','effects']:
                     if effect_parts[4]=='revise':return self.reply(200,self.situation.effect_update(user,effect_parts[3],data))
                     if effect_parts[4]=='decision':
-                        if data.get('action')=='enviar' and not self.situation.closed:
+                        if data.get('action')=='enviar' and party_of(user)=='direx' and not self.situation.closed:
                             import hashlib
                             with self.sources.lock:
                                 if not self.situation.closed:

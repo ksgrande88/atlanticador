@@ -9,6 +9,7 @@ import uuid
 from unit_conditions import has_condition
 from profiles import party_of
 from calunga import normalize_calunga
+from party_proposals import PartyProposals
 
 
 def fail(message, status=400, **details):
@@ -35,7 +36,7 @@ def coordinates(value):
     return value
 
 
-class EffectWorkflow:
+class EffectWorkflow(PartyProposals):
     @staticmethod
     def divine_authorized(actor):
         return party_of(actor)=='direx' and (actor.get('admin_demo') is True or
@@ -54,6 +55,7 @@ class EffectWorkflow:
         return actor
 
     def effect_visible(self, actor, effect):
+        if effect.get('proposal'): return self.proposal_visible(actor,effect)
         party = party_of(actor)
         if party in ('azul','vermelho'): return effect['status'] == 'efetivado'
         if self.divine_authorized(actor) or actor['function'] in ('sch_direx','ch_direx'): return True
@@ -73,7 +75,12 @@ class EffectWorkflow:
         return pending
 
     def effect_result(self, db, effect, actor):
+        if effect.get('proposal'):
+            result=deepcopy(effect);result['remaining_blocks']=self.proposal_remaining(effect)
+            result['history']=[json.loads(row[0]) for row in db.execute('SELECT body FROM audit WHERE event_id=? ORDER BY seq',(effect['id'],))]
+            return result
         if party_of(actor) in ('azul','vermelho'):
+            if effect.get('proposal_id'): return None
             operations = [x for x in effect.get('operations',[]) if x.get('source') == party_of(actor)]
             additions = [x for x in effect.get('additions',[]) if x['source'] == party_of(actor)]
             if not operations and not additions: return None
@@ -97,9 +104,12 @@ class EffectWorkflow:
     def save_effect(self, db, actor, effect, action, **details):
         db.execute('INSERT OR REPLACE INTO effect_records VALUES(?,?)',(effect['id'],encode(effect)))
         self.log(db,actor,action,effect['id'],**details)
+        if effect.get('proposal_id') and action!='acolher_blocos_partido': self.proposal_sync(db,effect['proposal_id'],actor)
 
     def effect_create(self, user):
         with self.transaction() as db:
+            actor=self.actor(db,user)
+            if party_of(actor) in ('azul','vermelho'): return self.proposal_create(db,actor)
             actor=self.effect_permission(db,user,write=True)
             if actor['function'] not in ('adjunto','chefe_celula') or not actor['cell']: fail('A criação pertence aos adjuntos e chefes de célula.',403)
             trigger=db.execute('SELECT id,name FROM triggers ORDER BY name LIMIT 1').fetchone()
@@ -112,6 +122,7 @@ class EffectWorkflow:
             return self.effect_result(db,effect,actor)
 
     def effect_validate(self, db, effect):
+        if effect.get('proposal_id'): effect=self.proposal_rebase(db,effect)
         if not isinstance(effect.get('name'),str) or not effect['name'].strip() or len(effect['name'])>120: fail('Dê um nome ao efeito (até 120 caracteres).')
         if not isinstance(effect.get('description'),str) or not effect['description'].strip() or len(effect['description'])>2000: fail('Preencha a descrição sumária (até 2.000 caracteres).')
         if not isinstance(effect.get('public_description',''),str) or len(effect.get('public_description',''))>1000: fail('Resumo público inválido.')
@@ -165,11 +176,16 @@ class EffectWorkflow:
         with self.transaction() as db:
             row=db.execute('SELECT body FROM effect_records WHERE id=?',(identity,)).fetchone()
             if not row: fail('Efeito não encontrado.',404)
-            effect=json.loads(row[0]);actor=self.effect_permission(db,user,effect,True)
-            if actor['function'] not in ('adjunto','chefe_celula') or effect['status'] not in ('rascunho','devolvido'): fail('Somente a célula pode editar um rascunho ou efeito devolvido.',403)
+            effect=json.loads(row[0]);actor=self.actor(db,user)
+            if effect.get('proposal'):
+                self.proposal_authorize(actor,effect,editing=True)
+            else:
+                actor=self.effect_permission(db,user,effect,True)
+                if effect.get('proposal_id'): fail('Os blocos do partido só podem ser aceitos ou rejeitados integralmente.',403)
+            if (not effect.get('proposal') and actor['function'] not in ('adjunto','chefe_celula')) or effect['status'] not in ('rascunho','devolvido'): fail('Somente a célula pode editar um rascunho ou efeito devolvido.',403)
             if body.get('expected_revision')!=effect['revision']: fail('Outra pessoa alterou o efeito. Atualize a lista antes de salvar.',409)
             previous=deepcopy(effect)
-            for key in ('name','trigger','event_gdh','effective_from','description','public_description','operations','additions','employed','categories'):
+            for key in ('name','trigger','event_gdh','effective_from','description','public_description','operations','additions','employed','categories','recipients'):
                 if key in body: effect[key]=body[key]
             for key in ('operations','additions','employed'):
                 if not isinstance(effect.get(key),list) or len(effect[key])>200 or any(not isinstance(x,dict) for x in effect[key]): fail('Lista de alterações inválida.')
@@ -190,6 +206,7 @@ class EffectWorkflow:
                 if not isinstance(effect.get(key),str) or len(effect[key])>limit: fail('Descrição inválida.')
             if not isinstance(effect['name'],str) or len(effect['name'])>120: fail('Nome inválido.')
             if len(encode(effect))>240000: fail('Efeito muito grande.')
+            if effect.get('proposal'): self.proposal_guard_content(db,effect)
             effect.update(revision=effect['revision']+1,approvals=[],updated_at=clock(),updated_by=actor)
             self.save_effect(db,actor,effect,'editar_efeito',previous=previous)
             return self.effect_result(db,effect,actor)
@@ -206,6 +223,7 @@ class EffectWorkflow:
             state={'id':item['id'],'source':item['source'],'name':item['name'],'path':'Efeitos DIREx / '+effect['trigger_name']+' / '+effect['name'],'kind':'line' if item['kind']=='arrow' else item['kind'],
                    'geometry':[points],'anchor':anchor,'revision':0,'damage':0,'condition':'operacional','addition':item,'effect_id':effect['id'],'direx_changed':True,'public_history':[clock()[:16].replace('T',' ')+'Z - Adicionado pela DIREx']}
             if state['id'] in states: fail('Identificador de adição já aplicado.',409)
+            if item.get('confirmed') is True: state.update(confirmed=True,conditions=['confirmado'],condition='confirmado')
             states[state['id']]=state;db.execute('INSERT INTO elements VALUES(?,?)',(state['id'],encode(state)))
         effect.update(operations=checked['operations'],additions=checked['additions'],status='efetivado',effective_at=clock(),effective_by=actor)
         self.save_effect(db,actor,effect,'efetivar_efeito')
@@ -216,6 +234,8 @@ class EffectWorkflow:
             row=db.execute('SELECT body FROM effect_records WHERE id=?',(identity,)).fetchone()
             if not row: fail('Efeito não encontrado.',404)
             effect=json.loads(row[0]);actor=self.actor(db,user)
+            if effect.get('proposal'): return self.proposal_decide(db,actor,effect,body)
+            if effect.get('proposal_id') and body.get('action') in ('devolver','cancelar'): fail('Blocos do partido são aceitos ou negados, sem devolução para edição.',403)
             if body.get('action') not in ('efetivar_admin','anular_admin') or not self.divine_authorized(actor):
                 actor=self.effect_permission(db,user,effect,True)
             if body.get('expected_revision')!=effect['revision']: fail('O efeito mudou. Atualize antes de decidir.',409)

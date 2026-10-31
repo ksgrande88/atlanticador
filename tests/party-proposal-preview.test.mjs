@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {appendEffectWorkspace} from '../frontend/src/effect-preview-scene.mjs';
+
+test('prévia privada de proposta permanece na fonte do partido e preserva a posição oficial',()=>{
+ const scene={nodes:[{id:'branch-azul',branch:'azul',type:'group',parent:null},{id:'unit',name:'Unidade',officialId:'u',type:'point',parent:'branch-azul',kmzParty:'azul',style:{},officialState:{damage:0,condition:'operacional'}}],features:[{id:'f',layerId:'unit',vertices:[{id:'v',coord:[-43,-22]}],badges:{}}]};
+ const proposal={id:'p',proposal:true,revision:1,status:'aprovacao_partido',trigger:'t',trigger_name:'Pedido',name:'Proposta FTC',operations:[{element_id:'u',action:'mover',destination:[-44,-21]}],additions:[]};
+ appendEffectWorkspace(scene,[proposal],{party:'azul'});
+ assert(!scene.nodes.some(n=>n.id==='branch-direx'));
+ assert(scene.nodes.filter(n=>n.id.startsWith('draft-')).every(n=>n.kmzParty==='azul'));
+ assert.equal(scene.nodes.find(n=>n.id==='draft-effect-p').visible,false);
+ assert.deepEqual(scene.features[0].vertices[0].coord,[-43,-22]);
+ assert.deepEqual(scene.features[1].vertices[0].coord,[-44,-21]);
+});

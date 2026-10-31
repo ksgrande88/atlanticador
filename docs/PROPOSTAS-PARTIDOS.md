@@ -1,0 +1,33 @@
+# Propostas dos partidos — 31 OUT 2026
+
+Editar permite criar propostas sem modificar a situação oficial. A origem é extraída do cadastro autenticado: partido e comando (TO, FTC, Ciber, Op Esp ou CLTO). Estruturas desconhecidas e contas de consulta não recebem autoridade de edição. Não há promoção de contas nem alteração de credenciais.
+
+## Preparação e aprovação do partido
+
+O rascunho é compartilhado pela seção de origem e pela chefia do mesmo comando. O autor seleciona por checkbox pelo menos uma célula DIREx destinatária. ChEM/Cmt pode revisar essa seleção antes do envio à DIREx.
+
+TO e FTC exigem duas aprovações distintas: Ch Seção e ChEM **ou** Cmt. A criação enviada pelo Ch Seção já contém seu primeiro check. Na ausência da chefia, ChEM/Cmt pode dar o primeiro check, mas outra pessoa da direção deve concluir. Ciber, Op Esp e CLTO exigem apenas uma aprovação superior; ChEM/Cmt pode criar e enviar sua própria proposta.
+
+Após iniciar o ciclo, o conteúdo não pode ser editado, devolvido ou cancelado. A chefia competente pode negar. Uma correção de conteúdo exige outra proposta. Alterações quantitativas, movimento e estados só podem atingir elementos do próprio partido. Uma nova calunga inimiga pode ser proposta para registrar contato confirmado; o servidor impõe Cfm e não permite usar esse caminho para alterar tropas inimigas existentes.
+
+Cada comando vê suas propostas. Todos os integrantes do TO também veem as de FTC, Ciber, Op Esp e CLTO subordinados. O partido oposto não recebe as propostas ou suas decisões internas. FAC/FNC não são habilitadas por esta entrega.
+
+## Atendimento pela DIREx
+
+As células selecionadas veem a proposta enviada, com fonte azul ou vermelha conforme a origem. Elas selecionam blocos inteiros: Adição, Movimentação, Degradação (inclui recuperação quantitativa) e Estado. Não há edição dos valores propostos ou seleção de operações individuais dentro de um bloco.
+
+Abrir uma proposta ou marcar checkboxes não reserva blocos. Confirmar o acolhimento cria atomicamente um efeito DIREx imutável na célula que o acolheu, com a indicação de origem preservada. O adjunto encaminha ao Ch Célula e à direção; o acolhimento pelo Ch Célula já contém seu primeiro check. O efeito só modifica o mapa na aprovação final, respeitando o GDH programado. Mão Divina mantém as autorizações já existentes e pode atuar no efeito DIREx derivado, nunca diretamente na proposta do partido.
+
+Blocos restantes continuam disponíveis às outras células; uma proposta integralmente acolhida sai das demais filas, enquanto os efeitos derivados prosseguem. Uma transação com revisão impede acolhimento duplicado, inclusive quando duas células decidem simultaneamente. A rejeição de um bloco por uma célula não impede outra destinatária de acolhê-lo; a rejeição torna-se definitiva quando todas recusam, ou quando a direção decide. Se o efeito derivado for negado no fluxo DIREx, o bloco termina negado, sem devolução ao partido.
+
+Se blocos de uma mesma proposta atuarem sobre a mesma tropa, as revisões são atualizadas apenas para considerar blocos irmãos já implementados. Uma mudança externa à proposta continua gerando conflito, sem aplicação parcial silenciosa.
+
+## Acompanhamento
+
+O registro original do partido acompanha: Aprovação interna → Enviada para DIREx → Aprovada parcial/total → Implementada parcial/total. O campo `terminal` distingue implementação parcial ainda em atendimento de encerramento parcial. Os destinos finais são Negado, Implementada parcial e Implementada total. Auditoria nominal e fundamentos são preservados.
+
+## Validação e operação
+
+Os dez cenários de `tests/test_party_proposals.py` cobrem hierarquia, alternativas de aprovação, pequenas forças, destinatários, segregação, imutabilidade, atendimento parcial, rejeição, simultaneidade e contato inimigo Cfm. `tests/party-proposals-browser-check.mjs` percorre o fluxo real da interface com contas e KMZ fictícios e gera capturas desktop/mobile. Nenhum teste usa os bancos operacionais.
+
+Implantar frontend e backend juntos, com backup pelo procedimento `tools/deploy_structured.py --update-only`. Não é necessária migração de dados: propostas e efeitos derivados usam a tabela de efeitos existente. O mapa, as contas, os históricos e a configuração de acesso existentes são preservados.

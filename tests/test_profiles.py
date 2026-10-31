@@ -77,5 +77,6 @@ class ProfileTests(unittest.TestCase):
         status = situation.status(account)
         self.assertEqual(status['actor']['role'], 'comandante')
         self.assertFalse(status['can_direct'])
-        self.assertFalse(status['can_propose'])
+        self.assertTrue(status['can_propose'])
+        self.assertEqual(status['actor']['function'], 'party_final')
         with self.assertRaises(SituationError): situation.roles(account)

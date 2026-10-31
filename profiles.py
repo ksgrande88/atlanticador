@@ -38,4 +38,4 @@ def public_profile(account):
         role = 'leitor'
     return {**{key: account.get(key, '') for key in ('login', 'name', 'rank')},
             'party': party, 'role': role, 'allowed_sources': list(allowed_sources(account)),
-            **{key: account[key] for key in ('structure', 'cell', 'title') if key in account}}
+            **{key: account[key] for key in ('structure', 'section', 'cell', 'title') if key in account}}

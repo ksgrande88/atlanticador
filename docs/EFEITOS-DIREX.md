@@ -1,6 +1,6 @@
 # Efeitos arbitrados pela DIREx — 28 OUT 2026
 
-Esta entrega implementa o desenho e o fluxo definidos pelo usuário. Os partidos continuam somente em consulta; suas propostas próprias ficam para depois. Nada desta etapa implica implantação no RPi ou publicação no GitHub.
+O fluxo DIREx descrito abaixo também recebe propostas dos partidos. Regras de origem, hierarquia, destinatários e atendimento parcial estão em [Propostas dos partidos](PROPOSTAS-PARTIDOS.md).
 
 ## Interface
 

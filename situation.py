@@ -10,6 +10,7 @@ import threading
 import uuid
 from unit_conditions import conditions_of, has_condition, accumulate
 from effect_workflow import EffectWorkflow
+from party_proposals import party_assignment, recipient_cells
 from structured_map import StructuredMap
 from profiles import party_of, public_profile, FUNCTION_ROLES
 from function_roles import FUNCTIONS, initial_assignment
@@ -66,6 +67,8 @@ class Situation(EffectWorkflow, StructuredMap):
     def actor(self,db,user):
         role=db.execute('SELECT function,cell FROM roles WHERE login=?',(user['login'],)).fetchone()
         assignment = dict(role) if role and party_of(user)=='direx' else {'function':'leitor','cell':''}
+        if party_of(user) in ('azul','vermelho'):
+            assignment=party_assignment(self.accounts().get(user['login'],user))
         admin_demo=party_of(user)=='direx' and self.accounts().get(user['login'],{}).get('admin_demo') is True
         actor={**public_profile(user), **assignment, 'admin_demo':admin_demo, 'role': FUNCTION_ROLES.get(assignment['function'], 'leitor') if party_of(user)=='direx' else public_profile(user)['role']}
         return {**actor,'can_divine':self.divine_authorized(actor)}
@@ -81,8 +84,8 @@ class Situation(EffectWorkflow, StructuredMap):
     def status(self,user):
         with self.transaction() as db:
             actor=self.actor(db,user);closed=self.closed_in(db)
-            return {'closed':closed,'actor':actor,'functions':FUNCTIONS,'can_propose':actor['function']!='leitor','can_direct':actor['function'] in FINAL,
-                'triggers':[dict(r) for r in db.execute('SELECT * FROM triggers ORDER BY name')] if party_of(user) in ('direx','tutor') else [],
+            return {'closed':closed,'actor':actor,'functions':{**FUNCTIONS,'party_adjunto':'Adjunto de Seção','party_chief':'Chefe de Seção','party_final':'ChEM / Cmt'},'can_propose':actor['function']!='leitor','recipient_cells':recipient_cells(db) if actor['function']!='leitor' else [],'can_direct':actor['function'] in FINAL,
+                'triggers':[dict(r) for r in db.execute('SELECT * FROM triggers ORDER BY name')] if actor['function']!='leitor' or party_of(user) in ('direx','tutor') else [],
                 'publications':[dict(r) for r in db.execute('SELECT * FROM publications ORDER BY id DESC LIMIT 20')] if party_of(user) in ('direx','tutor') else []}
 
     def roles(self,user,body=None):
@@ -257,7 +260,7 @@ class Situation(EffectWorkflow, StructuredMap):
     def propose(self,user,body,event_id=None):
         with self.transaction() as db:
             actor=self.actor(db,user)
-            if actor['function']=='leitor':raise SituationError('Sem função para propor eventos.',403)
+            if party_of(actor)!='direx' or actor['function']=='leitor':raise SituationError('Sem função para propor eventos.',403)
             if not self.closed_in(db):raise SituationError('Feche os KMZ antes de propor eventos oficiais.',409)
             previous=None
             if event_id:

@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {createHash,randomBytes,pbkdf2Sync} from 'node:crypto';
+import {writeFileSync,mkdirSync} from 'node:fs';
+import {join} from 'node:path';
+import {startEditorServer} from './browser-harness.mjs';
+const require=createRequire(import.meta.url),{chromium}=require(process.env.ATLANTICADOR_PLAYWRIGHT_MODULE||'playwright'),zip=require('../frontend/vendor/fflate/fflate.js');
+const port=18859,url=`http://127.0.0.1:${port}`,password=randomBytes(20).toString('hex'),salt=randomBytes(24),hash={algorithm:'pbkdf2_sha256',iterations:600000,salt_hex:salt.toString('hex'),digest_hex:pbkdf2Sync(password,salt,600000,32,'sha256').toString('hex')};
+const server=startEditorServer(port,directory=>{
+ const people=[
+ {login:'final',name:'MATOZO',party:'direx',role:'comandante'},
+ {login:'chief',name:'ZOROASTRO',party:'direx',role:'chefe'},
+ {login:'other',name:'GARCIA',party:'direx',role:'chefe'},
+ ...[['p','adjunto','Adj E/2','Inteligência'],['pc','chefe','E/2','Inteligência'],['pf','chefe','ChEM','Comando']].map(([login,role,title,section])=>({login,name:login,party:'azul',role,title,section,structure:'FTC_Azul'})),
+ {login:'red',name:'red',party:'vermelho',role:'adjunto',title:'Adj E/2',section:'Inteligência',structure:'FTC_Vermelha'},
+ {login:'small',name:'small',party:'azul',role:'comandante',title:'Cmt',section:'Comando',structure:'F_Cj_G_Ciber_Azul'}];
+ writeFileSync(join(directory,'accounts.json'),JSON.stringify({accounts:people.map(person=>({...person,rank:'Maj',password_hash:hash}))}));
+ const cache=join(directory,'kmz-cache');mkdirSync(cache);writeFileSync(join(directory,'sources.json'),JSON.stringify({sources:['azul','vermelho','direx'].map(id=>({id,name:id}))}));
+ for(const [id,offset] of [['azul',0],['vermelho',.1],['direx',.2]]){
+  const kml=`<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${id}</name><Folder><name>${id==='direx'?'0 LIMITES E ÁREAS':'Mov Man'}</name><Placemark><name>Tropa ${id}</name><Style><IconStyle><Icon><href>symbol.svg</href></Icon></IconStyle></Style><Point><coordinates>${-43-offset},-22,0</coordinates></Point></Placemark></Folder></Document></kml>`;
+  const data=zip.zipSync({'doc.kml':zip.strToU8(kml),'symbol.svg':zip.strToU8('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 70"><rect x="5" y="10" width="62" height="42" fill="#8bd9f0" stroke="#111" stroke-width="3"/><path d="M5 10 67 52M5 52 67 10" stroke="#111" stroke-width="2"/></svg>')}),version=createHash('sha256').update(data).digest('hex');
+  writeFileSync(join(cache,`${id}-${version}.kmz`),data);writeFileSync(join(cache,id+'.json'),JSON.stringify({id,version,status:'ok',count:1,updated_at:'2026-10-28T16:00:00Z',checked_at:'2026-10-28T16:00:00Z'}));
+ }
+},['--structured-map']);
+let browser;const errors=[];
+try{
+ await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Servidor não iniciou')),12000);server.stdout.once('data',()=>{clearTimeout(timer);resolve();});server.once('error',reject);});
+ browser=await chromium.launch({headless:true,executablePath:process.env.ATLANTICADOR_BROWSER_PATH});
+ async function pageFor(login){const context=await browser.newContext({viewport:{width:1440,height:950}}),page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.route(/^https:\/\//,r=>r.abort());const response=await page.request.post(url+'/api/login',{headers:{Origin:url},data:{username:login,password}});assert(response.ok(),await response.text());await page.goto(url+'/mapa');await page.waitForFunction(()=>window.atlanticador?.getState().features.length>=1);await page.selectOption('#basemap','none');return page;}
+ async function api(page,path,body){const session=await(await page.request.get(url+'/api/session')).json();const result=body===undefined?await page.request.get(url+'/api/control/'+path):await page.request.post(url+'/api/control/'+path,{headers:{Origin:url,'X-CSRF-Token':session.csrf},data:body});assert(result.ok(),await result.text());return result.json();}
+ async function open(page){if(!await page.locator('#effects-panel').isVisible())await page.locator('#edit-situation').click();await page.locator('#effects-panel').waitFor();}
+ async function choose(page,id){await open(page);await page.evaluate(()=>window.atlanticador.refreshSources());const effect=(await api(page,'effects')).effects.find(e=>e.id===id);assert(effect);await page.locator('.effect-name').getByText(effect.name,{exact:true}).click();}
+ const final=await pageFor('final');await open(final);await final.getByRole('button',{name:'Situação oficial',exact:true}).click();await final.getByPlaceholder('Digite FECHAR').fill('FECHAR');await final.getByRole('button',{name:'Fechar KMZ e iniciar situação oficial'}).click();await final.getByText('Fontes fechadas · situação controlada por efeitos',{exact:true}).waitFor();await final.locator('.situation-heading button').click();
+ const p=await pageFor('p');await open(p);await p.getByRole('button',{name:'+ Adicionar efeito',exact:true}).click();await p.getByRole('textbox',{name:'Nome do novo efeito'}).press('Enter');await p.getByText('Descrição sumária',{exact:true}).locator('..').locator('textarea').fill('Pedido fictício da FTC');
+ await p.getByRole('button',{name:'Selecionar células DIREx'}).click();const popup=p.getByRole('dialog',{name:'Células destinatárias da DIREx'});for(const name of ['ciber','carta situação'])await popup.locator('label').filter({hasText:new RegExp('^'+name+'$')}).locator('input').check();await popup.getByRole('button',{name:'Confirmar destinatários'}).click();
+ await p.locator('.effect-type-options label').filter({hasText:'Degradação'}).locator('input').check();const dmg=p.locator('[data-effect-tool=damage]');await dmg.locator('.effect-targets label').filter({hasText:'Tropa azul'}).locator('input').check();await dmg.getByLabel('Degradação (p.p.)',{exact:true}).fill('20');await dmg.locator('.effect-tool-body').getByRole('button',{name:'OK',exact:true}).click();await p.locator('.effect-change').filter({hasText:'degradar'}).waitFor();
+ let e=(await api(p,'effects')).effects[0];e=await api(p,`effects/${e.id}/revise`,{expected_revision:e.revision,operations:[...e.operations,{element_id:e.operations[0].element_id,expected_revision:0,action:'confirmar'}]});await p.evaluate(()=>window.atlanticador.refreshSources());
+ await p.getByRole('button',{name:'Enviar para aprovação',exact:true}).click();await p.locator('.effects-list').getByText('FTC · Aprovação interna',{exact:true}).waitFor();assert.equal((await api(p,'elements')).elements[0].damage,0);
+ const pc=await pageFor('pc');await choose(pc,e.id);await pc.getByRole('button',{name:'Aprovar e prosseguir'}).click();await pc.locator('.effect-approved').waitFor();const pf=await pageFor('pf');await choose(pf,e.id);await pf.getByRole('button',{name:'Aprovar e prosseguir'}).click();await pf.locator('.effects-list').getByText('FTC · Enviada para DIREx',{exact:true}).waitFor();
+ const red=await pageFor('red');assert.equal((await api(red,'effects')).effects.length,0);const chief=await pageFor('chief');await choose(chief,e.id);await chief.locator('.proposal-blocks label').filter({hasText:'Degradação'}).locator('input').check();await chief.getByRole('button',{name:'Encaminhar blocos para aprovação'}).click();await chief.locator('.effects-list').getByText('FTC · Aprovada parcial',{exact:true}).waitFor();
+ let child=(await api(chief,'effects')).effects.find(x=>x.proposal_id===e.id);await choose(final,child.id);await final.getByRole('button',{name:'Aprovar',exact:true}).click();await final.locator('.effects-list').getByText('FTC · Em vigor',{exact:true}).waitFor();assert.equal((await api(pf,'effects')).effects.find(x=>x.id===e.id).status,'implementada_parcial');
+ const other=await pageFor('other');await choose(other,e.id);await other.locator('.proposal-blocks label').filter({hasText:'Estado',exact:true}).locator('input').check();await other.getByRole('button',{name:'Encaminhar blocos para aprovação'}).click();await other.locator('.effects-list .effect-row').filter({hasText:'carta situação'}).waitFor();child=(await api(other,'effects')).effects.find(x=>x.proposal_id===e.id);await choose(final,child.id);await final.getByRole('button',{name:'Aprovar',exact:true}).click();await final.locator('.effects-list').getByText('FTC · Em vigor',{exact:true}).nth(1).waitFor();
+ await choose(pf,e.id);await pf.locator('.effects-list').getByText('FTC · Implementada total',{exact:true}).waitFor();assert.equal((await api(pf,'elements')).elements[0].confirmed,true);
+ mkdirSync('output/party-proposals',{recursive:true});await pf.screenshot({path:'output/party-proposals/desktop.png'});await pf.setViewportSize({width:390,height:844});await pf.screenshot({path:'output/party-proposals/mobile.png'});
+ const small=await pageFor('small');await open(small);await small.getByRole('button',{name:'+ Adicionar efeito',exact:true}).click();await small.getByRole('textbox',{name:'Nome do novo efeito'}).press('Enter');assert(await small.getByRole('button',{name:'Enviar à DIREx',exact:true}).isVisible());assert.match(await small.locator('.proposal-origin').textContent(),/Ciber/);
+ assert.deepEqual(errors,[]);console.log('PASS: criação, popup, duas aprovações, segregação, acolhimento parcial, duas aplicações, Cfm, comando pequeno e telas desktop/mobile');
+}finally{if(browser)await browser.close();server.kill();}
