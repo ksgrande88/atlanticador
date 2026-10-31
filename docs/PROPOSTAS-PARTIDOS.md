@@ -39,3 +39,13 @@ Somente o administrador DIREx marcado no cadastro pode selecionar Azul/Vermelho 
 A seleção da aba não altera a afiliação dos símbolos para observadores DIREx/tutores: tropas vermelhas continuam representadas como losangos vermelhos. O próprio partido Vermelho vê suas tropas como retângulos azuis; contatos inimigos confirmados mantêm a afiliação hostil. A apresentação é aplicada em memória e na exportação, sem alterar os KMZ de origem.
 
 As calungas vermelhas recebem tamanho de moldura normalizado pela mediana visual das calungas azuis, preservando o ajuste geral de tamanho. A normalização compensa margens do arquivo de ícone e escalas heterogêneas de origem, sem modificar os KMZ.
+
+## Destinatários operacionais
+
+A seleção segue os nove grupos do ATLANTICADOR: Mov Man, Fogos, Intlg, Op Esp, Targeting, Proteção, C2/GE/Ciber, Com Soc/Op Info/As Civ e Logística. C2 e GE e Ciber recebem conjuntamente C2/GE/Ciber; Informações e Inteligência recebem Intlg; Comunicação Social, Manobra Informacional e Ass Civ e DICA recebem Com Soc/Op Info/As Civ. Carta Situação, Célula Branca, Mensagem e Coordenação não são opções destinatárias. A direção conserva sua visibilidade superior. O acolhimento continua gerando o efeito na célula funcional de quem o assumiu, seguindo a cadeia de aprovação existente.
+
+Nomes antigos reconhecidos de destinatários são apresentados no respectivo grupo, sem reescrever o banco durante consultas. A rejeição é contabilizada pelo grupo operacional, evitando que subcélulas sejam tratadas como destinatários separados.
+
+## Adição e seleção no teste administrativo
+
+O carregamento do catálogo e do motor tem limite de espera. Uma falha aparece dentro da box Adição com opção de nova tentativa; não permanece indefinidamente como Carregando. O partido da proposta vem da aba de teste, independentemente do carregamento do catálogo. A seleção no mapa informa quantas feições foram selecionadas e explica quando o objeto não está disponível ao partido. Não há ampliação de autorização para alterar inimigos ou referências DIREx.

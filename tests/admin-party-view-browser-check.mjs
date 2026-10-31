@@ -11,7 +11,7 @@ const server=startEditorServer(port,directory=>{
  {login:'admin',name:'CASTRO',party:'direx',role:'adjunto',admin_demo:true},
  {login:'final',name:'MATOZO',party:'direx',role:'comandante'},
  {login:'chief',name:'ZOROASTRO',party:'direx',role:'chefe'},
- {login:'other',name:'GARCIA',party:'direx',role:'chefe'},
+ {login:'other',name:'DILSON',party:'direx',role:'chefe'},
  ...[['p','adjunto','Adj E/2','Inteligência'],['pc','chefe','E/2','Inteligência'],['pf','chefe','ChEM','Comando']].map(([login,role,title,section])=>({login,name:login,party:'azul',role,title,section,structure:'FTC_Azul'})),
  {login:'red',name:'red',party:'vermelho',role:'adjunto',title:'Adj E/2',section:'Inteligência',structure:'FTC_Vermelha'},
  {login:'small',name:'small',party:'azul',role:'comandante',title:'Cmt',section:'Comando',structure:'F_Cj_G_Ciber_Azul'}];
@@ -34,17 +34,29 @@ try{
  const blue=await login('p'),red=await login('red');const bp=await api(blue,'effects',{}),rp=await api(red,'effects',{});
  const admin=await login('admin');await admin.goto(url+'/mapa');await admin.waitForFunction(()=>window.atlanticador?.getState().features.length);await admin.locator('#edit-situation').click();
  for(const [party,id,other] of [['azul',bp.id,rp.id],['vermelho',rp.id,bp.id]]){
+  if(!await admin.locator(`[data-party=${party}]`).isVisible())await admin.locator('#toggle-layers').click();
   await admin.locator(`[data-party=${party}]`).click();await admin.locator('#effects-panel h2').getByText('Efeitos · '+(party==='azul'?'Azul':'Vermelho')+' · Ch Seção TO',{exact:true}).waitFor();
   assert.equal(await admin.getByRole('button',{name:'+ Adicionar efeito',exact:true}).isVisible(),true);
   const effects=(await api(admin,'effects?view_party='+party)).effects;assert(effects.some(e=>e.id===id));assert(!effects.some(e=>e.id===other));
   await admin.getByRole('button',{name:'+ Adicionar efeito',exact:true}).click();await admin.getByRole('textbox',{name:'Nome do novo efeito'}).press('Enter');
+  if(party==='azul'){
+   let failed=false;await admin.route('**/vendor/calunga/catalog.json',route=>{if(!failed){failed=true;return route.fulfill({status:503,body:'indisponível'});}return route.continue();});
+   await admin.locator('.effect-type-options label').filter({hasText:'Adição'}).locator('input').check();const box=admin.locator('[data-effect-tool=addition]');
+   await box.getByRole('button',{name:'Tentar carregar novamente'}).click();await box.locator('.calunga-controls').waitFor();assert.equal(await box.getByText('Partido / afiliação',{exact:true}).locator('..').locator('select').inputValue(),'azul');
+   await admin.locator('.effect-type-options label').filter({hasText:'Adição'}).locator('input').uncheck();await admin.waitForResponse(r=>r.url().includes('/revise')&&r.request().method()==='POST');console.log('PASS: falha do catálogo é exibida na box, nova tentativa carrega a Adição com partido Azul');
+  }
   const created=(await api(admin,'effects?view_party='+party)).effects.find(e=>e.origin_command==='TO');assert(created);assert.equal(created.author.function,'party_chief');
-  const target=(await api(admin,'elements?view_party='+party)).elements[0];await api(admin,`effects/${created.id}/revise?view_party=${party}`,{expected_revision:created.revision,description:'Teste fictício da chefia',recipients:['ciber'],operations:[{element_id:target.id,expected_revision:target.revision,action:'confirmar'}]});
+  const target=(await api(admin,'elements?view_party='+party)).elements[0];
+  await admin.locator('.effect-type-options label').filter({hasText:'Estado',exact:true}).locator('input').check();const stateBox=admin.locator('[data-effect-tool=condition]');await stateBox.getByRole('button',{name:'Selecionar no mapa',exact:true}).click();
+  await admin.locator(`.point-symbol[data-official-id="${target.id}"]`).first().click();await admin.locator('.effect-draw-hint').getByRole('button',{name:'Cfm',exact:true}).click();await admin.locator('.effect-draw-hint').getByRole('button',{name:'Concluir estado',exact:true}).click();await admin.locator('.effect-change').filter({hasText:'confirmar'}).waitFor();
+  const selected=(await api(admin,'effects?view_party='+party)).effects.find(e=>e.id===created.id);assert(selected.operations.some(o=>o.element_id===target.id&&o.action==='confirmar'));console.log('PASS: seleção no mapa e estado Cfm pelo perfil de teste '+party);
+  await api(admin,`effects/${created.id}/revise?view_party=${party}`,{expected_revision:selected.revision,description:'Teste fictício da chefia',recipients:['C2/GE/Ciber']});
   await admin.evaluate(()=>window.atlanticador.refreshSources());await admin.getByRole('button',{name:'Enviar para aprovação',exact:true}).click();await admin.locator('.effects-list').getByText('TO · Aprovação interna',{exact:true}).waitFor();
   const submitted=(await api(admin,'effects?view_party='+party)).effects.find(e=>e.id===created.id);assert.equal(submitted.approvals.length,1);assert.equal(submitted.author.login,'admin');assert.equal((await api(admin,'elements?view_party='+party)).elements[0].confirmed,false);
   assert.equal(await admin.getByRole('button',{name:'Mão Divina - Efeito Imediato',exact:true}).count(),0);
  }
  console.log('PASS: abas Azul/Vermelho permitem criar e enviar como Ch Seção TO, sem efetivação ou Mão Divina');
+ if(!await admin.locator('[data-party=direx]').isVisible())await admin.locator('#toggle-layers').click();
  await admin.locator('[data-party=direx]').click();await admin.locator('#effects-panel h2').getByText('Efeitos',{exact:true}).waitFor();assert(await admin.getByRole('button',{name:'+ Adicionar efeito',exact:true}).isVisible());
  assert.equal((await final.request.get(url+'/api/control/effects?view_party=azul')).status(),403);assert.equal((await blue.request.get(url+'/api/control/effects?view_party=vermelho')).status(),403);
  console.log('PASS: retorno DIREx restaura o perfil; outras contas não podem usar a consulta');

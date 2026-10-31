@@ -1,6 +1,10 @@
 let ready;
-function script(src){return new Promise((resolve,reject)=>{const n=document.createElement('script');n.src=src;n.onload=resolve;n.onerror=()=>{n.remove();reject(Error('Não foi possível carregar o motor de calungas.'));};document.head.append(n);});}
-export function loadCalunga(){if(!ready)ready=(async()=>{const response=await fetch('/vendor/calunga/catalog.json');if(!response.ok)throw Error('Catálogo de calungas indisponível.');const catalog=await response.json();await script('/vendor/calunga/dependencies.js');await script('/vendor/calunga/engine.js');return catalog;})().catch(e=>{ready=null;throw e;});return ready;}
+const scripts=new Map();
+function script(src){
+ if(scripts.has(src))return scripts.get(src);
+ const pending=new Promise((resolve,reject)=>{const n=document.createElement('script');n.src=src;const finish=error=>{clearTimeout(timer);n.onload=n.onerror=null;if(error){n.remove();scripts.delete(src);reject(error);}else resolve();};const timer=setTimeout(()=>finish(Error('O carregamento do motor demorou demais. Tente novamente.')),15000);n.onload=()=>finish();n.onerror=()=>finish(Error('Não foi possível carregar o motor de calungas.'));document.head.append(n);});scripts.set(src,pending);return pending;
+}
+export function loadCalunga(){if(!ready)ready=(async()=>{const response=await fetch('/vendor/calunga/catalog.json',{signal:AbortSignal.timeout(15000)});if(!response.ok)throw Error('Catálogo de calungas indisponível.');const catalog=await response.json();await script('/vendor/calunga/dependencies.js');await script('/vendor/calunga/engine.js');if(!window.atlCalungaEngine||!window.atlCalungaMakeSIDC)throw Error('Não foi possível inicializar o motor de calungas.');return catalog;})().catch(e=>{ready=null;throw e;});return ready;}
 const choice=(rows,code)=>rows.find(x=>x.code===code);
 export function calungaIdentity(catalog,spec){
  const group=choice(catalog.sets,spec.symbol_set),symbol=choice(group.symbols,spec.symbol_code),echelon=catalog.echelons.find(x=>x[0]===spec.echelon_code),mods=['transversal','modifier1','modifier2'].map(key=>choice(group[key],spec[key]));

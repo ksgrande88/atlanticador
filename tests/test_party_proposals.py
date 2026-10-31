@@ -4,7 +4,7 @@ import threading
 import unittest
 import test_effect_workflow as workflow_fixture
 from situation import SituationError
-from party_proposals import party_assignment
+from party_proposals import party_assignment, recipient_cells, recipient_group
 
 
 class ProposalTests(unittest.TestCase):
@@ -14,6 +14,7 @@ class ProposalTests(unittest.TestCase):
 
     def setUp(self):
         workflow_fixture.EffectTests.setUp(self)
+        with self.s.transaction() as db: db.execute("UPDATE roles SET cell='fogos' WHERE login='other'")
         for login, command, role, title, section, party in [
             ('p', 'FTC_Azul', 'adjunto', 'Adj E/2', 'Inteligência', 'azul'),
             ('pc', 'FTC_Azul', 'chefe', 'E/2', 'Inteligência', 'azul'),
@@ -30,7 +31,7 @@ class ProposalTests(unittest.TestCase):
         e = self.s.effect_create(self.people[author]); target = self.target()
         operations = [{'element_id': target['id'], 'expected_revision': target['revision'], 'action': 'degradar', 'amount': 20}]
         if both: operations.append({'element_id': target['id'], 'expected_revision': target['revision'], 'action': 'confirmar'})
-        return self.s.effect_update(self.people[author], e['id'], {'expected_revision': e['revision'], 'description': 'Proposta fictícia', 'operations': operations, 'recipients': ['ciber', 'carta situação']})
+        return self.s.effect_update(self.people[author], e['id'], {'expected_revision': e['revision'], 'description': 'Proposta fictícia', 'operations': operations, 'recipients': ['C2/GE/Ciber', 'Fogos']})
 
     def sent(self, both=False):
         e = self.decision(self.proposal(both=both), 'enviar', 'p')
@@ -62,6 +63,19 @@ class ProposalTests(unittest.TestCase):
         red_view = {**view, 'party': 'vermelho', '_effects_view_party': 'vermelho'}
         self.assertNotIn(proposal['id'], [e['id'] for e in self.s.effect_list(red_view)])
 
+    def test_recipient_groups_are_minimal_and_route_all_members(self):
+        with self.s.transaction() as db:
+            self.assertEqual(recipient_cells(db),['Mov Man','Fogos','Intlg','Op Esp','Targeting','Proteção','C2/GE/Ciber','Com Soc/Op Info/As Civ','Logística'])
+        for cell in ('carta situação','célula branca','mensagem','coordenação'):
+            self.assertIsNone(recipient_group(cell))
+        for cell in ('C2 e GE','ciber'): self.assertEqual(recipient_group(cell),'C2/GE/Ciber')
+        for cell in ('informações','inteligência'): self.assertEqual(recipient_group(cell),'Intlg')
+        e=self.sent()
+        with self.s.transaction() as db: db.execute("UPDATE roles SET cell='C2 e GE' WHERE login='adj2'")
+        self.assertIn(e['id'],[x['id'] for x in self.s.effect_list(self.people['adj2'])])
+        invalid=self.proposal()
+        with self.assertRaises(SituationError): self.s.effect_update(self.people['p'],invalid['id'],{'expected_revision':invalid['revision'],'recipients':['carta situação']})
+
     def test_large_command_two_checks_and_alternative_superiors(self):
         for superior in ('pf', 'cmd'):
             e = self.decision(self.proposal(), 'enviar', 'p')
@@ -73,12 +87,12 @@ class ProposalTests(unittest.TestCase):
 
     def test_small_command_single_self_approval_and_recipient_changes(self):
         e = self.proposal('small')
-        e = self.decision(e, 'enviar', 'small', recipients=['ciber'])
+        e = self.decision(e, 'enviar', 'small', recipients=['C2/GE/Ciber'])
         self.assertEqual(e['status'], 'enviada_direx'); self.assertEqual(len(e['approvals']), 1)
         e = self.decision(self.proposal(), 'enviar', 'p')
         e = self.decision(e, 'aprovar', 'pc')
-        e = self.decision(e, 'aprovar', 'cmd', recipients=['carta situação'])
-        self.assertEqual(e['recipients'], ['carta situação'])
+        e = self.decision(e, 'aprovar', 'cmd', recipients=['Fogos'])
+        self.assertEqual(e['recipients'], ['Fogos'])
 
     def test_visibility_hierarchy_and_cross_party_mutation(self):
         e = self.proposal()
@@ -153,7 +167,7 @@ class ProposalTests(unittest.TestCase):
     def test_enemy_contact_confirmed_and_no_enemy_edits(self):
         from test_calunga import spec, SVG
         e = self.s.effect_create(self.people['p'])
-        e = self.s.effect_update(self.people['p'], e['id'], {'expected_revision': 0, 'description': 'Contato', 'recipients': ['ciber'], 'additions': [{'kind': 'point', 'source': 'vermelho', 'name': 'Contato', 'calunga': spec(), 'symbol_svg': SVG, 'hostile_symbol_svg': SVG, 'coordinates': [[-43, -22]]}]})
+        e = self.s.effect_update(self.people['p'], e['id'], {'expected_revision': 0, 'description': 'Contato', 'recipients': ['C2/GE/Ciber'], 'additions': [{'kind': 'point', 'source': 'vermelho', 'name': 'Contato', 'calunga': spec(), 'symbol_svg': SVG, 'hostile_symbol_svg': SVG, 'coordinates': [[-43, -22]]}]})
         self.assertTrue(e['additions'][0]['confirmed'])
         e = self.decision(e, 'enviar', 'p'); e = self.decision(e, 'aprovar', 'pc'); e = self.decision(e, 'aprovar', 'pf')
         e = self.decision(e, 'acolher', 'chief', blocks=['addition'])

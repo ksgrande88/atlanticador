@@ -4,10 +4,29 @@ import json
 import uuid
 from datetime import datetime, timezone, timedelta
 from profiles import normalized, party_of
-from function_roles import GROUPS
 
 COMMANDS = ('TO', 'FTC', 'Ciber', 'Op Esp', 'CLTO')
 BLOCKS = ('addition', 'movement', 'damage', 'condition')
+RECIPIENT_GROUPS = {
+    'Mov Man': ('movimento e manobra',),
+    'Fogos': ('fogos',),
+    'Intlg': ('inteligência', 'informações'),
+    'Op Esp': ('operações especiais',),
+    'Targeting': ('processamento de alvos',),
+    'Proteção': ('proteção',),
+    'C2/GE/Ciber': ('C2 e GE', 'ciber'),
+    'Com Soc/Op Info/As Civ': ('comunicação social', 'manobra informacional', 'Ass Civ e DICA'),
+    'Logística': ('logística / CLTO',),
+}
+
+
+def recipient_group(cell):
+    value=normalized(cell or '')
+    return next((name for name,members in RECIPIENT_GROUPS.items() if value in {normalized(x) for x in (name,*members)}),None)
+
+
+def grouped_recipients(values):
+    return list(dict.fromkeys(group for value in values if (group:=recipient_group(value))))
 
 
 def party_assignment(account):
@@ -33,7 +52,7 @@ def present_blocks(effect):
 
 
 def recipient_cells(db):
-    return sorted(set(GROUPS) | {r[0] for r in db.execute("SELECT cell FROM roles WHERE cell<>''")})
+    return list(RECIPIENT_GROUPS)
 
 
 class PartyProposals:
@@ -43,7 +62,7 @@ class PartyProposals:
             return party == effect['origin_party'] and (actor.get('command') == 'TO' or actor.get('command') == effect['origin_command'])
         if party != 'direx': return False
         if actor['function'] in ('sch_direx', 'ch_direx') or actor.get('can_divine'): return effect['status'] not in ('rascunho', 'aprovacao_partido')
-        return actor.get('cell') in effect.get('recipients', []) and bool(self.proposal_remaining(effect)) and effect['status'] not in ('rascunho', 'aprovacao_partido', 'negado')
+        return recipient_group(actor.get('cell')) in grouped_recipients(effect.get('recipients', [])) and bool(self.proposal_remaining(effect)) and effect['status'] not in ('rascunho', 'aprovacao_partido', 'negado')
 
     @staticmethod
     def proposal_remaining(effect):
@@ -84,9 +103,9 @@ class PartyProposals:
             else:
                 item.pop('confirmed', None); item.pop('conditions', None)
         recipients = effect.get('recipients', [])
-        if not isinstance(recipients, list) or len(recipients) > 50 or any(not isinstance(x, str) or x not in recipient_cells(db) for x in recipients):
+        if not isinstance(recipients, list) or len(recipients) > 50 or any(not isinstance(x, str) or recipient_group(x) is None for x in recipients):
             fail('Selecione células DIREx válidas.')
-        effect['recipients'] = list(dict.fromkeys(recipients))
+        effect['recipients'] = grouped_recipients(recipients)
 
     def proposal_decide(self, db, actor, effect, body):
         from effect_workflow import fail, clock
@@ -140,8 +159,10 @@ class PartyProposals:
         if action == 'rejeitar_blocos':
             for key in selected:
                 rejected = effect.setdefault('cell_rejections', {}).setdefault(key, [])
-                if actor['cell'] not in rejected: rejected.append(actor['cell'])
-                if actor['function'] in ('sch_direx', 'ch_direx') or set(effect['recipients']).issubset(rejected): effect['resolved_blocks'][key] = {'status': 'negado'}
+                group=recipient_group(actor['cell']) or actor['cell']
+                rejected[:]=grouped_recipients(rejected)
+                if group not in rejected: rejected.append(group)
+                if actor['function'] in ('sch_direx', 'ch_direx') or set(grouped_recipients(effect['recipients'])).issubset(rejected): effect['resolved_blocks'][key] = {'status': 'negado'}
         else:
             child = {key: deepcopy(effect[key]) for key in ('name', 'trigger', 'trigger_name', 'event_gdh', 'effective_from', 'description', 'public_description', 'origin_party', 'origin_command')}
             child.update(id=uuid.uuid4().hex, proposal_id=effect['id'], proposal_blocks=selected, cell=actor['cell'], author=actor,

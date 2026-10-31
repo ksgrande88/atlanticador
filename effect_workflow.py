@@ -9,7 +9,7 @@ import uuid
 from unit_conditions import has_condition
 from profiles import party_of
 from calunga import normalize_calunga
-from party_proposals import PartyProposals
+from party_proposals import PartyProposals, grouped_recipients
 
 
 def fail(message, status=400, **details):
@@ -76,7 +76,7 @@ class EffectWorkflow(PartyProposals):
 
     def effect_result(self, db, effect, actor):
         if effect.get('proposal'):
-            result=deepcopy(effect);result['remaining_blocks']=self.proposal_remaining(effect)
+            result=deepcopy(effect);result['recipients']=grouped_recipients(effect.get('recipients',[]));result['remaining_blocks']=self.proposal_remaining(effect)
             result['history']=[json.loads(row[0]) for row in db.execute('SELECT body FROM audit WHERE event_id=? ORDER BY seq',(effect['id'],))]
             return result
         if party_of(actor) in ('azul','vermelho'):
