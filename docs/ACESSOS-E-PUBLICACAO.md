@@ -1,7 +1,6 @@
 # Acessos e publicação
 
-Referência de organização em 31 OUT 2026. Este documento distingue a situação
-verificada da alteração de destino ainda pendente no Bitly.
+Referência de organização em 31 OUT 2026. Os dois links divulgados são preservados.
 
 ## Fonte e hospedagem
 
@@ -14,33 +13,28 @@ Python. O GitHub armazena o código; publicar um commit não atualiza o Raspberr
 O serviço mantém as regras de login e de acesso por partido. A unificação dos
 endereços não torna o card público nem altera permissões.
 
-## Caminhos verificados e destino pretendido
+## Caminhos mantidos
 
-| Entrada | Caminho verificado | Caminho pretendido |
-|---|---|---|
-| `https://bit.ly/direx-card` | GitHub Pages do Card-DIREx → Cloudflare → Raspberry | Cloudflare → Raspberry |
-| `https://bit.ly/direx-card-altn` | IPv6 → Raspberry | Manter |
+| Entrada | Caminho |
+|---|---|
+| `https://bit.ly/direx-card` | GitHub Pages do Card-DIREx → Cloudflare → Raspberry |
+| `https://bit.ly/direx-card-altn` | IPv6 → Raspberry |
 
 Os dois caminhos chegam à mesma aplicação. Cloudflare permanece como acesso
-principal para os computadores da ECEME sem IPv6; retirar o intermediário GitHub
-Pages não retira o túnel. O alternativo exige conectividade IPv6 do visitante.
-Ambos dependem do Raspberry; não são servidores redundantes.
+principal para os computadores da ECEME sem IPv6. O alternativo exige
+conectividade IPv6 do visitante. Ambos dependem do Raspberry; não são servidores
+redundantes.
 
-O repositório `ksgrande88/Card-DIREx` atualmente contém um encaminhamento para
-Cloudflare. Preservá-lo para endereços antigos salvos, sem manter nele uma segunda
-cópia editável do card. Somente depois de alterar e verificar o Bitly principal
-ele deixará de fazer parte do caminho desse link divulgado.
+O repositório `ksgrande88/Card-DIREx` permanece como ponte necessária no acesso
+principal. Contém somente o encaminhamento para Cloudflare, sem uma segunda
+cópia editável do card. Alterações de conteúdo do card são feitas apenas em
+`frontend/direx.html` do ATLANTICADOR e publicadas no Raspberry.
 
-### Pendência externa ao Git
+Não há troca de destino pendente no Bitly: a conta não permite essa alteração,
+conforme informado pelo usuário. A unificação mantém uma fonte do card e do
+aplicativo, preservando os dois caminhos de entrada existentes.
 
-No Bitly, editar somente o destino de `direx-card` para a URL HTTPS vigente do
-túnel. Preservar o nome curto e o link alternativo. Verificar antes o túnel ativo
-e depois abrir o link curto, conferir a página de acesso e, com sessão DIREx,
-o card, o QTS e a entrada do mapa. Conferir também o alternativo.
-
-Essa alteração não é executada por um commit ou pelo merge do PR. Não registrá-la
-como concluída antes da verificação. Se a troca de destino não estiver disponível
-na conta Bitly, conservar o encaminhamento atual até resolver essa limitação.
+### Manutenção do encaminhamento
 
 O Quick Tunnel usa endereço temporário, que pode mudar quando reiniciado.
 Consultar a URL vigente no Raspberry, sem reiniciar o túnel:
@@ -49,9 +43,16 @@ Consultar a URL vigente no Raspberry, sem reiniciar o túnel:
 journalctl -u atlanticador-tunnel -b --no-pager | grep 'https://.*trycloudflare.com' | tail -n 1
 ```
 
-Enquanto não houver endereço estável, uma mudança do túnel exige corrigir o
-destino principal e o encaminhamento legado do Card-DIREx. Domínio próprio e
-túnel nomeado são uma etapa separada; não foram configurados nesta entrega.
+Enquanto não houver endereço estável, uma mudança do túnel exige atualizar somente
+o destino em `index.html` do Card-DIREx: meta refresh, script e link de entrada.
+Aguardar a publicação do GitHub Pages e verificar o Bitly principal até a tela de
+acesso. O Bitly continua apontando para o mesmo endereço do GitHub Pages.
+Uma mudança de conteúdo do card não exige alterar esse encaminhamento.
+
+Mudanças no IPv6 público podem exigir manutenção própria do acesso alternativo;
+o destino atual do Bitly não pode ser corrigido pela edição do GitHub Pages.
+Domínio próprio e túnel nomeado são uma etapa separada; não foram configurados
+nesta entrega.
 
 ## Um fluxo de publicação
 

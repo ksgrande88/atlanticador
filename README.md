@@ -1,4 +1,4 @@
-> **Acessos e publicação — 31 OUT 2026:** card e mapa são servidos pelo Raspberry a partir deste repositório. Consulte [Acessos e publicação](docs/ACESSOS-E-PUBLICACAO.md) para o fluxo único de atualização e a pendência de retirar o GitHub Pages do caminho do Bitly principal. A troca no Bitly ainda não foi executada.
+> **Acessos e publicação — 31 OUT 2026:** card e mapa são servidos pelo Raspberry a partir deste repositório. O GitHub Pages do Card-DIREx permanece como ponte do Bitly principal para Cloudflare; o alternativo usa IPv6. Consulte [Acessos e publicação](docs/ACESSOS-E-PUBLICACAO.md) para o fluxo único de atualização. Os destinos no Bitly são preservados.
 
 > **Versao 0.9 — 29 OUT 2026:** candidata para apresentacao. Cfm compartilha apenas inimigos confirmados; hover mostra historico publico sucinto; D identifica alteracoes DIREx. Validacoes completas adiadas a pedido do usuario para a etapa anterior ao MVP 1.0.
 
