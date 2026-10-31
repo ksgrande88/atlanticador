@@ -18,7 +18,8 @@ const server=startEditorServer(port,directory=>{
  writeFileSync(join(directory,'accounts.json'),JSON.stringify({accounts:people.map(person=>({...person,rank:'Maj',password_hash:hash}))}));
  const cache=join(directory,'kmz-cache');mkdirSync(cache);writeFileSync(join(directory,'sources.json'),JSON.stringify({sources:['azul','vermelho','direx'].map(id=>({id,name:id}))}));
  for(const [id,offset] of [['azul',0],['vermelho',.1],['direx',.2]]){
-  const kml=`<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${id}</name><Folder><name>${id==='direx'?'0 LIMITES E ÁREAS':'Mov Man'}</name><Placemark><name>Tropa ${id}</name><Style><IconStyle><Icon><href>symbol.svg</href></Icon></IconStyle></Style><Point><coordinates>${-43-offset},-22,0</coordinates></Point></Placemark></Folder></Document></kml>`;
+  let kml=`<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${id}</name><Folder><name>${id==='direx'?'0 LIMITES E ÁREAS':'Mov Man'}</name><Placemark><name>Tropa ${id}</name><Style><IconStyle><Icon><href>symbol.svg</href></Icon></IconStyle></Style><Point><coordinates>${-43-offset},-22,0</coordinates></Point></Placemark></Folder></Document></kml>`;
+ if(id==='vermelho')kml=kml.replace('</Folder>', '<Placemark><name>33 Bda</name><Style><IconStyle><scale>0.4</scale><Icon><href>symbol.svg</href></Icon></IconStyle></Style><Point><coordinates>-43.15,-22.02,0</coordinates></Point></Placemark></Folder>');
   const data=zip.zipSync({'doc.kml':zip.strToU8(kml),'symbol.svg':zip.strToU8('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 70"><rect x="5" y="10" width="62" height="42" fill="#8bd9f0" stroke="#111" stroke-width="3"/><path d="M5 10 67 52M5 52 67 10" stroke="#111" stroke-width="2"/></svg>')}),version=createHash('sha256').update(data).digest('hex');
   writeFileSync(join(cache,`${id}-${version}.kmz`),data);writeFileSync(join(cache,id+'.json'),JSON.stringify({id,version,status:'ok',count:1,updated_at:'2026-10-28T16:00:00Z',checked_at:'2026-10-28T16:00:00Z'}));
  }
@@ -33,15 +34,23 @@ try{
  const blue=await login('p'),red=await login('red');const bp=await api(blue,'effects',{}),rp=await api(red,'effects',{});
  const admin=await login('admin');await admin.goto(url+'/mapa');await admin.waitForFunction(()=>window.atlanticador?.getState().features.length);await admin.locator('#edit-situation').click();
  for(const [party,id,other] of [['azul',bp.id,rp.id],['vermelho',rp.id,bp.id]]){
-  await admin.locator(`[data-party=${party}]`).click();await admin.locator('#effects-panel h2').getByText('Efeitos · '+(party==='azul'?'Azul':'Vermelho')+' · consulta',{exact:true}).waitFor();
-  assert.equal(await admin.getByRole('button',{name:'+ Adicionar efeito',exact:true}).isVisible(),false);
+  await admin.locator(`[data-party=${party}]`).click();await admin.locator('#effects-panel h2').getByText('Efeitos · '+(party==='azul'?'Azul':'Vermelho')+' · Ch Seção TO',{exact:true}).waitFor();
+  assert.equal(await admin.getByRole('button',{name:'+ Adicionar efeito',exact:true}).isVisible(),true);
   const effects=(await api(admin,'effects?view_party='+party)).effects;assert(effects.some(e=>e.id===id));assert(!effects.some(e=>e.id===other));
-  await admin.locator('.effect-name').first().click();assert.equal(await admin.getByRole('button',{name:'Enviar para aprovação',exact:true}).count(),0);assert.equal(await admin.getByRole('button',{name:'Mão Divina - Efeito Imediato',exact:true}).count(),0);
+  await admin.getByRole('button',{name:'+ Adicionar efeito',exact:true}).click();await admin.getByRole('textbox',{name:'Nome do novo efeito'}).press('Enter');
+  const created=(await api(admin,'effects?view_party='+party)).effects.find(e=>e.origin_command==='TO');assert(created);assert.equal(created.author.function,'party_chief');
+  const target=(await api(admin,'elements?view_party='+party)).elements[0];await api(admin,`effects/${created.id}/revise?view_party=${party}`,{expected_revision:created.revision,description:'Teste fictício da chefia',recipients:['ciber'],operations:[{element_id:target.id,expected_revision:target.revision,action:'confirmar'}]});
+  await admin.evaluate(()=>window.atlanticador.refreshSources());await admin.getByRole('button',{name:'Enviar para aprovação',exact:true}).click();await admin.locator('.effects-list').getByText('TO · Aprovação interna',{exact:true}).waitFor();
+  const submitted=(await api(admin,'effects?view_party='+party)).effects.find(e=>e.id===created.id);assert.equal(submitted.approvals.length,1);assert.equal(submitted.author.login,'admin');assert.equal((await api(admin,'elements?view_party='+party)).elements[0].confirmed,false);
+  assert.equal(await admin.getByRole('button',{name:'Mão Divina - Efeito Imediato',exact:true}).count(),0);
  }
- console.log('PASS: abas Azul/Vermelho consultam TO e subordinados sem edição ou Mão Divina');
+ console.log('PASS: abas Azul/Vermelho permitem criar e enviar como Ch Seção TO, sem efetivação ou Mão Divina');
  await admin.locator('[data-party=direx]').click();await admin.locator('#effects-panel h2').getByText('Efeitos',{exact:true}).waitFor();assert(await admin.getByRole('button',{name:'+ Adicionar efeito',exact:true}).isVisible());
  assert.equal((await final.request.get(url+'/api/control/effects?view_party=azul')).status(),403);assert.equal((await blue.request.get(url+'/api/control/effects?view_party=vermelho')).status(),403);
  console.log('PASS: retorno DIREx restaura o perfil; outras contas não podem usar a consulta');
+ await admin.waitForFunction(()=>{const images=[...document.querySelectorAll('image[data-affiliation-frame="hostile-ground"]')];return images.length>=2&&Math.abs(Number(images[0].getAttribute('width'))-Number(images[1].getAttribute('width')))<.2;});
+ console.log('PASS: duas calungas vermelhas com escalas de origem diferentes têm o mesmo tamanho visual');
+
  const converted=await admin.evaluate(async()=>{
   const {hostileSymbol,friendlySymbol}=await import('/src/hostile-symbol.mjs'),{displayStyle}=await import('/src/viewer-style.mjs');
   const asset={type:'svg',data:'<svg xmlns="http://www.w3.org/2000/svg" width="120" height="130"><text x="50" y="16" font-size="14">II</text><rect x="20" y="30" width="80" height="52" fill="#add8e6" stroke="#111" stroke-width="3"/><path d="M25 35 95 77M95 35 25 77" stroke="#111" stroke-width="3"/><text x="35" y="112" font-size="14">13 RC</text></svg>'};
@@ -54,6 +63,6 @@ try{
  assert.equal(converted.direx,'vermelho');assert.equal(converted.red,0);assert(converted.blue>100);
  mkdirSync('output/admin-party-view',{recursive:true});for(const key of ['hostile','friendly'])writeFileSync('output/admin-party-view/'+key+'.png',Buffer.from(converted[key].data.split(',')[1],'base64'));
  console.log('PASS: azul claro vira losango para DIREx e losango vira retângulo azul para o próprio Vermelho');
- await admin.locator('[data-party=vermelho]').click();await admin.locator('#effects-panel h2').getByText('Efeitos · Vermelho · consulta',{exact:true}).waitFor();await admin.screenshot({path:'output/admin-party-view/desktop.png'});await admin.setViewportSize({width:390,height:844});await admin.screenshot({path:'output/admin-party-view/mobile.png'});
+ await admin.locator('[data-party=vermelho]').click();await admin.locator('#effects-panel h2').getByText('Efeitos · Vermelho · Ch Seção TO',{exact:true}).waitFor();await admin.screenshot({path:'output/admin-party-view/desktop.png'});await admin.setViewportSize({width:390,height:844});await admin.screenshot({path:'output/admin-party-view/mobile.png'});
  assert.deepEqual(errors,[]);console.log('PASS: desktop/mobile sem erros de interface');
 }finally{if(browser)await browser.close();server.kill();}

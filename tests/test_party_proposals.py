@@ -43,16 +43,18 @@ class ProposalTests(unittest.TestCase):
     def children(self, e):
         return [x for x in self.s.effect_list(self.people['ch']) if x.get('proposal_id') == e['id']]
 
-    def test_admin_party_consultation_is_readonly_and_cannot_be_forged(self):
+    def test_admin_party_test_chief_can_create_without_direction_authority(self):
         self.people['adj']['admin_demo'] = True
         proposal = self.proposal()
         view = {**self.people['adj'], 'party': 'azul', 'role': 'leitor', '_effects_view_party': 'azul'}
         status = self.s.status(view)
         self.assertEqual(status['actor']['command'], 'TO')
-        self.assertTrue(status['actor']['effects_readonly'])
-        self.assertFalse(status['can_propose']); self.assertFalse(status['can_direct']); self.assertFalse(status['actor']['can_divine'])
+        self.assertTrue(status['actor']['effects_test'])
+        self.assertTrue(status['can_propose']); self.assertFalse(status['can_direct']); self.assertFalse(status['actor']['can_divine'])
         self.assertIn(proposal['id'], [e['id'] for e in self.s.effect_list(view)])
-        with self.assertRaises(SituationError): self.s.effect_create(view)
+        created=self.s.effect_create(view)
+        self.assertEqual(created['origin_command'],'TO'); self.assertEqual(created['author']['function'],'party_chief')
+        self.assertEqual(created['author']['login'],'adj')
         with self.assertRaises(SituationError): self.s.effect_update(view, proposal['id'], {'expected_revision': proposal['revision'], 'name': 'Não pode'})
         for user in ('p', 'ch'):
             forged = {**self.people[user], '_effects_view_party': 'vermelho'}

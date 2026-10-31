@@ -52,6 +52,10 @@ export class Renderer {
   unproject=p=>{const c=this.map.containerPointToLatLng([p.x,p.y]);return [c.lng,c.lat];};
   render(scene,{observer,selection,editId,vertexMode,filter='',activeVertex,preview=[],cullOffscreen=false,featureScale=1,featureOpacity=1,editingIds=new Set(),spiderPositions=new Map()}){
     this.bounds.clear();this.root.replaceChildren();this.overlay.replaceChildren();
+    const blueWidths=[];
+    for(const node of scene.nodes){if(node.kmzParty!=='azul'||node.type!=='point'||!this.isCalungaStyle(node.style))continue;const frame=this.frameBox(node.style.image);if(frame)blueWidths.push((node.style.screenSize??44.8)*(frame.right-frame.left));}
+    blueWidths.sort((a,b)=>a-b);const standardRedFrame=blueWidths.length?blueWidths[Math.floor(blueWidths.length/2)]:44.8*.68;
+
     const defs=svg('defs');this.root.append(defs);const viewport=this.map.getSize(),raised=[];
     const layers=orderedLayers(scene).filter(n=>visibleNode(scene,n));
     const featuresByLayer=new Map();for(const f of scene.features){if(!featuresByLayer.has(f.layerId))featuresByLayer.set(f.layerId,[]);featuresByLayer.get(f.layerId).push(f);}
@@ -69,7 +73,10 @@ export class Renderer {
             const anchor=this.project(v.coord),naturalBadge=this.project(f.badges[v.id]||v.coord),pointKey=f.id+'/'+v.id,spider=spiderPositions.get(pointKey),badge=spider||naturalBadge;
             const pointTarget=spider?svg('g',{class:'spider-expanded',opacity:1}):group;if(spider)raised.push(pointTarget);
             const imageAsset=s.symbol==='image'&&s.image?this.displayImage(s.image,s.symbolAffiliation):null;
-            const naturalWidth=s.sizeMode==='screen'?(s.screenSize??32)*s.size/6000:pixelSize(v.coord,s.size,this.map),baseWidth=(layer.kml&&!(s.symbol==='image'&&s.image)?Math.min(naturalWidth,12):naturalWidth)*featureScale,w=baseWidth*(spider?.scale??1),h=w/(s.symbol==='image'&&s.image?imageAsset.ratio:s.symbol==='circle'?1:72/70);
+            const naturalWidth=s.sizeMode==='screen'?(s.screenSize??32)*s.size/6000:pixelSize(v.coord,s.size,this.map);
+            const redFrame=imageAsset&&layer.kmzParty==='vermelho'&&this.isCalungaStyle(s)?this.frameBox(imageAsset):null;
+            const normalizedWidth=redFrame?standardRedFrame/Math.max(.05,redFrame.right-redFrame.left)*(s.size/6000):naturalWidth;
+            const baseWidth=(layer.kml&&!(s.symbol==='image'&&s.image)?Math.min(normalizedWidth,12):normalizedWidth)*featureScale,w=baseWidth*(spider?.scale??1),h=w/(s.symbol==='image'&&s.image?imageAsset.ratio:s.symbol==='circle'?1:72/70);
             const margin=Math.max(w,h)/2+32;if(cullOffscreen&&(w<=0||badge.x < -margin||badge.y < -margin||badge.x > viewport.x+margin||badge.y > viewport.y+margin))continue;
             if(spider&&s.symbol!=='calunga'){
               const d=`M${anchor.x},${anchor.y}L${badge.x},${badge.y}`;

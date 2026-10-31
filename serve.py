@@ -147,7 +147,7 @@ class Handler(SimpleHTTPRequestHandler):
                             actor=self.situation.actor(db,user)
                             if actor.get('admin_demo') is not True or view not in ('azul','vermelho'):
                                 raise SituationError('Consulta de partido reservada ao administrador.',403)
-                        user={**user,'party':view,'role':'leitor','structure':'EM_Cj_'+view,'section':'','title':'Consulta','_effects_view_party':view}
+                        user={**user,'party':view,'role':'chefe','structure':'EM_Cj_'+view,'section':'Teste TO','title':'Ch Seção','_effects_view_party':view}
                     if path=='/api/control/status':return self.reply(200,self.situation.status(user))
                     if path=='/api/control/map-exports':return self.reply(200,self.situation.map_exports(user))
                     if path=='/api/control/elements':
@@ -314,6 +314,15 @@ class Handler(SimpleHTTPRequestHandler):
             if not self.situation:return self.reply(503,{'error':'Controle não configurado.'})
             try:
                 user=session['user']
+                view=parse_qs(urlsplit(self.path).query).get('view_party',[None])[0]
+                if view:
+                    if not (path=='/api/control/effects' or re.fullmatch(r'/api/control/effects/[a-f0-9]{32}/(?:revise|decision)',path)):
+                        raise SituationError('Perfil de teste limitado às propostas do partido.',403)
+                    with self.situation.transaction() as db:
+                        actor=self.situation.actor(db,user)
+                        if actor.get('admin_demo') is not True or view not in ('azul','vermelho'):
+                            raise SituationError('Perfil de teste reservado ao administrador.',403)
+                    user={**user,'party':view,'role':'chefe','structure':'EM_Cj_'+view,'section':'Teste TO','title':'Ch Seção','_effects_view_party':view}
                 if party_of(user)!='direx' and not (party_of(user) in ('azul','vermelho') and (path=='/api/control/effects' or re.fullmatch(r'/api/control/effects/[a-f0-9]{32}/(?:revise|decision)',path))):return self.reply(403,{'error':'Alterações operacionais reservadas às funções da DIREx.'})
                 if path=='/api/control/freeze':
                     with self.sources.lock:

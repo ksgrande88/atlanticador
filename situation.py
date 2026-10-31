@@ -70,7 +70,7 @@ class Situation(EffectWorkflow, StructuredMap):
             account=self.accounts().get(user['login'],{})
             if party_of(account)!='direx' or account.get('admin_demo') is not True or view not in ('azul','vermelho'):
                 raise SituationError('Consulta de partido reservada ao administrador.',403)
-            return {**public_profile(user),'function':'leitor','cell':'','command':'TO','admin_demo':False,'can_divine':False,'effects_readonly':True}
+            return {**public_profile(user),'role':'chefe','function':'party_chief','cell':'teste TO','section':'Teste TO','command':'TO','admin_demo':False,'can_divine':False,'effects_test':True,'acting_as':'Ch Seção TO '+view}
         role=db.execute('SELECT function,cell FROM roles WHERE login=?',(user['login'],)).fetchone()
         assignment = dict(role) if role and party_of(user)=='direx' else {'function':'leitor','cell':''}
         if party_of(user) in ('azul','vermelho'):
