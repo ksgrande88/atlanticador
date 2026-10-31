@@ -141,6 +141,13 @@ class Handler(SimpleHTTPRequestHandler):
                 if not self.situation:return self.reply(503,{'error':'Controle não configurado.'})
                 try:
                     user=session['user']
+                    view=parse_qs(urlsplit(self.path).query).get('view_party',[None])[0]
+                    if view and path in ('/api/control/status','/api/control/effects','/api/control/elements'):
+                        with self.situation.transaction() as db:
+                            actor=self.situation.actor(db,user)
+                            if actor.get('admin_demo') is not True or view not in ('azul','vermelho'):
+                                raise SituationError('Consulta de partido reservada ao administrador.',403)
+                        user={**user,'party':view,'role':'leitor','structure':'EM_Cj_'+view,'section':'','title':'Consulta','_effects_view_party':view}
                     if path=='/api/control/status':return self.reply(200,self.situation.status(user))
                     if path=='/api/control/map-exports':return self.reply(200,self.situation.map_exports(user))
                     if path=='/api/control/elements':

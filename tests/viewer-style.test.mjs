@@ -8,11 +8,11 @@ test('linhas exageradas da Logística Azul recebem limite visual sem alterar o K
  assert.equal(displayStyle({...original,style:{width:2}}).width,2);
 });
 
-test('calungas do Vermelho mudam só na visão conjunta, sem alterar o estilo original',()=>{
+test('calungas do Vermelho usam afiliação conforme o observador, preservando o estilo original',()=>{
  const node={type:'point',kmzParty:'vermelho',style:{symbol:'image',color:'#fff',image:{type:'png',data:'original'}}};
  const before=structuredClone(node);
  assert.equal(displayStyle(node).symbolAffiliation,'vermelho');
- assert.equal(displayStyle(node,{party:'vermelho'}),node.style);
+ assert.equal(displayStyle(node,{party:'vermelho'}).symbolAffiliation,'azul');
  assert.equal(displayStyle({...node,kmzParty:'azul'}),node.style);
  assert.equal(displayStyle({...node,type:'line'}),node.style);
  assert.deepEqual(node,before);

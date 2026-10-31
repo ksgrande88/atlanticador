@@ -65,6 +65,7 @@ const structuredBaselines = new Map();
 let sources = new Map(), remoteStatus = [], sourceErrors = new Map(), expanded = new Map();
 let frame, baseLayer, noticeTimer, fitted = false, menuTarget = null, menuTimer;
 let spiderPositions=new Map();
+let effectsAdmin=false;
 let zoomTransition=null,situationUI=null,pollTimer,effectMapMode=false,effectWorkspace=[],liveEdit={ids:[],movements:[]};
 for(const tab of document.querySelectorAll('[data-party]')){if(!allowedSources.has(tab.dataset.party))tab.remove();else tab.setAttribute('aria-selected',String(tab.dataset.party===activeParty));}
 let featureScale=1,featureOpacity=1; // Temporary display magnification; never written to storage or the source scene.
@@ -100,7 +101,7 @@ function displayScene() {
     const result = node.name.toLocaleLowerCase().includes(query) || match(nodes.get(node.parent));
     matches.set(node.id, result); return result;
   }
-  return liveEditingScene({...scene,nodes:scene.nodes.map(node => ({...node,style:displayStyle(node,{party:activeParty}),
+  return liveEditingScene({...scene,nodes:scene.nodes.map(node => ({...node,style:displayStyle(node,{party:['direx','tutor'].includes(session.user.party)?'direx':activeParty}),
     visible:node.visible && sourceVisible(node,activeParty,node.kmzParty||node.branch||branch(node.id))
       && (!query || node.type === 'group' || match(node))}))},liveEdit);
 }
@@ -402,6 +403,7 @@ $('search').oninput=()=>{closeSpider();renderTree();schedule();};
 document.querySelectorAll('[data-party]').forEach(tab=>tab.onclick=()=>{
   if(!allowedSources.has(tab.dataset.party))return;
   closeSpider();activeParty=tab.dataset.party;selected.clear();
+  if(effectsAdmin)document.dispatchEvent(new CustomEvent('atl-effects-party-view',{detail:activeParty==='direx'?null:activeParty}));
   document.querySelectorAll('[data-party]').forEach(t=>t.setAttribute('aria-selected',String(t===tab)));
   renderTree();schedule();syncLabel();
 });
@@ -574,7 +576,7 @@ situationUI=installSituationUI({session,map,onPreview:identity=>{activeParty=['a
   if(activeParty!=='direx'&&activeParty!==element.source){activeParty=['azul','vermelho'].includes(session.user.party)?session.user.party:'direx';document.querySelectorAll('[data-party]').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.party===activeParty)));}
   const nodes=scene.nodes.filter(n=>n.officialId===element.id);for(const node of nodes){let n=node;const seen=new Set();while(n&&!seen.has(n.id)){seen.add(n.id);n.visible=true;n=scene.nodes.find(p=>p.id===n.parent);}}
   $('search').value='';renderTree();map.setView([element.anchor[1],element.anchor[0]],Math.max(8,map.getZoom()));schedule();
-},onActor:(actor,functions)=>{$('user-role').textContent=actor.party==='tutor'?'Tutor · acesso geral':['azul','vermelho'].includes(actor.party)?`Partido ${actor.party} · ${{adjunto:"Adjunto",chefe:"Chefe",comandante:"Comandante",leitor:"Consulta"}[actor.role]||"Consulta"} · ${actor.command||''}${actor.function==='leitor'?' · consulta':''}`:`${functions[actor.function]||'DIREx'}${actor.cell?' · '+actor.cell:''}`;}});
+},onActor:(actor,functions)=>{effectsAdmin=actor.admin_demo===true;$('user-role').textContent=actor.party==='tutor'?'Tutor · acesso geral':['azul','vermelho'].includes(actor.party)?`Partido ${actor.party} · ${{adjunto:"Adjunto",chefe:"Chefe",comandante:"Comandante",leitor:"Consulta"}[actor.role]||"Consulta"} · ${actor.command||''}${actor.function==='leitor'?' · consulta':''}`:`${functions[actor.function]||'DIREx'}${actor.cell?' · '+actor.cell:''}`;}});
 map.getContainer().addEventListener('click',event=>{const badge=event.target.closest('[data-official-history]');if(badge){event.preventDefault();event.stopImmediatePropagation();situationUI.openHistory(badge.dataset.officialHistory);}},true);
 map.getContainer().addEventListener('dblclick',event=>{
  if(effectMapMode)return;

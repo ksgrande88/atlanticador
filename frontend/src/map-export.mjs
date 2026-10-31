@@ -1,5 +1,5 @@
 import {normalizeCrop,exportDimensions,exportSubset,snapshotKML,geoTransform,encodeGeoTIFF} from './map-export-core.mjs';
-import {hostileSymbol} from './hostile-symbol.mjs';
+import {hostileSymbol,friendlySymbol} from './hostile-symbol.mjs';
 import {svgURL} from './assets.mjs';
 import {symbolSVG} from './symbols.mjs';
 
@@ -109,6 +109,7 @@ export async function kmzExport(scene,{selection=null,featureScale=1,opacity=1,s
       href=s.image.type==='svg'?svgURL(s.image,s.color):s.image.data;
       if(!href.startsWith('data:'))href=await blobData(await resource(href,signal));
       if(s.symbolAffiliation==='vermelho'){const converted=s.image.hostile||await hostileSymbol({type:'png',data:href});if(converted)href=converted.type==='svg'?svgURL(converted,s.color):converted.data;}
+      else if(s.symbolAffiliation==='azul'){const converted=await friendlySymbol({type:'png',data:href});if(converted)href=converted.data;}
     }else if(s.symbol==='circle'){
       const color=layer.kml?'none':s.color||'#ffffff',stroke=layer.kml?'#314c65':'#ffffff';
       href='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="32" r="29" fill="${color}" stroke="${stroke}" stroke-width="3"/></svg>`);

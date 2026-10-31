@@ -1,4 +1,4 @@
-import {friendlyFrame} from './hostile-symbol.mjs';
+import {friendlyFrame,hostileFrame,friendlySymbol} from './hostile-symbol.mjs';
 import {conditionLabels} from './unit-conditions.mjs';
 import {hostileSymbol} from './hostile-symbol.mjs';
 import {paintLayers} from './render-order.mjs';
@@ -16,10 +16,12 @@ export function svg(tag, attrs={}, text) {
 }
 export function pixelSize(coord, metres, map) {return Math.max(3,Math.min(4096,metres/(40075016.686*Math.cos(coord[1]*Math.PI/180)/(256*2**map.getZoom()))));}
 export class Renderer {
-  constructor(map,root,overlay,{onAssetReady=()=>{}}={}){this.map=map;this.root=root;this.overlay=overlay;this.bounds=new Map();this.assetCache=new WeakMap();this.hostileCache=new WeakMap();this.frameCache=new WeakMap();this.calungaCache=new WeakMap();this.onAssetReady=onAssetReady;}
+  constructor(map,root,overlay,{onAssetReady=()=>{}}={}){this.map=map;this.root=root;this.overlay=overlay;this.bounds=new Map();this.assetCache=new WeakMap();this.hostileCache=new WeakMap();this.friendlyCache=new WeakMap();this.frameCache=new WeakMap();this.calungaCache=new WeakMap();this.onAssetReady=onAssetReady;}
   imageURL(asset,color){let cache=this.assetCache.get(asset);if(!cache||cache.color!==color){cache={color,url:asset.type==='svg'?svgURL(asset,color):asset.data};this.assetCache.set(asset,cache);}return cache.url;}
-  displayImage(asset, hostile) {
-    if(!hostile)return asset;
+  displayImage(asset, affiliation) {
+    if(!affiliation)return asset;
+    const hostile=affiliation===true||affiliation==='vermelho';
+    if(!hostile){let cached=this.friendlyCache.get(asset);if(!cached){cached={asset:null};this.friendlyCache.set(asset,cached);friendlySymbol(asset).then(result=>{cached.asset=result;this.onAssetReady();}).catch(()=>{});}return cached.asset||asset;}
     if(asset.hostile)return asset.hostile;
     let cached=this.hostileCache.get(asset);
     if(!cached){
@@ -38,7 +40,7 @@ export class Renderer {
       const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
       const context=canvas.getContext('2d');context.drawImage(image,0,0);
       const frame=friendlyFrame(context.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height);
-      this.calungaCache.set(asset,!!frame);this.onAssetReady();
+      this.calungaCache.set(asset,!!frame||!!hostileFrame(context.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height));this.onAssetReady();
     }catch{this.calungaCache.set(asset,false);}};
     image.src=asset.type==='svg'?svgURL(asset):asset.data;
     return false;
@@ -66,7 +68,7 @@ export class Renderer {
           for(const v of f.vertices) {
             const anchor=this.project(v.coord),naturalBadge=this.project(f.badges[v.id]||v.coord),pointKey=f.id+'/'+v.id,spider=spiderPositions.get(pointKey),badge=spider||naturalBadge;
             const pointTarget=spider?svg('g',{class:'spider-expanded',opacity:1}):group;if(spider)raised.push(pointTarget);
-            const imageAsset=s.symbol==='image'&&s.image?this.displayImage(s.image,s.symbolAffiliation==='vermelho'):null;
+            const imageAsset=s.symbol==='image'&&s.image?this.displayImage(s.image,s.symbolAffiliation):null;
             const naturalWidth=s.sizeMode==='screen'?(s.screenSize??32)*s.size/6000:pixelSize(v.coord,s.size,this.map),baseWidth=(layer.kml&&!(s.symbol==='image'&&s.image)?Math.min(naturalWidth,12):naturalWidth)*featureScale,w=baseWidth*(spider?.scale??1),h=w/(s.symbol==='image'&&s.image?imageAsset.ratio:s.symbol==='circle'?1:72/70);
             const margin=Math.max(w,h)/2+32;if(cullOffscreen&&(w<=0||badge.x < -margin||badge.y < -margin||badge.x > viewport.x+margin||badge.y > viewport.y+margin))continue;
             if(spider&&s.symbol!=='calunga'){

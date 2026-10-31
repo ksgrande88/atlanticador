@@ -31,3 +31,9 @@ O registro original do partido acompanha: Aprovação interna → Enviada para D
 Os dez cenários de `tests/test_party_proposals.py` cobrem hierarquia, alternativas de aprovação, pequenas forças, destinatários, segregação, imutabilidade, atendimento parcial, rejeição, simultaneidade e contato inimigo Cfm. `tests/party-proposals-browser-check.mjs` percorre o fluxo real da interface com contas e KMZ fictícios e gera capturas desktop/mobile. Nenhum teste usa os bancos operacionais.
 
 Implantar frontend e backend juntos, com backup pelo procedimento `tools/deploy_structured.py --update-only`. Não é necessária migração de dados: propostas e efeitos derivados usam a tabela de efeitos existente. O mapa, as contas, os históricos e a configuração de acesso existentes são preservados.
+
+## Consulta administrativa por partido
+
+Somente o administrador DIREx marcado no cadastro pode selecionar Azul/Vermelho para consultar os efeitos como o TO daquele partido, incluindo os subordinados. A consulta não troca a sessão, não cria contas e não permite criar, editar ou aprovar propostas. Ao retornar à aba DIREx, o painel volta às funções originais. As rotas de consulta verificam a autorização no servidor; outras contas não podem selecionar um partido diferente.
+
+A seleção da aba não altera a afiliação dos símbolos para observadores DIREx/tutores: tropas vermelhas continuam representadas como losangos vermelhos. O próprio partido Vermelho vê suas tropas como retângulos azuis; contatos inimigos confirmados mantêm a afiliação hostil. A apresentação é aplicada em memória e na exportação, sem alterar os KMZ de origem.

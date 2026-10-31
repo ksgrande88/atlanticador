@@ -65,6 +65,12 @@ class Situation(EffectWorkflow, StructuredMap):
         finally:db.close()
 
     def actor(self,db,user):
+        view=user.get('_effects_view_party')
+        if view:
+            account=self.accounts().get(user['login'],{})
+            if party_of(account)!='direx' or account.get('admin_demo') is not True or view not in ('azul','vermelho'):
+                raise SituationError('Consulta de partido reservada ao administrador.',403)
+            return {**public_profile(user),'function':'leitor','cell':'','command':'TO','admin_demo':False,'can_divine':False,'effects_readonly':True}
         role=db.execute('SELECT function,cell FROM roles WHERE login=?',(user['login'],)).fetchone()
         assignment = dict(role) if role and party_of(user)=='direx' else {'function':'leitor','cell':''}
         if party_of(user) in ('azul','vermelho'):
@@ -85,7 +91,7 @@ class Situation(EffectWorkflow, StructuredMap):
         with self.transaction() as db:
             actor=self.actor(db,user);closed=self.closed_in(db)
             return {'closed':closed,'actor':actor,'functions':{**FUNCTIONS,'party_adjunto':'Adjunto de Seção','party_chief':'Chefe de Seção','party_final':'ChEM / Cmt'},'can_propose':actor['function']!='leitor','recipient_cells':recipient_cells(db) if actor['function']!='leitor' else [],'can_direct':actor['function'] in FINAL,
-                'triggers':[dict(r) for r in db.execute('SELECT * FROM triggers ORDER BY name')] if actor['function']!='leitor' or party_of(user) in ('direx','tutor') else [],
+                'triggers':[dict(r) for r in db.execute('SELECT * FROM triggers ORDER BY name')] if actor['function']!='leitor' or party_of(user) in ('direx','tutor') or actor.get('effects_readonly') else [],
                 'publications':[dict(r) for r in db.execute('SELECT * FROM publications ORDER BY id DESC LIMIT 20')] if party_of(user) in ('direx','tutor') else []}
 
     def roles(self,user,body=None):

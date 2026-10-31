@@ -1,6 +1,36 @@
 // Derive a hostile ground frame from a rectangular friendly bitmap in memory.
 // Preserve external amplifiers and central ink; never rotate/distort the source glyph.
-const blue=(r,g,b,a)=>a>80&&b-r>=60&&b>=g-18&&b>100;
+const blue=(r,g,b,a)=>a>80&&b-r>=32&&b>=g-18&&b>100;
+const red=(r,g,b,a)=>a>80&&r-g>=35&&r-b>=35&&r>130;
+export function hostileFrame(data,width,height){
+ let x0=width,y0=height,x1=-1,y1=-1,count=0;
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){const i=(y*width+x)*4;if(red(data[i],data[i+1],data[i+2],data[i+3])){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);count++;}}
+ const w=x1-x0+1,h=y1-y0+1;if(w<12||h<12||w/h<.65||w/h>1.5||count/(w*h)<.25)return null;
+ const cx=(x0+x1)/2,cy=(y0+y1)/2;let outside=0;
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=(y*width+x)*4;if(red(data[i],data[i+1],data[i+2],data[i+3])&&Math.abs(x-cx)/(w/2)+Math.abs(y-cy)/(h/2)>1.15)outside++;}
+ // Reject red rectangular labels and other icons, rather than changing their shape.
+ if(outside/count>.035)return null;
+ return {x0,y0,x1,y1,cx,cy,w,h};
+}
+
+export async function friendlySymbol(asset){
+ const image=new Image();image.src=asset.type==='svg'?'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(asset.data):asset.data;await image.decode();
+ const width=image.naturalWidth,height=image.naturalHeight;if(!width||!height||width*height>16000000)return null;
+ const source=document.createElement('canvas');source.width=width;source.height=height;const sourceContext=source.getContext('2d',{willReadFrequently:true});sourceContext.drawImage(image,0,0);
+ const pixels=sourceContext.getImageData(0,0,width,height),frame=hostileFrame(pixels.data,width,height);if(!frame)return null;
+ const output=document.createElement('canvas');output.width=width;output.height=height;const ctx=output.getContext('2d');ctx.drawImage(source,0,0);
+ const border=Math.max(2,Math.ceil(Math.min(frame.w,frame.h)*.05)),left=Math.max(0,frame.x0-border),top=Math.max(0,frame.y0-border),right=Math.min(width,frame.x1+border+1),bottom=Math.min(height,frame.y1+border+1);
+ ctx.clearRect(left,top,right-left,bottom-top);
+ const fw=frame.w,fh=Math.round(frame.w*.62),fy=frame.cy-fh/2;ctx.fillStyle='#a2d7ed';ctx.fillRect(frame.x0,fy,fw,fh);ctx.strokeStyle='#111';ctx.lineWidth=Math.max(1.5,fw*.025);ctx.strokeRect(frame.x0,fy,fw,fh);
+ const ink=sourceContext.createImageData(width,height);let ix0=width,iy0=height,ix1=-1,iy1=-1;
+ for(let y=frame.y0;y<=frame.y1;y++)for(let x=frame.x0;x<=frame.x1;x++){
+  if(Math.abs(x-frame.cx)/(frame.w/2)+Math.abs(y-frame.cy)/(frame.h/2)>.82)continue;
+  const i=(y*width+x)*4,r=pixels.data[i],g=pixels.data[i+1],b=pixels.data[i+2],a=pixels.data[i+3];if(!a||red(r,g,b,a)||Math.max(r,g,b)>160)continue;
+  ink.data.set([r,g,b,a],i);ix0=Math.min(ix0,x);ix1=Math.max(ix1,x);iy0=Math.min(iy0,y);iy1=Math.max(iy1,y);
+ }
+ if(ix1>=ix0){const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;canvas.getContext('2d').putImageData(ink,0,0);const iw=ix1-ix0+1,ih=iy1-iy0+1,scale=Math.min(1,fw*.82/iw,fh*.78/ih);ctx.drawImage(canvas,ix0,iy0,iw,ih,frame.cx-iw*scale/2,frame.cy-ih*scale/2,iw*scale,ih*scale);}
+ return {type:'png',data:output.toDataURL('image/png'),ratio:width/height,monochrome:false,affiliation:'friendly-ground'};
+}
 export function friendlyFrame(data,width,height) {
   let x0=width,y0=height,x1=-1,y1=-1,count=0,blueSum=0;
   for(let y=0;y<height;y++)for(let x=0;x<width;x++){
