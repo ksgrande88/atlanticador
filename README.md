@@ -1,3 +1,36 @@
+# ATLANTICADOR
+
+**Sistema de apoio à representação e ao controle da situação operacional em exercícios simulados.**
+
+O ATLANTICADOR reúne visualização de informações geográficas, organização de camadas e registro de efeitos sobre a situação do exercício, com mecanismos de revisão e aprovação. O projeto está em desenvolvimento e a documentação distingue recursos disponíveis de funcionalidades em evolução.
+
+> **Estado de publicação:** repositório privado durante o exercício AZUVER 2026. A publicação pública será decidida após seu encerramento. Não incluir dados operacionais, credenciais, informações pessoais ou arquivos reais do exercício na versão pública sem revisão prévia.
+
+## Visão geral
+
+- **Mapa e camadas:** visualização de informações geográficas, incluindo dados KMZ/KML, conforme os recursos disponíveis na versão em uso.
+- **Efeitos:** preparação de alterações, movimentações e mudanças de estado, com fluxo de aprovação documentado.
+- **Exportação:** recursos para obtenção de imagens e dados da situação representada.
+- **Acesso:** perfis e autenticação de usuários na versão em teste.
+
+## Documentação e execução
+
+- [Escopo do MVP 1.0](docs/ESCOPO-1.0.md)
+- [Instalação e teste no Raspberry Pi](docs/TESTE-RPI-1.0.md)
+- [Acessos e publicação](docs/ACESSOS-E-PUBLICACAO.md)
+- [Efeitos da DIREx](docs/EFEITOS-DIREX.md)
+- [Dependências](docs/DEPENDENCIAS.md)
+
+A documentação detalhada e o histórico de decisões estão preservados abaixo. Antes da publicação pública, revisar links externos, dados de exercícios, contas, arquivos geográficos e configurações de infraestrutura.
+
+## Licença
+
+Distribuído sob a [licença MIT](LICENSE). É permitida a cópia, modificação e redistribuição nos termos dessa licença.
+
+---
+
+## Histórico e documentação detalhada
+
 > **Acessos e publicação — 31 OUT 2026:** card e mapa são servidos pelo Raspberry a partir deste repositório. O GitHub Pages do Card-DIREx permanece como ponte do Bitly principal para Cloudflare; o alternativo usa IPv6. Consulte [Acessos e publicação](docs/ACESSOS-E-PUBLICACAO.md) para o fluxo único de atualização. Os destinos no Bitly são preservados.
 
 > **Versao 0.9 — 29 OUT 2026:** candidata para apresentacao. Cfm compartilha apenas inimigos confirmados; hover mostra historico publico sucinto; D identifica alteracoes DIREx. Validacoes completas adiadas a pedido do usuario para a etapa anterior ao MVP 1.0.
