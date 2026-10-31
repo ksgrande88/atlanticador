@@ -5,6 +5,7 @@ import threading
 from datetime import datetime, timezone
 from profiles import allowed_sources, party_of
 from map_templates import templates
+from unit_conditions import conditions_of, has_condition
 
 
 def encode(value):
@@ -118,7 +119,7 @@ class StructuredMap:
 
     @staticmethod
     def _public_state(row):
-        return {**{k:row[k] for k in ('id','anchor','revision','damage','condition')}, 'direxChanged':bool(row.get('direx_changed')), 'publicHistory':row.get('public_history',[])}
+        return {**{k:row[k] for k in ('id','anchor','revision','damage','condition')}, 'conditions':conditions_of(row), 'confirmed':has_condition(row,'confirmado'), 'direxChanged':bool(row.get('direx_changed')), 'publicHistory':row.get('public_history',[])}
 
     @staticmethod
     def _public_addition(item):
@@ -145,7 +146,7 @@ class StructuredMap:
             confirmed=[]
             if source in ('azul','vermelho'):
                 for row in sorted(rows.values(),key=lambda r:r['id']):
-                    if row['source'] not in ('azul','vermelho') or row['source']==source or not row.get('confirmed'):continue
+                    if row['source'] not in ('azul','vermelho') or row['source']==source or not has_condition(row,'confirmado'):continue
                     if row.get('addition'):
                         descriptor={'addition':self._public_addition(row['addition'])}
                     else:

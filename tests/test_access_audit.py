@@ -9,10 +9,10 @@ from unittest.mock import patch
 from urllib.request import Request,urlopen
 from urllib.error import HTTPError
 sys.path[:0]=[str(Path(__file__).resolve().parents[1]),str(Path(__file__).resolve().parent)]
-from run_rpi_preview import prepare
+from scripts.run_rpi_preview import prepare
 from serve import Handler
 from access_audit import AccessAudit,FIELDS
-from export_access_log import database_rows,journal_rows,since_time,write_csv
+from scripts.export_access_log import database_rows,journal_rows,since_time,write_csv
 
 class AuditChecks(unittest.TestCase):
  def setUp(self):

@@ -1,4 +1,8 @@
 """Establish current official geometry/conditions as a new game base, offline."""
+from pathlib import Path as _ScriptPath
+import sys as _ScriptSys
+PROJECT_ROOT = _ScriptPath(__file__).resolve().parent.parent
+_ScriptSys.path.insert(0, str(PROJECT_ROOT))
 from contextlib import closing
 from copy import deepcopy
 from datetime import datetime, timezone
@@ -8,7 +12,7 @@ from official_kmz import K, unpack, pack, read_data, tag, set_data, apply_states
 from effect_kmz import addition_pm
 from situation import Situation, dump
 
-ROOT = Path(__file__).resolve().parent
+ROOT = PROJECT_ROOT
 
 def inspect(directory):
     path = Path(directory)/'situation.sqlite3'

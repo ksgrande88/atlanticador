@@ -3,7 +3,7 @@ import io,json,sqlite3,sys,tempfile,unittest
 from contextlib import closing,redirect_stdout
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from create_tutor import create
+from scripts.create_tutor import create
 from auth import Auth,password_hash
 from situation import Situation,SituationError
 class TutorChecks(unittest.TestCase):

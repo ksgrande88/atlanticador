@@ -3,8 +3,8 @@ from contextlib import closing
 from copy import deepcopy
 import test_effect_workflow as fixture
 from auth import Auth,COOKIE,password_hash,verify_password
-from require_direx_passwords import require_change
-from revert_demo_effects import revert
+from scripts.require_direx_passwords import require_change
+from scripts.revert_demo_effects import revert
 from official_kmz import unpack,K
 
 class FinalPrelaunchChecks(unittest.TestCase):

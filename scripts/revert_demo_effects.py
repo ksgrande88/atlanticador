@@ -1,4 +1,8 @@
 """Revert explicitly named demonstration effects, retaining their immutable audit history."""
+from pathlib import Path as _ScriptPath
+import sys as _ScriptSys
+PROJECT_ROOT = _ScriptPath(__file__).resolve().parent.parent
+_ScriptSys.path.insert(0, str(PROJECT_ROOT))
 import argparse,json,sqlite3,getpass
 from pathlib import Path
 from contextlib import closing
@@ -7,7 +11,7 @@ from datetime import datetime,timezone
 from auth import Auth
 from situation import Situation
 
-ROOT=Path(__file__).resolve().parent
+ROOT=PROJECT_ROOT
 
 def revert(situation,names,apply=False):
     if not names or len(set(names))!=len(names):raise ValueError('Informe nomes distintos dos efeitos de demonstração.')

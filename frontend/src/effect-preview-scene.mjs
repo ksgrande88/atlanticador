@@ -1,3 +1,4 @@
+import {applyConditionChange} from './unit-conditions.mjs';
 import {styleDefaults} from './scene.mjs';
 import {effectSymbolPreview} from './effect-symbol-preview.mjs';
 const status={rascunho:'Rascunho',devolvido:'Devolvido',em_aprovacao:'Em aprovação',agendado:'Agendado',negado:'Negado',conflito:'Conflito'};
@@ -7,7 +8,7 @@ export function appendEffectWorkspace(scene,effects){
  let root=scene.nodes.find(n=>n.kmzParty==='direx'&&n.name==='Efeitos DIREx');
  if(!root){root={id:'draft-effects-root',type:'group',name:'Efeitos DIREx',parent:'branch-direx',visible:true,kmzParty:'direx',effectLayer:true};scene.nodes.push(root);}
  const originals=scene.features.slice(),originalNodes=scene.nodes.slice();
- for(const effect of effects.filter(e=>e.status!=='efetivado')){
+ for(const effect of effects.filter(e=>!['efetivado','anulado','revertido'].includes(e.status))){
   let group=scene.nodes.find(n=>n.parent===root.id&&n.name===effect.trigger_name);
   if(!group){group={id:'draft-trigger-'+effect.trigger,type:'group',name:effect.trigger_name,parent:root.id,visible:true,kmzParty:'direx'};scene.nodes.push(group);}
   const parent='draft-effect-'+effect.id,label=status[effect.status]||effect.status;
@@ -25,7 +26,7 @@ export function appendEffectWorkspace(scene,effects){
   const operations=new Map();for(const op of effect.operations||[]){if(!operations.has(op.element_id))operations.set(op.element_id,[]);operations.get(op.element_id).push(op);}
   for(const[identity,changes]of operations){
    const original=originalNodes.find(n=>n.officialId===identity);if(!original)continue;const movement=changes.find(o=>o.action==='mover'),last=changes.at(-1),node=layer(parent+'-target-'+identity,original.name+' · '+label,original.type,structuredClone(original.style));
-   let state={damage:0,condition:'operacional',...(original.officialState||{})};for(const change of changes){if(change.action==='degradar')state.damage=Math.min(100,state.damage+Number(change.amount||0));if(change.action==='restaurar'){state.damage=Math.max(0,state.damage-Number(change.amount));if(!['neutralizado','bloqueado'].includes(state.condition))state.condition='recuperado';}if(change.action==='confirmar')state.condition='confirmado';if(change.action==='neutralizar')state.condition='neutralizado';if(change.action==='bloquear')state.condition='bloqueado';if(change.action==='destruir'){state.condition='destruido';}if(change.action==='recuperar'){state.condition='recuperado';}}
+   let state={damage:0,condition:'operacional',...(original.officialState||{})};for(const change of changes)applyConditionChange(state,change.action,change.amount);
    node.officialState=state;
    for(const source of originals.filter(f=>f.layerId===original.id)){
     const feature=structuredClone(source),points=feature.rings?feature.rings.flat():feature.vertices;const bounds=points.reduce((b,v)=>[Math.min(b[0],v.coord[0]),Math.min(b[1],v.coord[1]),Math.max(b[2],v.coord[0]),Math.max(b[3],v.coord[1])],[Infinity,Infinity,-Infinity,-Infinity]),anchor=[(bounds[0]+bounds[2])/2,(bounds[1]+bounds[3])/2];

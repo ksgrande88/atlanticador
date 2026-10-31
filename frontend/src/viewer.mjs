@@ -52,7 +52,7 @@ $('logout').onclick = async () => {
 addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 
 const map = L.map('map', {rotate:true, bearing:0, rotateControl:false, touchRotate:false,
-  shiftKeyRotate:false, compassBearing:false, zoomControl:false, minZoom:3, maxZoom:19, zoomSnap:.25})
+  shiftKeyRotate:false, compassBearing:false, doubleClickZoom:true, zoomControl:false, minZoom:3, maxZoom:19, zoomSnap:.25})
   .setView([-21.7, -44.7], 7);
 const grid = svg('svg', {class:'map-grid', 'aria-hidden':'true'});
 const gridLabels=svg('svg',{class:'map-grid-labels','aria-hidden':'true'});
@@ -519,10 +519,11 @@ function disperse(event){
   if(effectMapMode)return;
   const keyboard=event.type==='keydown';
   if(keyboard&&!['Enter',' '].includes(event.key))return;
-  const symbols=[...root.querySelectorAll('.point-symbol')].filter(n=>Number(n.dataset.pointOpacity)>0);
+  const symbols=[...root.querySelectorAll('.point-symbol[data-calunga="true"]')].filter(n=>Number(n.dataset.pointOpacity)>0);
   const symbolKeys=new Set(symbols.map(n=>n.dataset.pointKey));
   const direct=event.target.closest('[data-point-key]');
   let key=direct&&root.contains(direct)?direct.dataset.pointKey:null;
+  if(key&&!symbolKeys.has(key))return;
   if(!key&&!keyboard){
     // SVG polygons, hit paths, and labels can lie above the actual image.
     // Capture the physical map click and resolve the nearby visible symbol underneath.
@@ -545,7 +546,7 @@ function disperse(event){
   const size=map.getSize(),mapRect=map.getContainer().getBoundingClientRect();
   const left=$('layers-panel').classList.contains('is-open')?Math.min(size.x-140,$('layers-panel').getBoundingClientRect().right-mapRect.left+18):18;
   spiderPositions=spiderLayout(group,{width:size.x,height:size.y,left:Math.max(18,left),right:110,top:34,bottom:32});
-  schedule();notify(`${group.length} feições dispersas. Clique no mapa para recolher.`,{spider:true});
+  schedule();notify(`${group.length} calungas dispersas. Clique no mapa para recolher.`,{spider:true});
 }
 function renderZoomBoundary() {
   if(frame){cancelAnimationFrame(frame);frame=null;}
@@ -574,7 +575,21 @@ situationUI=installSituationUI({session,map,onPreview:identity=>{activeParty='di
   $('search').value='';renderTree();map.setView([element.anchor[1],element.anchor[0]],Math.max(8,map.getZoom()));schedule();
 },onActor:(actor,functions)=>{$('user-role').textContent=actor.party==='tutor'?'Tutor · acesso geral':['azul','vermelho'].includes(actor.party)?`Partido ${actor.party} · ${{adjunto:"Adjunto",chefe:"Chefe",comandante:"Comandante",leitor:"Consulta"}[actor.role]||"Consulta"} · consulta`:`${functions[actor.function]||'DIREx'}${actor.cell?' · '+actor.cell:''}`;}});
 map.getContainer().addEventListener('click',event=>{const badge=event.target.closest('[data-official-history]');if(badge){event.preventDefault();event.stopImmediatePropagation();situationUI.openHistory(badge.dataset.officialHistory);}},true);
-root.addEventListener('dblclick',event=>{const target=event.target.closest('[data-official-id]');if(target){event.preventDefault();event.stopPropagation();situationUI.openHistory(target.dataset.officialId);}});
+map.getContainer().addEventListener('dblclick',event=>{
+ if(effectMapMode)return;
+ const hit=event.target.closest('[data-fid]'),feature=hit&&scene.features.find(f=>f.id===hit.dataset.fid);
+ const layer=feature&&scene.nodes.find(n=>n.id===feature.layerId);
+ let calunga=layer?.type==='point'&&renderer.isCalungaStyle(layer.style);
+ if(!calunga){
+  calunga=[...root.querySelectorAll('.point-symbol[data-calunga="true"],.scene-label[data-calunga="true"]')].some(node=>{
+   const b=node.getBoundingClientRect();return event.clientX>=b.left&&event.clientX<=b.right&&event.clientY>=b.top&&event.clientY<=b.bottom;
+  });
+ }
+ if(!calunga)return; // Leaflet handles ordinary background/feature double-click zoom.
+ event.preventDefault();event.stopImmediatePropagation();
+ const identity=layer?.officialId||event.target.closest('[data-official-id]')?.dataset.officialId;
+ if(identity)situationUI.openHistory(identity);
+},true);
 root.addEventListener('keydown',event=>{const badge=event.target.closest('[data-official-history]');if(badge&&event.key==='Enter'){event.preventDefault();event.stopImmediatePropagation();situationUI.openHistory(badge.dataset.officialHistory);}},true);
 renderTree();schedule();poll();
 // Support diagnostics never include credentials, cookies or hashes.

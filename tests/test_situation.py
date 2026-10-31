@@ -77,9 +77,10 @@ class SituationTests(unittest.TestCase):
         self.freeze();event=self.s.propose(self.people['final'],self.body());event=self.change(event,'enviar')
         with self.assertRaises(SituationError):self.change(event,'aprovar')
         event=self.change(event,'aprovar','sub');event=self.change(event,'efetivar','sub');self.assertEqual(event['status'],'efetivado')
-    def test_neutralized_can_recover_but_destroyed_is_irreversible(self):
+    def test_neutralized_can_move_and_rcp_does_not_clear_ntz_but_destroyed_is_irreversible(self):
         self.freeze();self.apply(self.approved(self.body(action='neutralizar')))
-        with self.assertRaises(SituationError):self.s.propose(self.people['chief'],self.body(action='mover',destination=[-44,-23]))
+        movement=self.body(action='mover',destination=[-44,-23])
+        with self.s.transaction() as db:self.s.validate_event(db,movement,self.s.current_elements(db))
         self.apply(self.approved(self.body(action='recuperar',remaining_damage=10)))
         self.apply(self.approved(self.body(action='mover',destination=[-44,-23])));self.assertEqual(self.element()['anchor'],[-44,-23])
         self.apply(self.approved(self.body(action='destruir')))
@@ -134,8 +135,9 @@ class SituationTests(unittest.TestCase):
         mean=self.element(prefix='Reserva');body['employed'][0]['expected_revision']=mean['revision']
         with self.assertRaisesRegex(SituationError,'não pode empregar'):self.s.propose(self.people['chief'],body)
         recovery=self.approved(self.body(mean,action='recuperar'));self.apply(recovery)
-        mean=self.element(prefix='Reserva');body['employed'][0]['expected_revision']=mean['revision'];self.apply(self.approved(body))
-        self.assertEqual(self.element()['damage'],20)
+        mean=self.element(prefix='Reserva');body['employed'][0]['expected_revision']=mean['revision']
+        with self.assertRaisesRegex(SituationError,'não pode empregar'):self.s.propose(self.people['chief'],body)
+        self.assertIn('recuperado',mean['conditions']);self.assertEqual(self.element()['damage'],0)
 
     def test_audit_refuses_update_and_delete(self):
         self.freeze()

@@ -30,37 +30,60 @@ const slides = [
   ],
   [
     "Degradação, recuperação e estado",
-    "Em Degradação, ajuste a degradação ou recuperação das tropas. Em Estado, selecione a condição desejada para os elementos afetados e inclua a alteração no efeito."
+    "Em Degradação, ajuste a degradação ou recuperação das tropas. Qualquer recuperação efetiva acrescenta Rcp. Em Estado, as marcações se acumulam: Blq impede movimentar; Ntz impede o emprego hostil. Uma anotação Rcp não apaga os demais estados."
   ],
   [
     "Enviar para aprovação",
     "Confira as alterações e selecione Enviar para aprovação. O efeito seguirá para as confirmações do Ch Seç e do Cmt antes da aplicação à situação oficial."
   ]
+,
+  ["Como ler a situação de uma tropa", "A porcentagem indica a capacidade remanescente após a degradação. D identifica uma alteração realizada pela DIREx. Os estados podem aparecer juntos: Cfm / Ntz significa uma tropa confirmada e neutralizada. Uma tropa confirmada (Cfm) fica visível também para o partido inimigo, mesmo após outras alterações de estado. As siglas se acumulam com / entre elas; qualquer recuperação efetiva acrescenta Rcp sem apagar as anteriores."]
 ];
 const trigger = document.getElementById('open-tutorial');
 const dialog = document.createElement('dialog');
 dialog.id = 'tutorial-dialog';
 dialog.setAttribute('aria-labelledby', 'tutorial-title');
-dialog.innerHTML = `<div class="tutorial-toolbar"><h2 id="tutorial-title">Tutorial</h2><button type="button" id="tutorial-zoom" aria-label="Ampliar imagem" aria-pressed="false">+</button><button type="button" id="tutorial-close" aria-label="Fechar tutorial">×</button></div><div class="tutorial-stage"><button type="button" id="tutorial-prev" aria-label="Imagem anterior">‹</button><div class="tutorial-media" tabindex="0" aria-label="Imagem do tutorial; clique para ampliar"><img id="tutorial-image" alt=""></div><button type="button" id="tutorial-next" aria-label="Próxima imagem">›</button></div><div class="tutorial-copy" aria-live="polite" aria-atomic="true"><span id="tutorial-count"></span><h3 id="tutorial-heading"></h3><p id="tutorial-caption"></p></div>`;
+dialog.classList.add('metal');
+dialog.innerHTML = `<header class="tutorial-toolbar"><h2 id="tutorial-title">Tutorial ATLANTICADOR</h2><button type="button" id="tutorial-zoom" aria-label="Ampliar imagem" aria-pressed="false">+</button><button type="button" id="tutorial-close" aria-label="Fechar tutorial"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 18 18M18 6 6 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button></header><div class="tutorial-layout"><div class="tutorial-media" tabindex="0" aria-label="Imagem do tutorial; clique para ampliar"><img id="tutorial-image" alt=""></div><aside class="tutorial-copy"><div aria-live="polite" aria-atomic="true"><span id="tutorial-count"></span><h3 id="tutorial-heading"></h3><p id="tutorial-caption"></p></div><div class="tutorial-navigation"><label class="tutorial-step-label" for="tutorial-step">Etapa<select id="tutorial-step" aria-label="Ir para uma etapa do tutorial"></select></label><progress id="tutorial-progress" max="10" value="1" aria-label="Progresso do tutorial"></progress><div class="tutorial-arrows"><button type="button" id="tutorial-prev" aria-label="Imagem anterior">‹</button><span>Anterior · Próxima</span><button type="button" id="tutorial-next" aria-label="Próxima imagem">›</button></div><p class="tutorial-hint">← → ou deslize para navegar<br>+ amplia a imagem · Esc fecha</p></div></aside></div>`;
+
 document.body.append(dialog);
 const find = id => dialog.querySelector('#tutorial-' + id);
 const media = dialog.querySelector('.tutorial-media');
 let current = 0;
+const step = find('step');
+slides.forEach(([title], index) => step.add(new Option((index + 1) + '. ' + title, String(index))));
+step.addEventListener('change', () => show(Number(step.value)));
+let touchStart = null, suppressClick = false;
+media.addEventListener('pointerdown', event => {
+ suppressClick = false;
+ if (event.pointerType === 'touch' && !media.classList.contains('is-zoomed')) touchStart = [event.clientX, event.clientY];
+});
+media.addEventListener('pointerup', event => {
+ if (!touchStart) return;
+ const dx = event.clientX - touchStart[0], dy = event.clientY - touchStart[1]; touchStart = null;
+ if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { suppressClick = true; show(current + (dx < 0 ? 1 : -1)); }
+});
+media.addEventListener('pointercancel', () => { touchStart = null; });
 function zoom(value) {
  media.classList.toggle('is-zoomed', value);
  find('zoom').textContent = value ? '−' : '+';
  find('zoom').setAttribute('aria-label', value ? 'Reduzir imagem' : 'Ampliar imagem');
  find('zoom').setAttribute('aria-pressed', String(value));
+ find('image').style.width = value ? Math.max(find('image').naturalWidth, media.clientWidth * 1.8) + 'px' : '';
  media.scrollTop = media.scrollLeft = 0;
 }
 function show(index) {
- current = (index + slides.length) % slides.length;
+ current = Math.max(0, Math.min(slides.length - 1, index));
  const [title, caption] = slides[current];
- find('image').src = new URL('../assets/tutorial/' + (current + 1) + '.jpg', import.meta.url).href;
+ find('image').src = new URL('../assets/tutorial/' + (current === 9 ? '10.svg' : (current + 1) + '.jpg'), import.meta.url).href;
  find('image').alt = title;
  find('count').textContent = (current + 1) + ' / ' + slides.length;
  find('heading').textContent = title;
  find('caption').textContent = caption;
+ step.value = String(current);
+ find('progress').value = current + 1;
+ find('prev').disabled = current === 0;
+ find('next').disabled = current === slides.length - 1;
  zoom(false);
 }
 trigger.addEventListener('click', () => { show(0); dialog.showModal(); find('close').focus(); });
@@ -69,10 +92,10 @@ dialog.addEventListener('close', () => { zoom(false); trigger.focus(); });
 find('prev').addEventListener('click', () => show(current - 1));
 find('next').addEventListener('click', () => show(current + 1));
 find('zoom').addEventListener('click', () => zoom(!media.classList.contains('is-zoomed')));
-find('image').addEventListener('click', () => zoom(!media.classList.contains('is-zoomed')));
+find('image').addEventListener('click', () => { if (suppressClick) { suppressClick = false; return; } zoom(!media.classList.contains('is-zoomed')); });
 dialog.addEventListener('keydown', event => {
  if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); dialog.close(); }
- if (!media.classList.contains('is-zoomed') && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+ if (event.target !== step && !media.classList.contains('is-zoomed') && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
   event.preventDefault(); event.stopPropagation(); show(current + (event.key === 'ArrowLeft' ? -1 : 1));
  }
 });

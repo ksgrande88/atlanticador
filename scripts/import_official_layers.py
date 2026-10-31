@@ -1,4 +1,8 @@
 """Import new, previously empty operational KMZ folders without rebasing official elements."""
+from pathlib import Path as _ScriptPath
+import sys as _ScriptSys
+PROJECT_ROOT = _ScriptPath(__file__).resolve().parent.parent
+_ScriptSys.path.insert(0, str(PROJECT_ROOT))
 from copy import deepcopy
 from contextlib import closing
 from datetime import datetime,timezone
@@ -18,21 +22,35 @@ from official_kmz import K,index_baseline,pack,read_data,unpack
 from situation import Situation
 from sources import MAX_BYTES,validate_kmz
 
-ROOT=Path(__file__).resolve().parent
+ROOT=PROJECT_ROOT
 
-def layer(root,name):
+def layer(root,name,literal=False):
     document=root.find(K+'Document')
     if document is None:raise ValueError('KMZ sem Document.')
-    matches=[n for n in document.findall(K+'Folder') if n.findtext(K+'name','').strip().casefold()==name.strip().casefold()]
-    if len(matches)>1:raise ValueError('Nome de camada ambíguo: '+name)
-    return document,matches[0] if matches else None
+    exact=[n for n in document.findall(K+'Folder') if n.findtext(K+'name','').strip().casefold()==name.strip().casefold()]
+    if len(exact)>1:raise ValueError('Nome de camada ambíguo: '+name)
+    if exact or literal:return document,exact[0] if exact else None
+    # Slash-separated paths select one branch without replacing its populated parents.
+    parts=[part.strip() for part in name.split('/')]
+    if not parts or any(not part for part in parts):raise ValueError('Caminho de camada inválido.')
+    parent=document
+    for index,part in enumerate(parts):
+        matches=[n for n in parent.findall(K+'Folder') if n.findtext(K+'name','').strip().casefold()==part.casefold()]
+        if len(matches)>1:raise ValueError('Nome de camada ambíguo: '+name)
+        selected=matches[0] if matches else None
+        if index==len(parts)-1:return parent,selected
+        if selected is None:raise ValueError('Camada superior ausente: '+' / '.join(parts[:index+1]))
+        parent=selected
+
 
 def graft_empty_layer(baseline,incoming,source,name):
     if source not in ('azul','vermelho'):raise ValueError('Importação limitada aos partidos.')
-    entries,key,root=unpack(baseline);document,old=layer(root,name)
-    if old is not None and list(old.iter(K+'Placemark')):raise ValueError('A camada já possui feições oficiais: '+source+' / '+name)
+    entries,key,root=unpack(baseline)
     indexed,records=index_baseline(incoming,source)
     resources,donor_key,donor=unpack(indexed);_,selected=layer(donor,name)
+    literal=any(n.findtext(K+'name','').strip().casefold()==name.strip().casefold() for n in donor.find(K+'Document').findall(K+'Folder'))
+    document,old=layer(root,name,literal=literal)
+    if old is not None and list(old.iter(K+'Placemark')):raise ValueError('A camada já possui feições oficiais: '+source+' / '+name)
     if selected is None:raise ValueError('Camada ausente no novo KMZ: '+name)
     copied=deepcopy(selected)
     identities={read_data(pm).get('atl_id') for pm in copied.iter(K+'Placemark')}-{None}
@@ -62,7 +80,7 @@ def graft_empty_layer(baseline,incoming,source,name):
             if resource.startswith('../') or resource not in resources:raise ValueError('Recurso incorporado não encontrado: '+resource)
             entries[asset_prefix+resource]=resources[resource];node.text=asset_prefix+resource
         for child in node:rewrite(child)
-    for style in styles:rewrite(style);document.append(style)
+    for style in styles:rewrite(style);root.find(K+'Document').append(style)
     rewrite(copied)
     if old is None:document.append(copied)
     else:
@@ -111,7 +129,7 @@ def download(directory,source):
     validate_kmz(data);return data
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--data-dir',type=Path,default=ROOT/'data');parser.add_argument('--layer',action='append',required=True,metavar='PARTIDO:PASTA');parser.add_argument('--input-dir',type=Path);parser.add_argument('--apply',action='store_true');args=parser.parse_args()
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--data-dir',type=Path,default=ROOT/'data');parser.add_argument('--layer',action='append',required=True,metavar='PARTIDO:PASTA');parser.add_argument('--input-dir',type=Path);parser.add_argument('--apply',action='store_true');parser.add_argument('--expected-sha256',help='Recusar arquivo diferente da versão conferida');args=parser.parse_args()
     try:
         auth=Auth(args.data_dir/'accounts.json');situation=Situation(args.data_dir,ROOT/'frontend/assets/status',auth.accounts)
         imports=[];cache={}
@@ -119,6 +137,7 @@ def main():
             source,sep,name=value.partition(':')
             if not sep or source not in ('azul','vermelho') or not name.strip():raise ValueError('Use --layer "azul:Op Esp", por exemplo.')
             if source not in cache:cache[source]=(args.input_dir/(source+'.kmz')).read_bytes() if args.input_dir else download(args.data_dir,source)
+            if args.expected_sha256 and hashlib.sha256(cache[source]).hexdigest()!=args.expected_sha256:raise ValueError('O KMZ mudou desde a conferência; nenhuma camada foi importada.')
             imports.append((source,name,cache[source]))
         print(json.dumps(import_layers(situation,imports,args.apply),ensure_ascii=False,indent=2))
     except Exception as error:parser.exit(1,str(error)+'\n')

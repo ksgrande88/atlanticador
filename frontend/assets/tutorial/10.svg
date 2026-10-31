@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="500" viewBox="0 0 820 500">
+ <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 6 3 0 6" fill="none" stroke="#d6e1ee" stroke-width="1.4"/></marker></defs>
+ <rect x="1" y="1" width="818" height="498" rx="16" fill="#14253d" stroke="#91a0b5"/>
+ <g font-family="Arial,sans-serif" fill="#eef3f9"><text x="28" y="39" font-size="21" font-weight="700">Lendo um símbolo militar</text><text x="28" y="64" fill="#b6c8de" font-size="13">Exemplo sintético · sem vínculo com tropas reais do exercício</text>
+ <text x="260" y="154" font-size="26" text-anchor="middle" font-weight="700">II</text>
+ <rect x="164" y="169" width="192" height="114" fill="#a2d7ed" stroke="#122b41" stroke-width="5"/>
+ <path d="M169 174 351 278M351 174 169 278" stroke="#122b41" stroke-width="4"/>
+ <text x="260" y="315" font-size="23" text-anchor="middle" font-weight="700">99º BI</text><text x="260" y="339" font-size="12" text-anchor="middle" fill="#b6c8de">EXEMPLO</text>
+ <g fill="#ffe144" stroke="#000" stroke-width="4" paint-order="stroke" font-weight="700"><text x="368" y="172" font-size="33">60%</text><text x="368" y="235" font-size="30">D</text><text x="368" y="289" font-size="27">Cfm / Ntz</text></g>
+ <g fill="none" stroke="#d6e1ee" stroke-width="1.5" marker-end="url(#arrow)"><path d="M518 140H475L449 159"/><path d="M518 218H423L398 226"/><path d="M518 315H489L468 285"/></g>
+ <g font-size="15"><text x="530" y="125" font-weight="700">Capacidade remanescente</text><text x="530" y="148" fill="#c4d2e4">60% disponível após</text><text x="530" y="169" fill="#c4d2e4">40% de degradação.</text>
+ <text x="530" y="212" font-weight="700">Alteração pela DIREx</text><text x="530" y="235" fill="#c4d2e4">D marca o objeto modificado.</text>
+ <text x="530" y="299" font-weight="700">Estados acumulados</text><text x="530" y="322" fill="#c4d2e4">Confirmado e neutralizado.</text><text x="530" y="343" fill="#c4d2e4">A degradação é independente.</text></g>
+ <path d="M28 379H792" stroke="#ffffff30"/>
+ <text x="28" y="410" font-size="18" font-weight="700" fill="#ffe0aa">Cfm: visível também pelo inimigo</text><text x="28" y="438" font-size="15">A confirmação permanece quando a tropa é degradada ou neutralizada.</text><text x="28" y="464" font-size="13" fill="#b6c8de">Blq: sem movimento · Ntz: sem emprego hostil · Rcp: houve recuperação.</text></g>
+</svg>

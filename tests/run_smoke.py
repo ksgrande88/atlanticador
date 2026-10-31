@@ -11,7 +11,7 @@ CHECKS = (
     ('Rascunho limitado à célula e direção', 'test_effect_workflow.EffectTests.test_draft_is_shared_only_with_cell_and_direction'),
     ('Aprovação por pessoas distintas e funções competentes', 'test_effect_workflow.EffectTests.test_substitute_direction_and_no_same_person_twice'),
     ('Movimento, degradação e estado aplicados em conjunto', 'test_effect_workflow.EffectTests.test_move_damage_and_state_can_be_combined_atomically'),
-    ('Degradação e recuperação quantitativa', 'test_mvp_contract.MVPContract.test_quantitative_recovery_retains_rcp_until_another_state'),
+    ('Degradação e recuperação quantitativa', 'test_mvp_contract.MVPContract.test_quantitative_recovery_annotation_survives_other_states'),
     ('Destruição e bloqueio de operações posteriores', 'test_mvp_contract.MVPContract.test_destroyed_remains_irreversible_without_forcing_damage_100'),
     ('Conflito de revisão impede aplicação parcial', 'test_effect_workflow.EffectTests.test_scheduled_stale_multitarget_effect_changes_nothing'),
     ('Adições e camadas persistem nas fontes corretas', 'test_effect_workflow.EffectTests.test_additions_and_effect_layers_persist_in_correct_sources'),

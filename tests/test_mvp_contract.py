@@ -13,12 +13,12 @@ class MVPContract(unittest.TestCase):
  def snapshot(self,source):
   with self.f.s.transaction() as db:data=db.execute('SELECT data FROM snapshots WHERE version=(SELECT version FROM current WHERE source=?)',(source,)).fetchone()[0]
   return unpack(data)[2]
- def test_quantitative_recovery_retains_rcp_until_another_state(self):
+ def test_quantitative_recovery_annotation_survives_other_states(self):
   self.apply('degradar',amount=40);self.apply('restaurar',amount=15)
   self.assertEqual((self.f.target()['damage'],self.f.target()['condition']),(25,'recuperado'))
   self.apply('degradar',amount=5);self.assertEqual(self.f.target()['condition'],'recuperado')
   self.apply('neutralizar');self.assertEqual(self.f.target()['condition'],'neutralizado')
-  self.apply('recuperar');self.assertEqual((self.f.target()['damage'],self.f.target()['condition']),(30,'recuperado'))
+  self.apply('recuperar');self.assertEqual((self.f.target()['damage'],self.f.target()['condition']),(30,'neutralizado'));self.assertIn('recuperado',self.f.target()['conditions'])
  def test_destroyed_remains_irreversible_without_forcing_damage_100(self):
   self.apply('degradar',amount=25);self.apply('destruir');self.assertEqual(self.f.target()['damage'],25)
   for action,values in [('restaurar',{'amount':10}),('recuperar',{}),('confirmar',{}),('mover',{'destination':[-44,-22]})]:

@@ -1,4 +1,8 @@
 """Grant/revoke a narrowly scoped demonstration capability on the server's own account store."""
+from pathlib import Path as _ScriptPath
+import sys as _ScriptSys
+PROJECT_ROOT = _ScriptPath(__file__).resolve().parent.parent
+_ScriptSys.path.insert(0, str(PROJECT_ROOT))
 import argparse
 from contextlib import closing
 from datetime import datetime,timezone
@@ -11,7 +15,7 @@ import sqlite3
 from profile_store import stored_accounts
 from profiles import party_of
 
-ROOT=Path(__file__).resolve().parent
+ROOT=PROJECT_ROOT
 
 def configure(data,login,enabled):
     data=Path(data);database=data/'situation.sqlite3';accounts=data/'accounts.json'

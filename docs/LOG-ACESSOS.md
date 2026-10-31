@@ -12,7 +12,7 @@ Dez verificações dirigidas em bancos e contas fictícios passaram: matriz de f
 
 A versão bd1fc8d, atualmente em produção, registra requisições HTTP no journal do serviço e bloqueios de contas em acesso privado. O journal antigo não contém login/nome de cada login bem-sucedido. Esses nomes não podem ser reconstruídos por suposição a partir de IP, horário ou ordem das requisições.
 
-O script independente export_access_log.py já pode exportar o journal atual, sem atualizar ou reiniciar a aplicação. Essa exportação identifica o evento HTTP, horário, resultado e conexão observada, com login/nome/partido vazios quando não foram registrados. Não equivale a uma lista de pessoas que acessaram.
+O script independente scripts/export_access_log.py já pode exportar o journal atual, sem atualizar ou reiniciar a aplicação. Essa exportação identifica o evento HTTP, horário, resultado e conexão observada, com login/nome/partido vazios quando não foram registrados. Não equivale a uma lista de pessoas que acessaram.
 
 No RPi:
 
@@ -35,9 +35,9 @@ O mapa é registrado na abertura, sem gravar a cada polling de 15 segundos. Logo
 Depois da implantação conjunta desses módulos:
 
 ```bash
-python3 /home/ksgrande88/atlanticador/export_access_log.py --source database --since today
-python3 /home/ksgrande88/atlanticador/export_access_log.py --source database --since 2026-10-01 --party azul
-python3 /home/ksgrande88/atlanticador/export_access_log.py --source database --login majfulano
+python3 /home/ksgrande88/atlanticador/scripts/export_access_log.py --source database --since today
+python3 /home/ksgrande88/atlanticador/scripts/export_access_log.py --source database --since 2026-10-01 --party azul
+python3 /home/ksgrande88/atlanticador/scripts/export_access_log.py --source database --login majfulano
 ```
 
 O exportador abre SQLite em mode=ro, sem executar inicialização/migração da aplicação. --source auto usa a auditoria SQLite quando existe; caso contrário, tenta o journal. --source journal --sudo-journal permite examinar eventos nominais que tenham ficado apenas no journal por indisponibilidade de armazenamento. Nesse modo há deduplicação por event_id e HTTP legado é mantido somente antes do primeiro evento nominal do período para evitar contagem duplicada.
@@ -51,7 +51,7 @@ Script de exportação, coleta nominal e reforço da barreira operacional implem
 
 ## Fechamento da atualização de 30 OUT 2026
 
-Incluídos também o ajuste do botão encoberto no painel Adição e o utilitário create_tutor.py solicitado para celpeixoto. O painel agora divide a altura disponível entre calungas e formas sem ultrapassar o rodapé Cancelar/OK; em telas baixas, a prévia deixa de ficar fixa para não bloquear os botões. Conferência visual em 1280x620, 1280x540 e 390x844 confirmou botões de camada/calunga clicáveis e salvamento de camada fictícia.
+Incluídos também o ajuste do botão encoberto no painel Adição e o utilitário scripts/create_tutor.py solicitado para celpeixoto. O painel agora divide a altura disponível entre calungas e formas sem ultrapassar o rodapé Cancelar/OK; em telas baixas, a prévia deixa de ficar fixa para não bloquear os botões. Conferência visual em 1280x620, 1280x540 e 390x844 confirmou botões de camada/calunga clicáveis e salvamento de camada fictícia.
 
 Validação: suíte Python de fechamento com 148 métodos, 145 aprovados e três opcionais inicialmente desativados; dois opcionais foram executados depois e passaram, e o terceiro chama o roteiro administrativo aprovado na bateria de navegador. Os 72 testes JavaScript passaram. Dos 23 roteiros iniciais de navegador, o de controles falhou ao medir um elemento durante redesenho; após trocar a medição imediata por espera da geometria visível, só esse roteiro foi repetido e seus 16 cenários passaram. O painel recebeu sua conferência visual dirigida adicional. Para os complementos independentes adicionados durante o fechamento, passaram dez testes do atualizador (incluindo três novos casos update-only) e quatro testes de cadastro de tutor, sem repetir toda a suíte.
 
@@ -62,7 +62,7 @@ O atualizador tools/deploy_structured.py aceita --update-only --expected-base HA
 Após a atualização, executar no RPi, como ksgrande88 e sem sudo:
 
 ```bash
-python3 /home/ksgrande88/atlanticador/create_tutor.py --apply
+python3 /home/ksgrande88/atlanticador/scripts/create_tutor.py --apply
 ```
 
 O plano sem --apply não altera nada. O perfil criado é login celpeixoto, nome PEIXOTO, posto Cel, partido tutor, função leitor, habilitado e com troca obrigatória da senha inicial. Entra pela DIREx e mantém apenas leitura. A senha temporária aleatória é guardada em arquivo privado ~/credenciais-celpeixoto-DATA.txt; o resultado JSON informa o caminho, mas não revela a senha ou o hash. Não enviar esse arquivo ao Git ou ao chat.

@@ -15,9 +15,9 @@ def main(argv=None):
     if args.command=='log':
         export='--exportar' in extra
         extra=[x for x in extra if x!='--exportar']
-        return subprocess.call([sys.executable,str(ROOT/'export_access_log.py'),'--data-dir',str(ROOT/'data'),*extra,*([] if export else ['--view'])])
+        return subprocess.call([sys.executable,str(ROOT/'scripts/export_access_log.py'),'--data-dir',str(ROOT/'data'),*extra,*([] if export else ['--view'])])
     if extra:parser.error('Argumentos desconhecidos: '+' '.join(extra))
-    from game_base import inspect,establish
+    from scripts.game_base import inspect,establish
     if not args.apply:
         print(json.dumps({'plan_only':True,**inspect(args.data_dir)},ensure_ascii=False,indent=2));return 0
     # Explicitly refuse unattended live writes without managing the known service.

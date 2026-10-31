@@ -2,6 +2,10 @@
 
 Read-only source access. Does not import/run the app or change accounts/events.
 """
+from pathlib import Path as _ScriptPath
+import sys as _ScriptSys
+PROJECT_ROOT = _ScriptPath(__file__).resolve().parent.parent
+_ScriptSys.path.insert(0, str(PROJECT_ROOT))
 import argparse,csv,json,os,re,sqlite3,subprocess,sys
 from contextlib import closing
 from datetime import datetime,time,timedelta,timezone

@@ -3,7 +3,7 @@ import {createRequire} from 'node:module';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const require=createRequire(import.meta.url),{chromium}=require(process.env.ATLANTICADOR_PLAYWRIGHT_MODULE||'playwright');
-const child=spawn(process.env.ATLANTICADOR_PYTHON||'python',['-u','run_rpi_preview.py','--port','0','--duration','30'],{windowsHide:true});
+const child=spawn(process.env.ATLANTICADOR_PYTHON||'python',['-u','scripts/run_rpi_preview.py','--port','0','--duration','30'],{windowsHide:true});
 const stopped=new Promise(r=>child.on('exit',code=>r(code)));let output='';child.stdout.on('data',b=>output+=b);child.stderr.on('data',b=>output+=b);
 let browser;
 try{

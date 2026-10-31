@@ -6,7 +6,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import test_effect_workflow as fixture
 from situation import SituationError
 from auth import Auth,password_hash
-from admin_demo import configure
+from scripts.admin_demo import configure
 
 class AdminDemoTests(unittest.TestCase):
  setUp=fixture.EffectTests.setUp
@@ -23,10 +23,10 @@ class AdminDemoTests(unittest.TestCase):
   self.admin();e=self.decision(self.create(),'efetivar_admin','adj')
   self.assertEqual(e['status'],'efetivado');self.assertEqual(self.target()['damage'],20);self.assertTrue(e['admin_override']);self.assertEqual(len(e['approvals']),1)
   self.assertTrue(any(x['action']=='efetivar_admin_efeito' and x['actor']['login']=='adj' for x in e['history']))
- def test_03_cannot_effect_another_author(self):
-  self.admin();e=self.create('adj2')
-  with self.assertRaises(SituationError):self.decision(e,'efetivar_admin','adj')
-  self.assertEqual(self.target()['damage'],0)
+ def test_03_authorized_admin_can_effect_another_author(self):
+  self.admin();e=self.create('adj2');result=self.decision(e,'efetivar_admin','adj')
+  self.assertEqual(result['status'],'efetivado');self.assertEqual(result['author']['login'],'adj2')
+  self.assertEqual(result['approved_by']['login'],'adj');self.assertEqual(self.target()['damage'],20)
  def test_04_stale_revision_stays_atomic(self):
   self.admin();e=self.create();self.s.effect_update(self.people['adj'],e['id'],{'expected_revision':e['revision'],'name':'Revisado'})
   with self.assertRaises(SituationError):self.decision(e,'efetivar_admin','adj')
@@ -39,10 +39,10 @@ class AdminDemoTests(unittest.TestCase):
   with self.assertRaises(SituationError):self.decision(e,'efetivar_admin','adj')
   result=self.decision(e,'efetivar_admin','adj',reason='Efeito relacionado conferido para demonstração',conflict_ack=[{'effect_id':other['id'],'revision':other['revision']}])
   self.assertEqual(result['status'],'efetivado')
- def test_07_future_gdh_and_repeat_cannot_force(self):
+ def test_07_immediate_overrides_future_gdh_but_cannot_repeat(self):
   self.admin();e=self.create(scheduled=(datetime.now(timezone(timedelta(hours=-3)))+timedelta(hours=1)).isoformat())
-  with self.assertRaises(SituationError):self.decision(e,'efetivar_admin','adj')
-  e=self.s.effect_update(self.people['adj'],e['id'],{'expected_revision':e['revision'],'effective_from':None});e=self.decision(e,'efetivar_admin','adj')
+  scheduled=e['effective_from'];e=self.decision(e,'efetivar_admin','adj')
+  self.assertEqual(e['divine_previous_schedule'],scheduled);self.assertIsNone(e['effective_from'])
   with self.assertRaises(SituationError):self.decision(e,'efetivar_admin','adj')
  def test_08_cli_json_backup_only_target_and_revoke(self):
   hashed=password_hash('senha-ficticia');rows=[{**self.people['adj'],'password_hash':hashed},{**self.people['azul'],'password_hash':hashed}];path=self.root/'accounts.json';path.write_text(json.dumps({'accounts':rows}))

@@ -1,4 +1,8 @@
 """One-time DIREx password-change campaign; no password is reset or disclosed."""
+from pathlib import Path as _ScriptPath
+import sys as _ScriptSys
+PROJECT_ROOT = _ScriptPath(__file__).resolve().parent.parent
+_ScriptSys.path.insert(0, str(PROJECT_ROOT))
 import argparse,json,sqlite3,getpass,os,shutil
 from pathlib import Path
 from contextlib import closing
@@ -7,7 +11,7 @@ from profile_store import stored_accounts
 from profiles import party_of
 
 CAMPAIGN='direx-2026-10-29-final'
-ROOT=Path(__file__).resolve().parent
+ROOT=PROJECT_ROOT
 
 def require_change(directory,apply=False):
     directory=Path(directory);database=directory/'situation.sqlite3';path=directory/'accounts.json'

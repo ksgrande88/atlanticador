@@ -1,4 +1,8 @@
 """Offline CPF provisioning. Never exports CPFs or changes a person's party/role."""
+from pathlib import Path as _ScriptPath
+import sys as _ScriptSys
+PROJECT_ROOT = _ScriptPath(__file__).resolve().parent.parent
+_ScriptSys.path.insert(0, str(PROJECT_ROOT))
 from collections import defaultdict, Counter
 from contextlib import closing
 from datetime import datetime, timezone

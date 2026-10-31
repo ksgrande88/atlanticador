@@ -1,3 +1,4 @@
+from unit_conditions import conditions_of, has_condition
 """Immutable KMZ baselines and derived official snapshots. Standard library only."""
 import hashlib
 import io
@@ -106,6 +107,8 @@ def apply_states(data,states,asset_directory):
             if visual and (dx or dy):
                 vx,vy=map(float,visual.split(','));set_data(pm,'atl_visual',f'{vx+dx},{vy+dy}')
             for key in ('damage','condition','revision'):set_data(pm,'atl_'+key,state[key])
+            set_data(pm,'atl_conditions',json.dumps(conditions_of(state),ensure_ascii=False))
+            set_data(pm,'atl_confirmed','1' if has_condition(state,'confirmado') else '0')
             set_data(pm,'atl_direx_changed','1' if state.get('direx_changed',state.get('revision',0)>0) else '0')
             set_data(pm,'atl_public_history',json.dumps(state.get('public_history',[]),ensure_ascii=False))
             if state['condition'] in ('operacional','recuperado','confirmado') and not state['damage']:continue
@@ -178,7 +181,7 @@ def confirmed_mirror(data,opposite,states):
     folder=None
     for original in list(donor.iter(K+'Placemark')):
         meta=read_data(original);state=states.get(meta.get('atl_id'))
-        if not state or not state.get('confirmed') or meta.get('atl_confirmed_enemy')=='1':continue
+        if not state or not has_condition(state,'confirmado') or meta.get('atl_confirmed_enemy')=='1':continue
         if folder is None:folder=tag(doc,'Folder');tag(folder,'name','Posicoes inimigas confirmadas');tag(folder,'visibility','1')
         pm=deepcopy(original);tag_node=pm.find(K+'description')
         if tag_node is not None:tag_node.text='Posicao inimiga confirmada pela DIREx.'
@@ -191,7 +194,7 @@ def confirmed_mirror(data,opposite,states):
             href=node.text or '';key=str(PurePosixPath(donor_name).parent/href)
             if key in resources:
                 dest='confirmed-enemy/'+state['source']+'/'+key;entries[dest]=resources[key];node.text=dest
-        allowed={'atl_id','atl_damage','atl_condition','atl_revision','atl_direx_changed','atl_public_history','atl_calunga','atl_visual','atl_hostile_icon'}
+        allowed={'atl_id','atl_damage','atl_conditions','atl_confirmed','atl_condition','atl_revision','atl_direx_changed','atl_public_history','atl_calunga','atl_visual','atl_hostile_icon'}
         extended=pm.find(K+'ExtendedData')
         if extended is not None:
             for item in list(extended):

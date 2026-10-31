@@ -159,7 +159,7 @@ class EffectTests(unittest.TestCase):
         e=self.s.effect_update(self.people['adj'],e['id'],{'expected_revision':e['revision'],'employed':[{'element_id':target['id'],'expected_revision':target['revision']}]})
         self.approve(e)
         self.approve(self.create(operations=[{'element_id':target['id'],'expected_revision':target['revision'],'action':'recuperar','remaining_damage':10}]))
-        self.assertEqual(self.target()['condition'],'recuperado');self.assertEqual(self.target()['damage'],0)
+        self.assertEqual(self.target()['condition'],'bloqueado');self.assertIn('recuperado',self.target()['conditions']);self.assertEqual(self.target()['damage'],0)
 
     def test_moving_added_calunga_preserves_graphic_offset(self):
         self.approve(self.create(operations=[],additions=[{'kind':'point','source':'azul','name':'Nova tropa','coordinates':[[-44,-22]],'visual':[-43.9,-21.9]}]))

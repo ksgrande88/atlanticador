@@ -5,11 +5,12 @@ from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import test_effect_workflow as fixtures
-from game_base import establish,inspect
+from scripts.game_base import establish,inspect
 from official_kmz import unpack,K,read_data,coordinate_lists,anchor
 from situation import Situation
 from access_audit import AccessAudit
-import export_access_log,manage
+from scripts import export_access_log
+import manage
 
 class GameBaseTests(unittest.TestCase):
  def setUp(self):
@@ -57,7 +58,7 @@ class GameBaseTests(unittest.TestCase):
   with self.s.transaction() as db:self.assertEqual(self.s.current_elements(db)[t['id']]['anchor'],[-43.5,-22.5])
  def test_bake_failure_never_replaces_original(self):
   self.apply_effect();before=self.s.path.read_bytes()
-  with patch('game_base.bake',side_effect=ValueError('falha fictícia')):
+  with patch('scripts.game_base.bake',side_effect=ValueError('falha fictícia')):
    with self.assertRaises(ValueError):establish(self.root,self.s.assets)
   self.assertEqual(self.s.path.read_bytes(),before)
  def test_plan_is_readonly(self):
@@ -67,7 +68,7 @@ class GameBaseTests(unittest.TestCase):
  def test_log_view_creates_no_csv_or_database_changes(self):
   audit=AccessAudit(self.root/'access-log.sqlite3');audit.record('login',200,{'login':'teste','name':'TESTE','party':'azul'},'/api/login','127.0.0.1')
   before=audit.path.read_bytes();output=io.StringIO()
-  with patch.object(sys,'argv',['export_access_log.py','--data-dir',str(self.root),'--view']),redirect_stdout(output):self.assertEqual(export_access_log.main(),0)
+  with patch.object(sys,'argv',['scripts/export_access_log.py','--data-dir',str(self.root),'--view']),redirect_stdout(output):self.assertEqual(export_access_log.main(),0)
   self.assertIn('teste | TESTE | azul | 200',output.getvalue());self.assertEqual(audit.path.read_bytes(),before);self.assertFalse(list(self.root.glob('*.csv')))
  def test_short_log_commands_forward_filters_and_export_choice(self):
   with patch('manage.subprocess.call',return_value=0) as call:

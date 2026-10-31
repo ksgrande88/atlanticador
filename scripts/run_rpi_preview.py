@@ -1,10 +1,14 @@
 """Temporary loopback-only visual preview. Synthetic accounts and sources only."""
+from pathlib import Path as _ScriptPath
+import sys as _ScriptSys
+PROJECT_ROOT = _ScriptPath(__file__).resolve().parent.parent
+_ScriptSys.path.insert(0, str(PROJECT_ROOT))
 import argparse,json,secrets,sys,tempfile,threading,hashlib,io,zipfile,math
 from datetime import datetime,timezone,timedelta
 from functools import partial
 from http.server import ThreadingHTTPServer
 from pathlib import Path
-ROOT=Path(__file__).resolve().parent
+ROOT=PROJECT_ROOT
 sys.path.insert(0,str(ROOT/'tests'))
 from auth import Auth,password_hash
 from situation import Situation

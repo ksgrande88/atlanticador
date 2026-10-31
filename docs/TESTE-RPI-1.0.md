@@ -397,7 +397,7 @@ O usuário confirmou que sua conta é **majcasagrande / Maj CASAGRANDE** e autor
 
 A permissão privada `admin_demo=true` preserva a função e célula originais. Ela só permite **Aprovar e efetivar agora · Admin** nos efeitos do próprio autor, ainda em rascunho/devolvido/em aprovação, com a situação já fechada. Não permite efetivar efeitos de outra pessoa, ignorar revisões, desconsiderar conflitos pendentes nem antecipar agendamentos futuros. Conflitos continuam exigindo conferência e fundamento. Os demais integrantes mantêm o fluxo de duas pessoas. A exceção tem identificação própria no efeito, aprovação marcada como `admin_override` e histórico nominal de efetivação administrativa; não simula duas aprovações distintas.
 
-A capacidade é derivada do cadastro privado no servidor, e não de atributos enviados pelo navegador. Revogar o atributo retira o poder nas requisições seguintes. `admin_demo.py` habilita/revoga após backup privado em `data/account-backups/`, preserva vínculos e credenciais e registra o operador. Não enviar esses backups ao Git. A permissão não expira sozinha: revogar ao concluir a demonstração.
+A capacidade é derivada do cadastro privado no servidor, e não de atributos enviados pelo navegador. Revogar o atributo retira o poder nas requisições seguintes. `scripts/admin_demo.py` habilita/revoga após backup privado em `data/account-backups/`, preserva vínculos e credenciais e registra o operador. Não enviar esses backups ao Git. A permissão não expira sozinha: revogar ao concluir a demonstração.
 
 Habilitação local executada somente para majcasagrande, sem efetivar efeito operacional. Dez testes dirigidos aprovados (incluindo navegador com conta sintética). Suíte de commit após o ajuste: 104 testes Python e 72 JavaScript aprovados. O RPi ainda exige autenticação SSH; mudar a conta local não habilita a conta remota.
 
@@ -406,7 +406,7 @@ No RPi, após publicar este ajuste:
 ```bash
 cd ~/atlanticador
 git pull --ff-only origin main
-python3 admin_demo.py majcasagrande --enable
+python3 scripts/admin_demo.py majcasagrande --enable
 sudo systemctl restart atlanticador
 ```
 
@@ -414,7 +414,7 @@ Recarregar o navegador. Criar um efeito, preencher sua descrição e alteraçõe
 
 ```bash
 cd ~/atlanticador
-python3 admin_demo.py majcasagrande --disable
+python3 scripts/admin_demo.py majcasagrande --disable
 ```
 
 Não reiniciar o túnel. Não copiar cadastro ou banco local sobre o RPi.
@@ -424,7 +424,7 @@ Não reiniciar o túnel. Não copiar cadastro ou banco local sobre o RPi.
 
 O usuário confirmou a chegada de Op Esp Azul e Ass Civ Vermelho aos KMZ do Drive, ainda ausentes no Atlanticador. Conferência das fontes: Azul atualizado em 29 OUT às 11h50min57s de Brasília, SHA-256 `8fcf8aff5a6113ecec65c5bb3b3b8bd6912098795b98fa5afa9daa0785836ef3`, com **11 feições** na pasta `Op Esp`; Vermelho atualizado às 13h07min10s, SHA-256 `0304fffd37e83eb2bdf837a6be893239c53ee93341ba942faf15cd663023118d`, com **3 feições** em `Com Soc/Op Info/As Civ`. Ambas as pastas estavam vazias na base local congelada. O congelamento impede novas consultas ao Drive; isso continuou válido após conceder admin de demonstração.
 
-Foi preparado `import_official_layers.py` para uma incorporação controlada **somente em camadas antes vazias ou ausentes**, sem reabrir a situação. O comando não reindexa as feições antigas: isso é essencial porque o identificador original depende de ordinal, caminho e nome, e uma reindexação completa poderia desvincular efeitos e histórico. Somente os novos elementos recebem IDs; estilos e recursos usados são incorporados com prefixo próprio para evitar colisões. A origem é lida da configuração privada existente, sem aceitar URLs arbitrárias do navegador.
+Foi preparado `scripts/import_official_layers.py` para uma incorporação controlada **somente em camadas antes vazias ou ausentes**, sem reabrir a situação. O comando não reindexa as feições antigas: isso é essencial porque o identificador original depende de ordinal, caminho e nome, e uma reindexação completa poderia desvincular efeitos e histórico. Somente os novos elementos recebem IDs; estilos e recursos usados são incorporados com prefixo próprio para evitar colisões. A origem é lida da configuração privada existente, sem aceitar URLs arbitrárias do navegador.
 
 Por padrão, executa somente conferência; `--apply` aplica. Antes da escrita, gera backup SQLite consistente e cópia do KMZ anterior em `data/situation-backups/`. A transação insere os novos elementos e recompõe os snapshots dos partidos e o espelho DIREx, preservando os estados oficiais existentes. Os IDs de propostas pendentes permanecem válidos. Caso a publicação dos snapshots falhe, a transação é revertida. Recusa camadas de destino já preenchidas, pastas ambíguas, IDs em colisão, estilos/recursos ausentes e fontes alteradas durante a conferência. Não substitui nem reconcilia camadas já preenchidas.
 
@@ -435,7 +435,7 @@ A aplicação local não atualiza o RPi. Após publicar o script, executar no pr
 ```bash
 cd ~/atlanticador
 git pull --ff-only origin main
-python3 import_official_layers.py --layer "azul:Op Esp" --layer "vermelho:Com Soc/Op Info/As Civ" --apply
+python3 scripts/import_official_layers.py --layer "azul:Op Esp" --layer "vermelho:Com Soc/Op Info/As Civ" --apply
 ```
 
 O script baixa os dois KMZ configurados e aplica as duas camadas em uma transação. Conferir a saída com as contagens esperadas. Se uma pasta já estiver preenchida no RPi, ele recusa a substituição; não contornar a proteção removendo dados. O servidor consulta os snapshots no banco e o navegador deve receber a nova versão na próxima consulta (ou ao recarregar a página); não é necessário reiniciar o túnel. Ativar as respectivas pastas na árvore para desenhá-las: a importação não altera as preferências de visibilidade da sessão.
@@ -453,7 +453,7 @@ O valor interno continua representando degradação acumulada de 0–100. A marc
 
 ### Reversão específica da demonstração
 
-O usuário indicou visual e nominalmente **Efeito 2 - Coordenação** e **Efeito 1 - Mov Man**, ambos em vigor no RPi. O comando `revert_demo_effects.py` atua somente nesses nomes, exige identificação única e mantém os registros, aprovações e auditoria; muda o estado do efeito para **Revertido**, registrando responsável e horário. Restaura posição, degradação, condição e confirmação anteriores. Remove apenas adições pertencentes ao efeito revertido, se não houver alteração ou dependência posterior. Gera backup SQLite consistente antes da escrita.
+O usuário indicou visual e nominalmente **Efeito 2 - Coordenação** e **Efeito 1 - Mov Man**, ambos em vigor no RPi. O comando `scripts/revert_demo_effects.py` atua somente nesses nomes, exige identificação única e mantém os registros, aprovações e auditoria; muda o estado do efeito para **Revertido**, registrando responsável e horário. Restaura posição, degradação, condição e confirmação anteriores. Remove apenas adições pertencentes ao efeito revertido, se não houver alteração ou dependência posterior. Gera backup SQLite consistente antes da escrita.
 
 Não reduz a revisão interna dos elementos: incrementa-a para que propostas antigas sejam obrigadas a revisar a situação. Suprime a marca D residual quando não havia uma alteração oficial anterior à demonstração, mantendo os registros históricos. Os nomes e percentuais na lista não são apagados do histórico. O comando recusa a reversão se houver alteração oficial posterior no mesmo elemento ou dependência de uma adição; assim não desfaz arbitrariamente outros efeitos. Não modifica os novos elementos Op Esp Azul/Ass Civ Vermelho.
 
@@ -461,7 +461,7 @@ Esses efeitos não estão efetivados com os mesmos nomes na instalação local; 
 
 ### Troca obrigatória de senha DIREx
 
-`require_direx_passwords.py --apply` marca as contas DIREx para troca obrigatória, preservando os hashes atuais, as funções, o admin de majcasagrande e os vínculos. Não inclui tutores nem partidos. A campanha `direx-2026-10-29-final` é executada somente uma vez por instalação; repetir o comando não volta a exigir troca de quem já a concluiu. Há backup privado e auditoria. A marca é removida ao salvar a nova senha e o servidor bloqueia o mapa até concluir a troca. O prazo de 30 segundos dos partidos não se aplica à DIREx.
+`scripts/require_direx_passwords.py --apply` marca as contas DIREx para troca obrigatória, preservando os hashes atuais, as funções, o admin de majcasagrande e os vínculos. Não inclui tutores nem partidos. A campanha `direx-2026-10-29-final` é executada somente uma vez por instalação; repetir o comando não volta a exigir troca de quem já a concluiu. Há backup privado e auditoria. A marca é removida ao salvar a nova senha e o servidor bloqueia o mapa até concluir a troca. O prazo de 30 segundos dos partidos não se aplica à DIREx.
 
 Aplicação local concluída: **54 contas DIREx** marcadas, sem redefinir senhas. A quantidade do RPi será informada pelo comando executado naquele aparelho. Reiniciar o servidor encerra as sessões em memória, fazendo a exigência aparecer no próximo login.
 
@@ -474,8 +474,8 @@ O SSH automático para `ksgrande88@100.72.95.20` continua recusando autenticaç�
 ```bash
 cd ~/atlanticador
 git pull --ff-only origin main
-python3 revert_demo_effects.py --effect "Efeito 2 - Coordenação" --effect "Efeito 1 - Mov Man" --apply
-python3 require_direx_passwords.py --apply
+python3 scripts/revert_demo_effects.py --effect "Efeito 2 - Coordenação" --effect "Efeito 1 - Mov Man" --apply
+python3 scripts/require_direx_passwords.py --apply
 sudo systemctl restart atlanticador
 ```
 

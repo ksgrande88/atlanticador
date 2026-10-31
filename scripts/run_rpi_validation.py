@@ -1,4 +1,8 @@
 """Offline isolated RPi validation bundle. No service/network configuration changes."""
+from pathlib import Path as _ScriptPath
+import sys as _ScriptSys
+PROJECT_ROOT = _ScriptPath(__file__).resolve().parent.parent
+_ScriptSys.path.insert(0, str(PROJECT_ROOT))
 import argparse,hashlib,json,os,platform,shutil,subprocess,sys,tempfile,time
 from datetime import datetime,timezone
 from pathlib import Path
@@ -14,7 +18,7 @@ def verify(root):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--check-only',action='store_true');parser.add_argument('--include-proxy',action='store_true',help='Also check synthetic IPv6 loopback forwarding');parser.add_argument('--output',type=Path);args=parser.parse_args()
-    root=Path(__file__).resolve().parent;manifest=verify(root)
+    root=PROJECT_ROOT;manifest=verify(root)
     for path in root.rglob('*.py'):compile(path.read_text(encoding='utf-8-sig'),str(path),'exec')
     if args.check_only:print(json.dumps({'integrity':True,'python_syntax':True,'files':len(manifest['files']),'base':manifest['base']}));return 0
     target=(args.output or Path.home()/('atlanticador-lab-result-'+datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ'))).resolve();target.mkdir(parents=True,exist_ok=False)

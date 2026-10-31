@@ -11,7 +11,7 @@ const server=startEditorServer(port,directory=>{
  const base={rank:'Maj',school:'ECEME',aqs:'Inf',section:'Coordenação',structure:'DIREx',title:'Ch DIREx',party:'direx',role:'comandante',name:'MATOZO'};
  const newcomer={...base,rank:'MJ',school:'ECEMAR',name:'PESSOA FICTÍCIA',party:'azul',role:'adjunto',structure:'EM Cj Azul',title:'Adj D2'};
  const roster=join(directory,'roster.json');writeFileSync(roster,JSON.stringify({assignments:[base,newcomer,{...newcomer,rank:'Maj',structure:'CLTO Azul',role:'comandante',title:'Cmt'}]}));
- const result=spawnSync(process.env.ATLANTICADOR_PYTHON||'python',['migrate_profiles.py','--data-dir',directory,'--roster',roster,'--apply'],{encoding:'utf8',windowsHide:true});
+ const result=spawnSync(process.env.ATLANTICADOR_PYTHON||'python',['scripts/migrate_profiles.py','--data-dir',directory,'--roster',roster,'--apply'],{encoding:'utf8',windowsHide:true});
  if(result.status!==0)throw Error(result.stderr||result.stdout);
 });
 let browser;

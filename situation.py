@@ -8,6 +8,7 @@ import math
 import sqlite3
 import threading
 import uuid
+from unit_conditions import conditions_of, has_condition, accumulate
 from effect_workflow import EffectWorkflow
 from structured_map import StructuredMap
 from profiles import party_of, public_profile, FUNCTION_ROLES
@@ -66,7 +67,8 @@ class Situation(EffectWorkflow, StructuredMap):
         role=db.execute('SELECT function,cell FROM roles WHERE login=?',(user['login'],)).fetchone()
         assignment = dict(role) if role and party_of(user)=='direx' else {'function':'leitor','cell':''}
         admin_demo=party_of(user)=='direx' and self.accounts().get(user['login'],{}).get('admin_demo') is True
-        return {**public_profile(user), **assignment, 'admin_demo':admin_demo, 'role': FUNCTION_ROLES.get(assignment['function'], 'leitor') if party_of(user)=='direx' else public_profile(user)['role']}
+        actor={**public_profile(user), **assignment, 'admin_demo':admin_demo, 'role': FUNCTION_ROLES.get(assignment['function'], 'leitor') if party_of(user)=='direx' else public_profile(user)['role']}
+        return {**actor,'can_divine':self.divine_authorized(actor)}
 
     @staticmethod
     def log(db,actor,action,event_id=None,**payload):
@@ -165,7 +167,7 @@ class Situation(EffectWorkflow, StructuredMap):
         with self.transaction() as db:
             rows=[json.loads(r['body']) for r in db.execute('SELECT body FROM elements')]
             if party_of(user) in ('azul','vermelho'):rows=[r for r in rows if r['source']==party_of(user)]
-            return [{k:r[k] for k in ('id','source','name','path','kind','anchor','revision','damage','condition')} for r in rows]
+            return [{**{k:r[k] for k in ('id','source','name','path','kind','anchor','revision','damage','condition')},'conditions':conditions_of(r),'confirmed':has_condition(r,'confirmado')} for r in rows]
 
     @staticmethod
     def current_elements(db):return {r['id']:json.loads(r['body']) for r in db.execute('SELECT * FROM elements')}
@@ -191,8 +193,8 @@ class Situation(EffectWorkflow, StructuredMap):
             if effect.get('expected_revision')!=element['revision']:raise SituationError('A condição do elemento mudou. Revise a proposta.',409,element=identity)
             action=effect.get('action')
             if action not in ('mover','degradar','destruir','neutralizar','bloquear','recuperar','restaurar','confirmar'):raise SituationError('Ação inválida.')
-            if element['condition']=='destruido':raise SituationError('Elemento destruído não pode ser recuperado ou alterado.',409,element=identity)
-            if action=='mover' and element['condition'] in ('neutralizado','bloqueado'):raise SituationError('Elemento neutralizado não pode mover ou empregar meios.',409,element=identity)
+            if has_condition(element,'destruido'):raise SituationError('Elemento destruído não pode ser recuperado ou alterado.',409,element=identity)
+            if action=='mover' and has_condition(element,'bloqueado'):raise SituationError('Elemento bloqueado não pode movimentar.',409,element=identity)
             target={k:element[k] for k in ('damage','condition','anchor')};target['confirmed']=element.get('confirmed',False)
             if action=='mover':
                 dest=effect.get('destination')
@@ -215,7 +217,8 @@ class Situation(EffectWorkflow, StructuredMap):
             elif action in ('neutralizar','bloquear'):target['condition']='neutralizado' if action=='neutralizar' else 'bloqueado'
             else:
                 target['condition']='recuperado'
-            validated.append({**effect,'before':{k:element[k] for k in ('damage','condition','anchor','revision')},'result':target,'name':element['name'],'source':element['source']})
+            accumulate(target,element,action)
+            validated.append({**effect,'before':{**{k:element[k] for k in ('damage','condition','anchor','revision')},'conditions':conditions_of(element),'confirmed':has_condition(element,'confirmado')},'result':target,'name':element['name'],'source':element['source']})
         employed=body.get('employed',[]);means=[];seen=set()
         if not isinstance(employed,list) or len(employed)>200:raise SituationError('Meios empregados inválidos.')
         for item in employed:
@@ -224,7 +227,7 @@ class Situation(EffectWorkflow, StructuredMap):
             if not element or identity in seen:raise SituationError('Meio empregado desconhecido ou repetido.')
             seen.add(identity)
             if item.get('expected_revision')!=element['revision']:raise SituationError('A condição de um meio empregado mudou. Revise a proposta.',409,element=identity)
-            if element['condition'] in ('neutralizado','destruido'):raise SituationError('Elemento neutralizado ou destruído não pode empregar meios.',409,element=identity)
+            if has_condition(element,'neutralizado') or has_condition(element,'destruido'):raise SituationError('Elemento neutralizado ou destruído não pode empregar meios.',409,element=identity)
             means.append({'element_id':identity,'expected_revision':element['revision'],'name':element['name'],'source':element['source'],'condition':element['condition']})
         return {'employed':means,'trigger':trigger,'trigger_name':db.execute('SELECT name FROM triggers WHERE id=?',(trigger,)).fetchone()[0],'description':description.strip(),'public_description':public.strip(),'event_gdh':parsed.isoformat(),'effects':validated}
 

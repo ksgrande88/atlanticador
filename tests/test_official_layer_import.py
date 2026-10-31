@@ -4,7 +4,7 @@ from unittest.mock import patch
 from xml.etree import ElementTree as ET
 import test_effect_workflow as fixture
 from official_kmz import K,unpack,read_data
-from import_official_layers import graft_empty_layer,import_layers
+from scripts.import_official_layers import graft_empty_layer,import_layers
 
 def incoming(name='Op Esp',occupied=True,asset=False,missing_style=False,missing_asset=False,duplicate=False):
  style='<Style id="s"><IconStyle><Icon><href>icon.png</href></Icon></IconStyle></Style>' if asset else ''

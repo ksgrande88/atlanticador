@@ -4,7 +4,7 @@ import {spawn} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {mkdirSync,writeFileSync} from 'node:fs';
 const require=createRequire(import.meta.url),{chromium}=require(process.env.ATLANTICADOR_PLAYWRIGHT_MODULE||'playwright');
-const child=spawn(process.env.ATLANTICADOR_PYTHON||'python',['-u','run_rpi_preview.py','--port','0','--duration','35'],{windowsHide:true});let output='';child.stdout.on('data',b=>output+=b);child.stderr.on('data',b=>output+=b);const stopped=new Promise(r=>child.once('exit',r));let browser;
+const child=spawn(process.env.ATLANTICADOR_PYTHON||'python',['-u','scripts/run_rpi_preview.py','--port','0','--duration','35'],{windowsHide:true});let output='';child.stdout.on('data',b=>output+=b);child.stderr.on('data',b=>output+=b);const stopped=new Promise(r=>child.once('exit',r));let browser;
 try{
  const ready=await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Preview did not start')),12000);const inspect=()=>{const line=output.match(/PREVIEW_READY (.+)/);if(line){clearTimeout(timer);child.stdout.off('data',inspect);resolve(JSON.parse(line[1]));}};child.stdout.on('data',inspect);child.once('error',reject);inspect();});
  browser=await chromium.launch({headless:true,executablePath:process.env.ATLANTICADOR_BROWSER_PATH});const report=[];

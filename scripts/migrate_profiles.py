@@ -1,4 +1,8 @@
 """Review/apply the supplied private roster; never enables or invents credentials."""
+from pathlib import Path as _ScriptPath
+import sys as _ScriptSys
+PROJECT_ROOT = _ScriptPath(__file__).resolve().parent.parent
+_ScriptSys.path.insert(0, str(PROJECT_ROOT))
 from contextlib import closing
 import argparse
 from collections import Counter

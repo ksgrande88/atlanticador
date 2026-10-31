@@ -6,6 +6,7 @@ import json
 import math
 import re
 import uuid
+from unit_conditions import has_condition
 from profiles import party_of
 from calunga import normalize_calunga
 
@@ -35,6 +36,12 @@ def coordinates(value):
 
 
 class EffectWorkflow:
+    @staticmethod
+    def divine_authorized(actor):
+        return party_of(actor)=='direx' and (actor.get('admin_demo') is True or
+            (actor.get('login')=='majcarneiro' and actor.get('function')=='sch_direx') or
+            (actor.get('login')=='tcmatozo' and actor.get('function')=='ch_direx'))
+
     def init_effects(self, db):
         db.execute('CREATE TABLE IF NOT EXISTS effect_records(id TEXT PRIMARY KEY,body TEXT NOT NULL)')
 
@@ -49,7 +56,7 @@ class EffectWorkflow:
     def effect_visible(self, actor, effect):
         party = party_of(actor)
         if party in ('azul','vermelho'): return effect['status'] == 'efetivado'
-        if actor['function'] in ('sch_direx','ch_direx'): return True
+        if self.divine_authorized(actor) or actor['function'] in ('sch_direx','ch_direx'): return True
         return effect['status'] == 'efetivado' or (actor.get('cell') and actor['cell'] == effect['cell'])
 
     def effect_pending(self, db, effect):
@@ -116,7 +123,7 @@ class EffectWorkflow:
         working=deepcopy(self.current_elements(db)); checked=[]; seen=set()
         for op in ops:
             category='estado' if op.get('action') in ('neutralizar','bloquear','destruir','recuperar','confirmar') else 'quantitativo' if op.get('action') in ('degradar','restaurar') else op.get('action')
-            key=(op.get('element_id'),category)
+            key=(op.get('element_id'),op.get('action') if category=='estado' else category)
             if key in seen and category!='quantitativo': fail('Há alterações repetidas do mesmo tipo para uma feição.')
             seen.add(key)
             body={**effect,'effects':[op],'employed':[]}
@@ -128,7 +135,7 @@ class EffectWorkflow:
             for mean in effect['employed']:
                 if not isinstance(mean,dict): fail('Meio empregado inválido.')
                 item=working.get(mean.get('element_id'))
-                if not item or mean.get('expected_revision')!=item['revision'] or item['condition'] in ('neutralizado','destruido'): fail('Meio empregado indisponível ou desatualizado.',409)
+                if not item or mean.get('expected_revision')!=item['revision'] or (has_condition(item,'neutralizado') or has_condition(item,'destruido')): fail('Meio empregado indisponível ou desatualizado.',409)
             employed=effect['employed']
         normalized=[]
         for index,item in enumerate(additions):
@@ -208,7 +215,9 @@ class EffectWorkflow:
         with self.transaction() as db:
             row=db.execute('SELECT body FROM effect_records WHERE id=?',(identity,)).fetchone()
             if not row: fail('Efeito não encontrado.',404)
-            effect=json.loads(row[0]);actor=self.effect_permission(db,user,effect,True)
+            effect=json.loads(row[0]);actor=self.actor(db,user)
+            if body.get('action') not in ('efetivar_admin','anular_admin') or not self.divine_authorized(actor):
+                actor=self.effect_permission(db,user,effect,True)
             if body.get('expected_revision')!=effect['revision']: fail('O efeito mudou. Atualize antes de decidir.',409)
             action=body.get('action');reason=body.get('reason','')
             if not isinstance(reason,str) or len(reason)>2000: fail('Fundamento inválido.')
@@ -216,22 +225,27 @@ class EffectWorkflow:
                 if effect['status'] not in ('negado','rascunho','devolvido') or actor['function'] not in ('adjunto','chefe_celula') or actor['cell']!=effect['cell']: fail('Só a própria célula pode cancelar rascunhos, devolvidos ou negados.',403)
                 effect['archived']=True
             elif action=='efetivar_admin':
-                if not actor.get('admin_demo') or effect['author']['login']!=actor['login']:
-                    fail('Efetivação administrativa restrita ao próprio autor autorizado.',403)
-                if not self.closed_in(db) or effect['status'] not in ('rascunho','devolvido','em_aprovacao'):
-                    fail('A situação deve estar fechada e o efeito ainda não pode estar aprovado.',409)
-                if effect.get('effective_from') and datetime.fromisoformat(effect['effective_from'])>datetime.now(timezone.utc):
-                    fail('Retire o GDH futuro para a demonstração imediata.',409)
+                if not self.divine_authorized(actor):
+                    fail('Mão Divina reservada ao administrador, majcarneiro e tcmatozo autorizados.',403)
+                if not self.closed_in(db) or effect['status'] not in ('rascunho','devolvido','em_aprovacao','agendado','conflito','negado'):
+                    fail('A situação deve estar fechada e o efeito não pode estar efetivado ou anulado.',409)
+                effect['divine_previous_schedule']=effect.get('effective_from')
+                effect['effective_from']=None
                 effect=self.effect_validate(db,effect)
                 pending=self.effect_pending(db,effect)
                 ack=body.get('conflict_ack',[])
                 if not isinstance(ack,list) or any(not isinstance(x,dict) for x in ack):fail('Conferência de conflitos inválida.')
                 if pending and (sorted((p['effect_id'],p['revision']) for p in pending)!=sorted((x.get('effect_id'),x.get('revision')) for x in ack) or not reason.strip()):
-                    fail('Confira os efeitos pendentes e fundamente a demonstração.',409,pending=pending)
-                reason=reason.strip() or 'Demonstração: efetivação imediata pelo próprio autor administrador.'
+                    fail('Confira os efeitos pendentes e fundamente a intervenção Mão Divina.',409,pending=pending)
+                reason=reason.strip() or 'Mão Divina - Efeito Imediato.'
                 effect.setdefault('approvals',[]).append({'actor':actor,'at':clock(),'implicit':False,'admin_override':True})
                 effect.update(approved_at=clock(),approved_by=actor,admin_override=True,admin_reason=reason)
                 self.effect_apply(db,effect,actor)
+            elif action=='anular_admin':
+                if not self.divine_authorized(actor):fail('Mão Divina não autorizada para este perfil.',403)
+                from effect_annul import annul
+                reason=reason.strip() or 'Mão Divina - Anular Efeito.'
+                annul(self,db,effect,actor,reason)
             elif action=='enviar':
                 if actor['function'] not in ('adjunto','chefe_celula') or effect['status'] not in ('rascunho','devolvido'): fail('A célula envia os próprios rascunhos.',403)
                 if not self.closed_in(db): fail('O fechamento manual dos KMZ é necessário para enviar efeitos oficiais.',409)

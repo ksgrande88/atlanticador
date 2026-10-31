@@ -5,7 +5,7 @@ import sqlite3
 import tempfile
 import unittest
 from auth import Auth, password_hash
-from migrate_profiles import build_accounts, migrate
+from scripts.migrate_profiles import build_accounts, migrate
 from profiles import party_of, public_profile, rank_key
 from profile_store import directory
 

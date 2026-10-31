@@ -17,7 +17,7 @@ from auth import Auth, password_hash
 from profiles import allowed_sources
 from situation import Situation
 from serve import Handler
-from provision_cpf import cpf_digits, plan
+from scripts.provision_cpf import cpf_digits, plan
 
 
 class Sources:
