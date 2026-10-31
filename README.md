@@ -1,3 +1,5 @@
+> **Acessos e publicação — 31 OUT 2026:** card e mapa são servidos pelo Raspberry a partir deste repositório. O GitHub Pages do Card-DIREx permanece como ponte do Bitly principal para Cloudflare; o alternativo usa IPv6. Consulte [Acessos e publicação](docs/ACESSOS-E-PUBLICACAO.md) para o fluxo único de atualização. Os destinos no Bitly são preservados.
+
 > **Versao 0.9 — 29 OUT 2026:** candidata para apresentacao. Cfm compartilha apenas inimigos confirmados; hover mostra historico publico sucinto; D identifica alteracoes DIREx. Validacoes completas adiadas a pedido do usuario para a etapa anterior ao MVP 1.0.
 
 > **Calungas — 29 OUT:** Adição usa catálogo local de 497 ícones centrais e motor recuperado do portal do Exército. O nome é formado pela composição, sem campo de nome livre; por exemplo, `33º BIMec` e `2ª Bda L`. A descrição atual está em [Efeitos da DIREx](docs/EFEITOS-DIREX.md). Implementado e validado localmente; sem atualização do RPi.
