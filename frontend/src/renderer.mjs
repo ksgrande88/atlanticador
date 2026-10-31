@@ -39,8 +39,9 @@ export class Renderer {
     const image=new Image();image.onload=()=>{try{
       const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
       const context=canvas.getContext('2d');context.drawImage(image,0,0);
-      const frame=friendlyFrame(context.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height);
-      this.calungaCache.set(asset,!!frame||!!hostileFrame(context.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height));this.onAssetReady();
+      const pixels=context.getImageData(0,0,canvas.width,canvas.height).data;
+      const frame=friendlyFrame(pixels,canvas.width,canvas.height);
+      this.calungaCache.set(asset,!!frame||!!hostileFrame(pixels,canvas.width,canvas.height));this.onAssetReady();
     }catch{this.calungaCache.set(asset,false);}};
     image.src=asset.type==='svg'?svgURL(asset):asset.data;
     return false;
@@ -53,7 +54,7 @@ export class Renderer {
   render(scene,{observer,selection,editId,vertexMode,filter='',activeVertex,preview=[],cullOffscreen=false,featureScale=1,featureOpacity=1,editingIds=new Set(),spiderPositions=new Map()}){
     this.bounds.clear();this.root.replaceChildren();this.overlay.replaceChildren();
     const blueWidths=[];
-    for(const node of scene.nodes){if(node.kmzParty!=='azul'||node.type!=='point'||!this.isCalungaStyle(node.style))continue;const frame=this.frameBox(node.style.image);if(frame)blueWidths.push((node.style.screenSize??44.8)*(frame.right-frame.left));}
+    let sampled=0;for(const node of scene.nodes){if(node.kmzParty!=='azul'||node.type!=='point'||node.style?.symbol!=='image')continue;if(sampled++>=12)break;if(!this.isCalungaStyle(node.style))continue;const frame=this.frameBox(node.style.image);if(frame)blueWidths.push((node.style.screenSize??44.8)*(frame.right-frame.left));}
     blueWidths.sort((a,b)=>a-b);const standardRedFrame=blueWidths.length?blueWidths[Math.floor(blueWidths.length/2)]:44.8*.68;
 
     const defs=svg('defs');this.root.append(defs);const viewport=this.map.getSize(),raised=[];
@@ -71,6 +72,9 @@ export class Renderer {
         if(layer.type==='point') {
           for(const v of f.vertices) {
             const anchor=this.project(v.coord),naturalBadge=this.project(f.badges[v.id]||v.coord),pointKey=f.id+'/'+v.id,spider=spiderPositions.get(pointKey),badge=spider||naturalBadge;
+            // Cull before decoding/converting assets: offscreen troops need no image work.
+            const preliminaryMargin=Math.max(256,(s.screenSize??32)*(s.size??6000)/6000*featureScale*4);
+            if(cullOffscreen&&(badge.x < -preliminaryMargin||badge.y < -preliminaryMargin||badge.x > viewport.x+preliminaryMargin||badge.y > viewport.y+preliminaryMargin))continue;
             const pointTarget=spider?svg('g',{class:'spider-expanded',opacity:1}):group;if(spider)raised.push(pointTarget);
             const imageAsset=s.symbol==='image'&&s.image?this.displayImage(s.image,s.symbolAffiliation):null;
             const naturalWidth=s.sizeMode==='screen'?(s.screenSize??32)*s.size/6000:pixelSize(v.coord,s.size,this.map);

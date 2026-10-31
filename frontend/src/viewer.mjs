@@ -1,3 +1,4 @@
+import {cloneSceneNodes} from './scene-asset-cache.mjs';
 import {appendOfficialDetails} from './official-additions.mjs';
 import {applyOfficialState} from './official-scene.mjs';
 import './colour-picker.mjs';
@@ -246,7 +247,7 @@ function assemble() {
   for (const party of SOURCE_ORDER) {
     const entry=sources.get(party);if(!entry||!allowedSources.has(party))continue;
     scene.nodes.push({id:'branch-'+party,type:'group',name:party==='direx'?'DIREx':'País '+SOURCE_LABELS[party],parent:null,visible:true,branch:party});
-    scene.nodes.push(...structuredClone(entry.scene.nodes));scene.features.push(...entry.scene.features);
+    scene.nodes.push(...cloneSceneNodes(entry.scene.nodes));scene.features.push(...entry.scene.features);
   }
   if(allowedSources.has('direx'))appendEffectWorkspace(scene,effectWorkspace);
   else if(['azul','vermelho'].includes(session.user.party))appendEffectWorkspace(scene,effectWorkspace.filter(e=>e.proposal),{party:session.user.party});

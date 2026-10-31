@@ -49,3 +49,9 @@ Nomes antigos reconhecidos de destinatários são apresentados no respectivo gru
 ## Adição e seleção no teste administrativo
 
 O carregamento do catálogo e do motor tem limite de espera. Uma falha aparece dentro da box Adição com opção de nova tentativa; não permanece indefinidamente como Carregando. O partido da proposta vem da aba de teste, independentemente do carregamento do catálogo. A seleção no mapa informa quantas feições foram selecionadas e explica quando o objeto não está disponível ao partido. Não há ampliação de autorização para alterar inimigos ou referências DIREx.
+
+## Desempenho do desenho e das ferramentas
+
+A referência de tamanho usa uma amostra limitada a 12 ícones azuis, em vez de solicitar análise de todos os símbolos, inclusive em camadas ocultas. Pontos distantes da tela são descartados antes de decodificar e converter sua imagem. Reconstruções da cena preservam a identidade dos recursos de imagem imutáveis, mantendo o cache do renderizador durante a edição; metadados e estados continuam sendo cópias independentes.
+
+O ensaio isolado `tests/symbol-startup-performance-browser-check.mjs`, com 400 símbolos azuis ocultos e 400 vermelhos fora da tela, registrou 1.200 carregamentos de imagem na versão anterior e 12 após a correção. É uma medição sintética do trabalho de imagens, não uma medição do tempo de login na rede operacional. A comparação opcional PERF_BASELINE exige salvar a versão anterior de renderer.mjs em output/admin-party-view/baseline-renderer.mjs.
