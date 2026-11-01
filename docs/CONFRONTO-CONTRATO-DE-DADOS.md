@@ -43,7 +43,9 @@ para revisão e envio. `name` admite até 120 caracteres, `description` até 2.0
 - `identity_confirmed` e `position_confirmed`: confirmações explícitas.
 
 `responses` tem as chaves `fogos`, `logistica`, `c2ge`, `protecao`, `moral`.
-Cada resposta registra `note`, `bypass`, `reason`, `confirmed`, `actor` e `at`.
+Cada resposta registra `values` com números finitos para `azul` e `vermelho`,
+`note` para compatibilidade com registros anteriores, `bypass`, `reason`,
+`confirmed`, `actor` e `at`. Os valores não entram nos perfis fictícios.
 O parecer aceita até 4.000 caracteres; a justificativa, até 2.000.
 
 ## Alterações manuais

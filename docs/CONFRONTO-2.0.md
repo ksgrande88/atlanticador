@@ -125,3 +125,25 @@ para efeito imediato e vermelho para anulação, desabilitados quando inaplicáv
 
 Essas verificações usam dados fictícios descartáveis. Não efetivam confrontos
 ou efeitos de teste na situação operacional.
+
+
+### Refinamentos do preenchimento
+
+O botão Confronto faz parte do cabeçalho desde a carga inicial; a sessão informa
+sua permissão sem esperar a leitura dos elementos do mapa. Ao criar um registro,
+o nome fica em edição na própria lista, com foco automático. Um duplo clique
+permite renomear depois. Não se repetem nome e revisão no formulário.
+
+A conferência de identificação fica após as listas de tropas e abre no próprio
+painel. Cada célula registra um número para Azul e outro para Vermelho. Os
+campos têm ajuste numérico e não recebem escala ou valor doutrinário padrão.
+Esses números são anotações auditáveis e não alteram os perfis fictícios.
+Pareceres de texto anteriores permanecem preservados.
+
+Na tela de reposicionamento, selecionar uma tropa ativa o mesmo destaque
+piscante e tracejado de Editar Efeito. Escolher destino no mapa move a prévia
+do calunga e mostra o trajeto; o mapa oficial permanece inalterado até a decisão
+final. Conferido aparece junto dos controles de destino e permanência.
+
+O fundamento é opcional na aprovação normal, obrigatório para devolver, negar,
+intervir com Mão Divina ou reconhecer conflito com efeitos pendentes.

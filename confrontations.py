@@ -210,12 +210,18 @@ class Confrontations:
                 fail('Responda apenas pela sua célula ou use bypass autorizado.', 403)
             note = text(body.get('note', ''), 4000, 'Parecer')
             reason = text(body.get('reason', ''), 2000, 'Justificativa')
-            if not record['units'] or not note or bypass and not reason:
+            values = body.get('values')
+            if values is not None and (not isinstance(values, dict) or set(values) != {'azul', 'vermelho'} or any(
+                    type(v) not in (int, float) or not math.isfinite(v) for v in values.values())):
+                fail('Informe valores numéricos válidos para Azul e Vermelho.')
+            if not record['units'] or not (note or values is not None) or bypass and not reason:
                 fail('Registre o parecer e, no bypass, sua justificativa.')
+            previous = deepcopy(record['responses'].get(key))
             record['responses'][key] = {'note': note, 'bypass': bypass, 'reason': reason,
+                                        **({'values': values} if values is not None else {}),
                                         'actor': actor, 'at': clock(), 'confirmed': True}
             record.update(reviewed=False, approvals=[], revision=record['revision'] + 1)
-            self.save_confrontation(db, record, actor, 'responder_confronto', cell=key, bypass=bypass, reason=reason)
+            self.save_confrontation(db, record, actor, 'responder_confronto', cell=key, bypass=bypass, reason=reason, values=values, note=note, previous=previous)
             return self.confrontation_result(db, record, actor)
 
     def confrontation_effect(self, db, record, actor):

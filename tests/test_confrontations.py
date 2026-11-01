@@ -90,6 +90,18 @@ class ConfrontationTests(unittest.TestCase):
         with self.assertRaises(SituationError): self.decide(r, 'aprovar', 'ch')
         with self.assertRaises(SituationError): self.s.effect_decide(self.people['ch'], r['effect_id'], {'expected_revision': 0, 'action': 'aprovar'})
 
+    def test_numeric_cell_values_are_annotations_and_accept_zero(self):
+        r = self.prepared()
+        operations = deepcopy(r['operations'])
+        body = {'expected_revision': r['revision'], 'cell': 'fogos', 'values': {'azul': 0, 'vermelho': 1.2}}
+        for invalid in ({'azul': True, 'vermelho': 1}, {'azul': 1}, {'azul': 1, 'vermelho': float('nan')}):
+            with self.assertRaises(SituationError):
+                self.s.confrontation_response(self.people['fogos'], r['id'], {**body, 'values': invalid})
+        r = self.s.confrontation_response(self.people['fogos'], r['id'], body)
+        self.assertEqual(r['responses']['fogos']['values'], {'azul': 0, 'vermelho': 1.2})
+        self.assertEqual(r['operations'], operations)
+        self.assertEqual(r['history'][-1]['values'], {'azul': 0, 'vermelho': 1.2})
+
     def test_stale_revision_and_stale_troop_leave_everything_unchanged(self):
         r = self.prepared()
         with self.assertRaises(SituationError): self.update({**r, 'revision': r['revision'] - 1}, name='Concorrente')

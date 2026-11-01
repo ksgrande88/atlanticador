@@ -101,7 +101,12 @@ class Handler(SimpleHTTPRequestHandler):
         path = posixpath.normpath(unquote(urlsplit(self.path).path))
         session = self.auth.session(self.headers)
         if path == '/api/session':
-            return self.reply(200, {'user': session['user'], 'csrf': session['csrf'], 'password_change_required': session.get('password_change_required', False)}) if session else self.reply(401, {'error': 'Entre para acessar.'})
+            if not session:return self.reply(401, {'error': 'Entre para acessar.'})
+            rights={}
+            if self.situation:
+                with self.situation.transaction() as db:
+                    rights=self.situation.confrontation_rights(self.situation.actor(db,session['user']))
+            return self.reply(200, {'user': session['user'], 'csrf': session['csrf'], 'password_change_required': session.get('password_change_required', False),'confrontation_permissions':rights})
         if session and session.get('password_change_required') and path not in ('/', '/index.html', '/login', '/login.html', '/azul', '/vermelho', '/azul.html', '/vermelho.html', '/src/login.mjs', '/src/login.css', '/src/party-entry.mjs', '/src/party-entry.css', '/src/access-card.css') and not path.startswith('/assets/login/'):
             if path.startswith('/api/'):
                 return self.reply(403, {'error': 'TROCA DE SENHA OBRIGATÓRIA', 'password_change_required': True})
