@@ -55,3 +55,9 @@ O carregamento do catálogo e do motor tem limite de espera. Uma falha aparece d
 A referência de tamanho usa uma amostra limitada a 12 ícones azuis, em vez de solicitar análise de todos os símbolos, inclusive em camadas ocultas. Pontos distantes da tela são descartados antes de decodificar e converter sua imagem. Reconstruções da cena preservam a identidade dos recursos de imagem imutáveis, mantendo o cache do renderizador durante a edição; metadados e estados continuam sendo cópias independentes.
 
 O ensaio isolado `tests/symbol-startup-performance-browser-check.mjs`, com 400 símbolos azuis ocultos e 400 vermelhos fora da tela, registrou 1.200 carregamentos de imagem na versão anterior e 12 após a correção. É uma medição sintética do trabalho de imagens, não uma medição do tempo de login na rede operacional. A comparação opcional PERF_BASELINE exige salvar a versão anterior de renderer.mjs em output/admin-party-view/baseline-renderer.mjs.
+
+### Abertura e atualização do editor
+
+Rascunhos sem alterações geométricas não criam camadas de prévia nem obrigam a reconstruir o mapa. Revisões de texto, categorias e auditoria não invalidam a prévia. A lista de tropas é renovada quando muda a revisão oficial do mapa ou o contexto de partido, em vez de ser baixada novamente a cada revisão de um rascunho. As respostas GET de efeitos e elementos recebem gzip quando negociado pelo navegador. A árvore de camadas indexa os filhos por pai durante o desenho e deixa de percorrer descendentes de cada feição individual.
+
+Em ensaio local com 8.675 feições, criar efeito caiu de aproximadamente 535 para 124 ms. A abertura inicial permaneceu próxima de 3,5 s no ensaio local; esse resultado não reproduz os 13 s relatados no acesso remoto e não comprova a resolução do tempo total de abertura. `REALISTIC_KMZ=caminho node tests/realistic-perf-probe.mjs` executa o diagnóstico sobre cópias isoladas, sem credenciais ou bancos reais.

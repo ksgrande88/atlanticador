@@ -63,8 +63,9 @@ class Handler(SimpleHTTPRequestHandler):
     def reply(self, status, payload, headers=None):
         data = json.dumps(payload, ensure_ascii=False).encode()
         map_state = urlsplit(self.path).path == '/api/map-state'
+        compressible = map_state or self.command=='GET' and urlsplit(self.path).path in ('/api/control/effects','/api/control/elements')
         compressed = False
-        if map_state and status == 200 and len(data) >= 16384:
+        if compressible and status == 200 and len(data) >= 16384:
             encodings = {}
             for item in self.headers.get('Accept-Encoding', '').split(','):
                 name, *parameters = item.strip().lower().split(';')
@@ -81,7 +82,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_response(status)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(data)))
-        if map_state:self.send_header('Vary', 'Accept-Encoding')
+        if compressible:self.send_header('Vary', 'Accept-Encoding')
         if compressed:self.send_header('Content-Encoding', 'gzip')
         for key, value in (headers or {}).items():
             self.send_header(key, value)

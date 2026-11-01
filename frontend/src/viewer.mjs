@@ -4,7 +4,7 @@ import {applyOfficialState} from './official-scene.mjs';
 import './colour-picker.mjs';
 import {liveEditingScene} from './effect-live-edit.mjs';
 import {dockBox} from './box-dock.mjs';
-import {appendEffectWorkspace} from './effect-preview-scene.mjs';
+import {appendEffectWorkspace,effectPreviewSignature} from './effect-preview-scene.mjs';
 import {installSituationUI} from './situation-ui.mjs';
 import {pickMapArea} from './map-crop.mjs';
 import {exportDimensions,exportSubset} from './map-export-core.mjs';
@@ -67,7 +67,7 @@ let sources = new Map(), remoteStatus = [], sourceErrors = new Map(), expanded =
 let frame, baseLayer, noticeTimer, fitted = false, menuTarget = null, menuTimer;
 let spiderPositions=new Map();
 let effectsAdmin=false;
-let zoomTransition=null,situationUI=null,pollTimer,effectMapMode=false,effectWorkspace=[],liveEdit={ids:[],movements:[]};
+let zoomTransition=null,situationUI=null,pollTimer,effectMapMode=false,effectWorkspace=[],effectWorkspaceKey='[]',liveEditKey='',liveEdit={ids:[],movements:[]};
 for(const tab of document.querySelectorAll('[data-party]')){if(!allowedSources.has(tab.dataset.party))tab.remove();else tab.setAttribute('aria-selected',String(tab.dataset.party===activeParty));}
 let featureScale=1,featureOpacity=1; // Temporary display magnification; never written to storage or the source scene.
 let gridVisibility = readPreference('grid-visibility', 'auto');
@@ -564,6 +564,7 @@ map.on('move zoom rotate resize',schedule);
 addEventListener('resize',()=>map.invalidateSize());
 const reviewAdditionVisibility=new Map();
 document.addEventListener('atl-effect-edit',event=>{
+ const editKey=JSON.stringify({...event.detail,focus:false});if(!event.detail.focus&&editKey===liveEditKey)return;liveEditKey=editKey;
  for(const [id,visible]of reviewAdditionVisibility){const node=scene.nodes.find(n=>n.id===id);if(node)node.visible=visible;}reviewAdditionVisibility.clear();
  liveEdit=event.detail;const ids=new Set(liveEdit.ids);
  for(const node of scene.nodes.filter(n=>n.id.startsWith('draft-effect-')&&n.id.includes('-add-')&&n.type==='point'))node.liveAddition=false;
@@ -573,7 +574,7 @@ document.addEventListener('atl-effect-edit',event=>{
  if(ids.size||liveEdit.additionEffect){activeParty=['azul','vermelho'].includes(session.user.party)?session.user.party:'direx';document.querySelectorAll('[data-party]').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.party===activeParty)));}
  renderTree();schedule();if(event.detail.focus){const view=displayScene(),layers=new Set(view.nodes.filter(n=>ids.has(n.officialId)||(liveEdit.additionEffect&&n.id.startsWith('draft-effect-'+liveEdit.additionEffect+'-add-'))).map(n=>n.id));fitFeatures([...view.features.filter(f=>layers.has(f.layerId)),...scene.features.filter(f=>layers.has(f.layerId))]);}
 });
-situationUI=installSituationUI({session,map,onPreview:identity=>{activeParty=['azul','vermelho'].includes(session.user.party)?session.user.party:'direx';document.querySelectorAll('[data-party]').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.party===activeParty)));const id='draft-effect-'+identity;for(const key of nodeIdsBelow(scene,id)){const node=scene.nodes.find(n=>n.id===key);if(node)node.visible=true;}let node=scene.nodes.find(n=>n.id===id);while(node){node.visible=true;node=scene.nodes.find(n=>n.id===node.parent);}renderTree();schedule();fitNode(id);},onMapMode:value=>{effectMapMode=value;closeSpider();},onWorkspace:(effects,catalog)=>{const next=JSON.stringify(effects.map(e=>[e.id,e.revision]));if(next!==JSON.stringify(effectWorkspace.map(e=>[e.id,e.revision]))){effectWorkspace=structuredClone(effects);assemble();}},refreshSources:poll,focusElement:element=>{
+situationUI=installSituationUI({session,map,onPreview:identity=>{activeParty=['azul','vermelho'].includes(session.user.party)?session.user.party:'direx';document.querySelectorAll('[data-party]').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.party===activeParty)));const id='draft-effect-'+identity;for(const key of nodeIdsBelow(scene,id)){const node=scene.nodes.find(n=>n.id===key);if(node)node.visible=true;}let node=scene.nodes.find(n=>n.id===id);while(node){node.visible=true;node=scene.nodes.find(n=>n.id===node.parent);}renderTree();schedule();fitNode(id);},onMapMode:value=>{effectMapMode=value;closeSpider();},onWorkspace:(effects,catalog)=>{const next=effectPreviewSignature(effects);if(next!==effectWorkspaceKey){effectWorkspaceKey=next;effectWorkspace=structuredClone(effects.filter(e=>e.operations?.length||e.additions?.length));assemble();}},refreshSources:poll,focusElement:element=>{
   if(activeParty!=='direx'&&activeParty!==element.source){activeParty=['azul','vermelho'].includes(session.user.party)?session.user.party:'direx';document.querySelectorAll('[data-party]').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.party===activeParty)));}
   const nodes=scene.nodes.filter(n=>n.officialId===element.id);for(const node of nodes){let n=node;const seen=new Set();while(n&&!seen.has(n.id)){seen.add(n.id);n.visible=true;n=scene.nodes.find(p=>p.id===n.parent);}}
   $('search').value='';renderTree();map.setView([element.anchor[1],element.anchor[0]],Math.max(8,map.getZoom()));schedule();

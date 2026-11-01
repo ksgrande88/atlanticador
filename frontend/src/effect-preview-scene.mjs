@@ -37,3 +37,8 @@ export function appendEffectWorkspace(scene,effects,{party:workspaceParty='direx
   }
  }
 }
+
+// Editing metadata does not change geometry or require rebuilding the official map.
+export function effectPreviewSignature(effects){
+ return JSON.stringify(effects.filter(e=>e.operations?.length||e.additions?.length).map(e=>({id:e.id,name:e.name,status:e.status,terminal:e.terminal,trigger:e.trigger,trigger_name:e.trigger_name,operations:e.operations,additions:e.additions})));
+}
