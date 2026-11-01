@@ -27,6 +27,7 @@ import {drawUtmGrid, drawGeographicGrid} from './map-grids.mjs';
 import {icon} from './viewer-icons.mjs';
 
 const $ = id => document.getElementById(id);
+$('import-scenario').onclick=()=>window.open('/importar','_blank','noopener');
 function updateGameCalendar() {
   const value=gameCalendar();
   $('game-day').textContent=value.day;

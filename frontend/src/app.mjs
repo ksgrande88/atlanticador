@@ -439,3 +439,6 @@ $('layer-resize').addEventListener('pointerdown',e=>{resizeStart=e.clientX;$('la
 // Explicit diagnostics are read-only and useful for support/automated verification.
 window.atlanticador={getState:()=>clone(history.scene),getSelection:()=>[...selection].map(clone),getTool:()=>tool,getBearing:()=>map.getBearing(),getPitch:()=>0,getMode:()=>modes.mode,getDrawing:()=>clone(draw),getExportSettings:()=>clone(modes.settings),project,unproject};
 
+
+// Existing local import workflow; no official publication is added here.
+if(location.pathname==='/importar')await modes.switchTo('import');

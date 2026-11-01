@@ -28,7 +28,7 @@ export function installSituationUI({session,refreshSources,focusElement,onActor=
   function closeMenu(){menu.hidden=true;trigger.setAttribute('aria-expanded','false');}
   function open(){closeMenu();if(!dialog.open)dialog.showModal();}
   async function refresh(){
-    try{state=await request('status');trigger.disabled=false;onActor(state.actor,state.functions);}
+    try{state=await request('status');trigger.disabled=false;onActor(state.actor,state.functions);const importer=document.getElementById('import-scenario');if(importer){importer.disabled=!state.can_import;importer.title=state.can_import?'Abrir a ferramenta existente de importação em rascunho, em outra aba':'Importação reservada ao admin, Ch e SCh DIREx';}}
     catch(e){trigger.disabled=false;if(dialog.open)error(e);}
   }
   async function load(){await refresh();catalog=(await request('elements')).elements;items=(await request('events')).events;}

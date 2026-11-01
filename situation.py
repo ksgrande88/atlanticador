@@ -90,7 +90,7 @@ class Situation(EffectWorkflow, StructuredMap):
     def status(self,user):
         with self.transaction() as db:
             actor=self.actor(db,user);closed=self.closed_in(db)
-            return {'closed':closed,'map_revision':self._map_revision(db),'actor':actor,'functions':{**FUNCTIONS,'party_adjunto':'Adjunto de Seção','party_chief':'Chefe de Seção','party_final':'ChEM / Cmt'},'can_propose':actor['function']!='leitor','recipient_cells':recipient_cells(db) if actor['function']!='leitor' else [],'can_direct':actor['function'] in FINAL,
+            return {'closed':closed,'map_revision':self._map_revision(db),'actor':actor,'functions':{**FUNCTIONS,'party_adjunto':'Adjunto de Seção','party_chief':'Chefe de Seção','party_final':'ChEM / Cmt'},'can_propose':actor['function']!='leitor','recipient_cells':recipient_cells(db) if actor['function']!='leitor' else [],'can_direct':actor['function'] in FINAL,'can_import':party_of(user)=='direx' and (actor['function'] in FINAL or self.accounts().get(user['login'],{}).get('admin_demo') is True),
                 'triggers':[dict(r) for r in db.execute('SELECT * FROM triggers ORDER BY name')] if actor['function']!='leitor' or party_of(user) in ('direx','tutor') or actor.get('effects_readonly') else [],
                 'publications':[dict(r) for r in db.execute('SELECT * FROM publications ORDER BY id DESC LIMIT 20')] if party_of(user) in ('direx','tutor') else []}
 

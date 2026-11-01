@@ -236,13 +236,16 @@ class Handler(SimpleHTTPRequestHandler):
             return self.reply(404, {'error': 'Serviço desconhecido.'})
         public = path in ('/', '/index.html', '/login', '/login.html', '/azul', '/vermelho', '/azul.html', '/vermelho.html', '/src/login.mjs', '/src/login.css', '/src/party-entry.mjs', '/src/party-entry.css', '/src/access-card.css') or path.startswith('/assets/login/')
         if not public and not session:
-            if path.endswith('.html') or path in ('/mapa','/direx'):
+            if path.endswith('.html') or path in ('/mapa','/direx','/importar'):
                 self.send_response(303)
                 self.send_header('Location', '/')
                 self.end_headers()
                 return
             return self.reply(401, {'error': 'Entre para acessar.'})
-        if session and session['user']['party'] in ('azul','vermelho') and path=='/editor.html':return self.reply(403,{'error':'Acesso somente de leitura.'})
+        if path in ('/importar','/editor.html'):
+            if not self.situation or not self.situation.status(session['user']).get('can_import'):
+                return self.reply(403,{'error':'Importação reservada ao admin, Ch e SCh DIREx.'})
+            path='/editor.html'
         if path in ('/direx','/direx.html'):
             if session['user']['party'] not in ('direx','tutor'):
                 self.send_response(303);self.send_header('Location','/mapa');self.end_headers();return
