@@ -84,8 +84,32 @@ completos da base confirmada e da entrega, backup e verificação do serviço.
 - Reposição automática de pessoal ou material.
 - Leitura dos documentos privados como arquivos de execução do produto.
 
-O botão correspondente é Conferir resultados, não Simular rodada, pois a
-operação disponível revisa valores arbitrados e não executa simulação.
+## Ajustes de interface e perfis fictícios
+
+A caixa de Confronto tem 1,5 vez a largura de Efeitos, limitada ao espaço da
+tela. Sua abertura interrompe a edição e recolhe Camadas ao ícone expansível.
+A lista fixa conserva seleção e marcas nominais das duas aprovações. Campos
+seguem o tema escuro; iniciativa usa dois seletores exclusivos, sem padrão.
+O deflagrador é interno, sem campo na tela. A seleção de tropas usa diretamente
+os mesmos cliques, modificadores e retângulo de seleção das ferramentas de Efeitos,
+sem separar a coleta por partido. A iniciativa determina a ordem de apresentação.
+
+Simular Confronto abre uma popup com cinco perfis abstratos: Muito Fácil, Fácil,
+Médio, Difícil e Muito Difícil, graduados do ponto de vista do atacante. Esses
+perfis usam apenas o lado de cada peça e sorteios de pontos fictícios. Não usam
+natureza, escalão, material, terreno, proporções de forças ou doutrina, e não
+atribuem estados nem sugerem movimentos. Não substituem os modelos militares
+estudados anteriormente.
+
+Escolher um perfil copia os valores para a coluna final editável. Uma edição
+manual deixa sua marca parcial. O resumo acompanha as edições; Simular novamente
+renova as alternativas sem substituir silenciosamente a coluna final. Cancelar
+descarta as alterações locais da popup. Conferir resultados e Reposicionar tropas
+conservam as etapas de revisão e aprovação existentes. Nenhum sorteio é aplicado
+automaticamente à situação oficial.
+
+Mão Divina conserva a área de exceção dos Efeitos: dois botões largos, dourado
+para efeito imediato e vermelho para anulação, desabilitados quando inaplicáveis.
 
 ## Validação da entrega
 

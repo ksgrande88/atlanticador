@@ -25,7 +25,7 @@ export function installEffectsPanel({session,map,onMapMode,onWorkspace=()=>{},on
  let status=null,records=[],catalog=[],current=null,draft=null,dirty=false,saving=false,timer=null,rename=null,sequence=0,catalogSignature='',decisionBusy=false,changesQueue=Promise.resolve(),viewParty=null;const toolBoxes=new Map(),toolCache=new Map(),toolSelections=new Map(),toolMovements=new Map(),additionEditing=new Set();
  const effectsDock=dockBox(panel,{kind:'effects',title:'Efeitos',onClose:close});
  const tools=effectMapTools(map,{onMode:onMapMode});
- document.addEventListener('atl-confrontations-open',()=>{tools.stop();workspace.hidden=true;});
+ document.addEventListener('atl-confrontations-open',()=>{close();});
  const actor=()=>status?.actor,final=()=>['sch_direx','ch_direx'].includes(actor()?.function),cellAuthor=()=>party()?actor()?.function!=='leitor':['adjunto','chefe_celula'].includes(actor()?.function)&&!!actor()?.cell;
  const party=()=>['azul','vermelho'].includes(actor()?.party),partyFinal=()=>actor()?.function==='party_final';
  const proposalEditable=()=>draft?.proposal&&party()&&draft.origin_party===actor().party&&draft.origin_command===actor().command&&draft.status==='rascunho'&&actor().function!=='leitor'&&(partyFinal()||draft.cell===actor().cell);

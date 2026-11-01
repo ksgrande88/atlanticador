@@ -3,7 +3,9 @@
 Este contrato descreve o registro e a aplicação de resultados manuais. Não
 especifica fórmulas, parâmetros de resolução ou instruções de construção de
 motor militar. Não há carregamento de código externo, execução de fórmulas ou
-endpoint de simulação nesta versão.
+endpoint de simulação militar nesta versão. Os perfis fictícios de jogo são
+gerados no navegador e só chegam ao servidor como alterações escolhidas e
+conferidas pelo operador, pelo contrato de operações já existente.
 
 ## Origem dos dados
 

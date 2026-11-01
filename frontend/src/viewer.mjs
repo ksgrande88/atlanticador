@@ -435,6 +435,7 @@ $('toggle-layers').onclick=()=>setPanel(!$('layers-panel').classList.contains('i
 $('close-layers').onclick=()=>setPanel(false);
 dockBox($('layers-panel'),{kind:'layers',title:'Camadas',icon:$('toggle-layers'),close:$('close-layers'),onCollapse:value=>setPanel(!value),onClose:()=>setPanel(false)});
 document.addEventListener('atl-layers',event=>setPanel(event.detail));
+document.addEventListener('atl-confrontations-open',()=>{closeSpider();closeMenu();closeExportTools();});
 $('search').oninput=()=>{closeSpider();renderTree();schedule();};
 document.querySelectorAll('[data-party]').forEach(tab=>tab.onclick=()=>{
   if(!allowedSources.has(tab.dataset.party))return;
