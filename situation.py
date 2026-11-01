@@ -14,6 +14,7 @@ from party_proposals import party_assignment, recipient_cells
 from structured_map import StructuredMap
 from profiles import party_of, public_profile, FUNCTION_ROLES
 from function_roles import FUNCTIONS, initial_assignment
+from confrontations import Confrontations
 from official_kmz import index_baseline, build_snapshots
 
 def now():return datetime.now(timezone.utc).isoformat()
@@ -23,7 +24,7 @@ FINAL=('sch_direx','ch_direx')
 class SituationError(Exception):
     def __init__(self,message,status=400,**details):super().__init__(message);self.status=status;self.details=details
 
-class Situation(EffectWorkflow, StructuredMap):
+class Situation(Confrontations, EffectWorkflow, StructuredMap):
     def __init__(self,directory,asset_directory,accounts,structured_map=False):
         self.structured_map=structured_map
         self.directory=Path(directory);self.directory.mkdir(parents=True,exist_ok=True)
@@ -42,6 +43,7 @@ class Situation(EffectWorkflow, StructuredMap):
              CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON audit BEGIN SELECT RAISE(ABORT,'Histórico imutável'); END;
              CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON audit BEGIN SELECT RAISE(ABORT,'Histórico imutável'); END;''')
             self.init_effects(db)
+            self.init_confrontations(db)
             self._init_map_exports(db)
             for account in self.accounts().values():
                 assignment=initial_assignment(account);db.execute('INSERT OR IGNORE INTO roles VALUES(?,?,?)',(account['login'],assignment['function'],assignment['cell']))
@@ -90,7 +92,7 @@ class Situation(EffectWorkflow, StructuredMap):
     def status(self,user):
         with self.transaction() as db:
             actor=self.actor(db,user);closed=self.closed_in(db)
-            return {'closed':closed,'map_revision':self._map_revision(db),'actor':actor,'functions':{**FUNCTIONS,'party_adjunto':'Adjunto de Seção','party_chief':'Chefe de Seção','party_final':'ChEM / Cmt'},'can_propose':actor['function']!='leitor','recipient_cells':recipient_cells(db) if actor['function']!='leitor' else [],'can_direct':actor['function'] in FINAL,'can_import':party_of(user)=='direx' and (actor['function'] in FINAL or self.accounts().get(user['login'],{}).get('admin_demo') is True),
+            return {'closed':closed,'map_revision':self._map_revision(db),'actor':actor,'confrontation_permissions':self.confrontation_rights(actor),'functions':{**FUNCTIONS,'party_adjunto':'Adjunto de Seção','party_chief':'Chefe de Seção','party_final':'ChEM / Cmt'},'can_propose':actor['function']!='leitor','recipient_cells':recipient_cells(db) if actor['function']!='leitor' else [],'can_direct':actor['function'] in FINAL,'can_import':party_of(user)=='direx' and (actor['function'] in FINAL or self.accounts().get(user['login'],{}).get('admin_demo') is True),
                 'triggers':[dict(r) for r in db.execute('SELECT * FROM triggers ORDER BY name')] if actor['function']!='leitor' or party_of(user) in ('direx','tutor') or actor.get('effects_readonly') else [],
                 'publications':[dict(r) for r in db.execute('SELECT * FROM publications ORDER BY id DESC LIMIT 20')] if party_of(user) in ('direx','tutor') else []}
 

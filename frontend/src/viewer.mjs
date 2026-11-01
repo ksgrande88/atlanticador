@@ -1,3 +1,4 @@
+import {installConfrontations} from './confrontations.mjs';
 import {installPanTransition} from './pan-transition.mjs';
 import {createMapCache} from './map-cache.mjs';
 import {patchBaseline} from './baseline-patch.mjs';
@@ -608,6 +609,7 @@ situationUI=installSituationUI({session,map,onPreview:identity=>{activeParty=['a
   const nodes=scene.nodes.filter(n=>n.officialId===element.id);for(const node of nodes){let n=node;const seen=new Set();while(n&&!seen.has(n.id)){seen.add(n.id);n.visible=true;n=scene.nodes.find(p=>p.id===n.parent);}}
   $('search').value='';renderTree();map.setView([element.anchor[1],element.anchor[0]],Math.max(8,map.getZoom()));schedule();
 },onActor:(actor,functions)=>{effectsAdmin=actor.admin_demo===true;$('user-role').textContent=actor.party==='tutor'?'Tutor · acesso geral':['azul','vermelho'].includes(actor.party)?`Partido ${actor.party} · ${{adjunto:"Adjunto",chefe:"Chefe",comandante:"Comandante",leitor:"Consulta"}[actor.role]||"Consulta"} · ${actor.command||''}${actor.function==='leitor'?' · consulta':''}`:`${functions[actor.function]||'DIREx'}${actor.cell?' · '+actor.cell:''}`;}});
+installConfrontations({session,map,onMapMode:value=>{effectMapMode=value;closeSpider();},refreshSources:poll,focusElement:element=>{if(element)map.setView([element.anchor[1],element.anchor[0]],Math.max(8,map.getZoom()));}});
 map.getContainer().addEventListener('click',event=>{const badge=event.target.closest('[data-official-history]');if(badge){event.preventDefault();event.stopImmediatePropagation();situationUI.openHistory(badge.dataset.officialHistory);}},true);
 map.getContainer().addEventListener('dblclick',event=>{
  if(effectMapMode)return;

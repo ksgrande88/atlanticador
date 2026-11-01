@@ -25,6 +25,7 @@ export function installEffectsPanel({session,map,onMapMode,onWorkspace=()=>{},on
  let status=null,records=[],catalog=[],current=null,draft=null,dirty=false,saving=false,timer=null,rename=null,sequence=0,catalogSignature='',decisionBusy=false,changesQueue=Promise.resolve(),viewParty=null;const toolBoxes=new Map(),toolCache=new Map(),toolSelections=new Map(),toolMovements=new Map(),additionEditing=new Set();
  const effectsDock=dockBox(panel,{kind:'effects',title:'Efeitos',onClose:close});
  const tools=effectMapTools(map,{onMode:onMapMode});
+ document.addEventListener('atl-confrontations-open',()=>{tools.stop();workspace.hidden=true;});
  const actor=()=>status?.actor,final=()=>['sch_direx','ch_direx'].includes(actor()?.function),cellAuthor=()=>party()?actor()?.function!=='leitor':['adjunto','chefe_celula'].includes(actor()?.function)&&!!actor()?.cell;
  const party=()=>['azul','vermelho'].includes(actor()?.party),partyFinal=()=>actor()?.function==='party_final';
  const proposalEditable=()=>draft?.proposal&&party()&&draft.origin_party===actor().party&&draft.origin_command===actor().command&&draft.status==='rascunho'&&actor().function!=='leitor'&&(partyFinal()||draft.cell===actor().cell);
@@ -43,7 +44,7 @@ export function installEffectsPanel({session,map,onMapMode,onWorkspace=()=>{},on
   document.dispatchEvent(new CustomEvent('atl-effect-edit',{detail:{ids:[...ids],movements,states,focus,reviewing,additionEffect:activeDraft&&draft?.additions?.length?draft.id:null}}));
  }
  function close(){tools.stop();tools.clearPreviews();workspace.hidden=true;trigger.setAttribute('aria-expanded','false');emitEditing();}
- async function open(){document.dispatchEvent(new CustomEvent('atl-layers',{detail:true}));effectsDock.setCollapsed(false);for(const box of toolBoxes.values())box.dock.setCollapsed(true);workspace.hidden=false;trigger.setAttribute('aria-expanded','true');await refresh();}
+ async function open(){document.dispatchEvent(new CustomEvent('atl-effects-open'));document.dispatchEvent(new CustomEvent('atl-layers',{detail:true}));effectsDock.setCollapsed(false);for(const box of toolBoxes.values())box.dock.setCollapsed(true);workspace.hidden=false;trigger.setAttribute('aria-expanded','true');await refresh();}
  function change(){dirty=true;clearTimeout(timer);timer=setTimeout(()=>run(save),650);}
  const payload=e=>Object.fromEntries(['name','trigger','event_gdh','effective_from','description','public_description','operations','additions','employed','categories','recipients'].map(k=>[k,e[k]]));
  async function flush(){while(saving)await new Promise(resolve=>setTimeout(resolve,30));if(dirty){await save();if(dirty)await flush();}}
@@ -103,7 +104,7 @@ export function installEffectsPanel({session,map,onMapMode,onWorkspace=()=>{},on
    detail.append(field('Fundamento / orientação',reason));for(const [label,action]of (draft.proposal_id?[['Negar','negar'],['Aprovar','aprovar']]:[['Negar','negar'],['Devolver','devolver'],['Aprovar','aprovar']])){const b=button(label,event=>decide(action,event.currentTarget));const has=(draft.approvals||[]).length,own=(draft.approvals||[]).some(a=>a.actor.login===session.user.login);b.disabled=action==='aprovar'&&(draft.status!=='em_aprovacao'||own||has>0&&!final()||has===0&&!final()&&draft.cell!==actor().cell||has===0&&actor().function==='ch_direx');if(action!=='aprovar'&&has>=2&&!final())b.disabled=true;if(action==='aprovar'&&own){b.textContent='✓ Aprovado';b.classList.add('is-processed');}actions.append(b);}
   }
   detail.append(actions);
-  if(actor()?.can_divine&&!draft.proposal){
+  if(actor()?.can_divine&&!draft.proposal&&!draft.confrontation_id){
    if(!reason.isConnected)detail.append(field('Fundamento da Mão Divina · obrigatório se houver conflito',reason));
    const divine=el('div',null,'effect-divine-actions');divine.setAttribute('aria-label','Mão Divina');
    const immediate=button('Mão Divina - Efeito Imediato',event=>decide('efetivar_admin',event.currentTarget),'control effect-divine-immediate');
@@ -112,6 +113,7 @@ export function installEffectsPanel({session,map,onMapMode,onWorkspace=()=>{},on
    annul.disabled=['anulado','revertido'].includes(draft.status);
    divine.append(immediate,annul);detail.append(divine);
   }
+  if(draft.confrontation_id)detail.append(el('p','Efeito vinculado a confronto. Revisões e intervenções são feitas na aba Confronto.','effect-warning'));
   if(draft.admin_override&&draft.status==='efetivado')detail.append(el('p','Efetivado imediatamente por Mão Divina.','effect-warning'));
   if(draft.status==='anulado')detail.append(el('p','Efeito anulado por Mão Divina; histórico preservado.','effect-warning'));
   if(draft.history?.length){const history=el('details');history.append(el('summary','Histórico de decisões'));for(const entry of draft.history)history.append(el('p',`${entry.actor.rank} ${entry.actor.name} · ${entry.action} · ${new Date(entry.at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}${entry.reason?' · '+entry.reason:''}`));detail.append(history);}if(!preserveTools)renderTools();detail.scrollTop=scroll;

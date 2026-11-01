@@ -177,6 +177,7 @@ class EffectWorkflow(PartyProposals):
             row=db.execute('SELECT body FROM effect_records WHERE id=?',(identity,)).fetchone()
             if not row: fail('Efeito não encontrado.',404)
             effect=json.loads(row[0]);actor=self.actor(db,user)
+            if effect.get('confrontation_id'): fail('Revise este registro pela aba Confronto.',409)
             if effect.get('proposal'):
                 self.proposal_authorize(actor,effect,editing=True)
             else:
@@ -234,6 +235,7 @@ class EffectWorkflow(PartyProposals):
             row=db.execute('SELECT body FROM effect_records WHERE id=?',(identity,)).fetchone()
             if not row: fail('Efeito não encontrado.',404)
             effect=json.loads(row[0]);actor=self.actor(db,user)
+            if effect.get('confrontation_id'): fail('Decida sobre este registro pela aba Confronto.',409)
             if body.get('action')=='cancelar' and effect.get('author',{}).get('login')==actor['login'] and party_of(actor)==party_of(effect['author']):
                 if body.get('expected_revision')!=effect['revision']: fail('O efeito mudou. Atualize antes de cancelar.',409)
                 if effect['status'] in ('efetivado','agendado','anulado','revertido') or effect.get('effective_at'): fail('Um efeito aplicado ou agendado precisa de decisão da direção; cancelar a lista não anula o mapa.',409)

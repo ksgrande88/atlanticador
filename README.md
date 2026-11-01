@@ -1,3 +1,5 @@
+> Versão 2.0: confrontos com arbitragem humana, pareceres das células e aprovação vinculada aos efeitos. [Uso](docs/CONFRONTO-2.0.md) · [Contrato de dados](docs/CONFRONTO-CONTRATO-DE-DADOS.md). Inclui os ajustes de camadas e importação de `6d7cf8d`.
+
 > Versão 1.2: cache privado de bases, atualização diferencial e navegação com desenho retido. [Detalhes e limites](docs/VERSAO-1.2.md).
 
 # ATLANTICADOR

@@ -156,6 +156,7 @@ class Handler(SimpleHTTPRequestHandler):
                                 raise SituationError('Consulta de partido reservada ao administrador.',403)
                         user={**user,'party':view,'role':'chefe','structure':'EM_Cj_'+view,'section':'Teste TO','title':'Ch Seção','_effects_view_party':view}
                     if path=='/api/control/status':return self.reply(200,self.situation.status(user))
+                    if path=='/api/control/confrontations':return self.reply(200,{'confrontations':self.situation.confrontation_list(user,parse_qs(urlsplit(self.path).query).get('archived',['0'])[0]=='1')})
                     if path=='/api/control/map-exports':return self.reply(200,self.situation.map_exports(user))
                     if path=='/api/control/elements':
                         if self.situation.closed:return self.reply(200,{'elements':self.situation.catalog(user)})
@@ -355,6 +356,11 @@ class Handler(SimpleHTTPRequestHandler):
                 if path=='/api/control/triggers':return self.reply(200,{'id':self.situation.add_trigger(user,data.get('name'))})
                 if path=='/api/control/roles':return self.reply(200,{'roles':self.situation.roles(user,data)})
                 if path=='/api/control/effects':return self.reply(200,self.situation.effect_create(user))
+                if path=='/api/control/confrontations':return self.reply(200,self.situation.confrontation_create(user))
+                confrontation_parts=path.strip('/').split('/')
+                if len(confrontation_parts)==5 and confrontation_parts[:3]==['api','control','confrontations']:
+                    method={'revise':self.situation.confrontation_update,'response':self.situation.confrontation_response,'decision':self.situation.confrontation_decide}.get(confrontation_parts[4])
+                    if method:return self.reply(200,method(user,confrontation_parts[3],data))
                 effect_parts=path.strip('/').split('/')
                 if len(effect_parts)==5 and effect_parts[:3]==['api','control','effects']:
                     if effect_parts[4]=='revise':return self.reply(200,self.situation.effect_update(user,effect_parts[3],data))
