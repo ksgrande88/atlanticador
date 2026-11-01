@@ -234,6 +234,17 @@ class EffectWorkflow(PartyProposals):
             row=db.execute('SELECT body FROM effect_records WHERE id=?',(identity,)).fetchone()
             if not row: fail('Efeito não encontrado.',404)
             effect=json.loads(row[0]);actor=self.actor(db,user)
+            if body.get('action')=='cancelar' and effect.get('author',{}).get('login')==actor['login'] and party_of(actor)==party_of(effect['author']):
+                if body.get('expected_revision')!=effect['revision']: fail('O efeito mudou. Atualize antes de cancelar.',409)
+                if effect['status'] in ('efetivado','agendado','anulado','revertido') or effect.get('effective_at'): fail('Um efeito aplicado ou agendado precisa de decisão da direção; cancelar a lista não anula o mapa.',409)
+                children=[json.loads(r[0]) for r in db.execute('SELECT body FROM effect_records') if json.loads(r[0]).get('proposal_id')==effect['id']]
+                if any(c.get('effective_at') or c['status']=='agendado' for c in children): fail('A proposta já possui alterações aplicadas ou agendadas.',409)
+                for child in children:
+                    child.update(status='negado',archived=True,revision=child['revision']+1,decision_reason='Proposta cancelada pelo autor.')
+                    self.save_effect(db,actor,child,'cancelar_derivado_por_autor')
+                effect.update(status='negado',archived=True,terminal=True,revision=effect['revision']+1,decision_reason='Cancelado pelo autor.')
+                self.save_effect(db,actor,effect,'cancelar_efeito_autor')
+                return self.effect_result(db,effect,actor)
             if effect.get('proposal'): return self.proposal_decide(db,actor,effect,body)
             if effect.get('proposal_id') and body.get('action') in ('devolver','cancelar'): fail('Blocos do partido são aceitos ou negados, sem devolução para edição.',403)
             if body.get('action') not in ('efetivar_admin','anular_admin') or not self.divine_authorized(actor):

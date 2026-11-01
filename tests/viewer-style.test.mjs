@@ -17,3 +17,10 @@ test('calungas do Vermelho usam afiliação conforme o observador, preservando o
  assert.equal(displayStyle({...node,type:'line'}),node.style);
  assert.deepEqual(node,before);
 });
+
+test('referência documental de tropa vermelha mantém afiliação hostil na DIREx',()=>{
+ const style={symbol:'image',image:{type:'png',data:'source'}};
+ const node={type:'point',kmzParty:'direx',kmzPath:'KMZ DIREx / Documentação de Exercício / VERMELHO / Organizações militares',style};
+ assert.equal(displayStyle(node,{party:'direx'}).symbolAffiliation,'vermelho');
+ assert.equal(displayStyle({...node,kmzPath:'KMZ DIREx / Pontos de interesse'},{party:'direx'}),style);
+});

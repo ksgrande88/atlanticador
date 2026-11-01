@@ -78,7 +78,7 @@ export class Renderer {
             const pointTarget=spider?svg('g',{class:'spider-expanded',opacity:1}):group;if(spider)raised.push(pointTarget);
             const imageAsset=s.symbol==='image'&&s.image?this.displayImage(s.image,s.symbolAffiliation):null;
             const naturalWidth=s.sizeMode==='screen'?(s.screenSize??32)*s.size/6000:pixelSize(v.coord,s.size,this.map);
-            const redFrame=imageAsset&&layer.kmzParty==='vermelho'&&this.isCalungaStyle(s)?this.frameBox(imageAsset):null;
+            const redFrame=imageAsset&&(layer.kmzParty==='vermelho'||s.symbolAffiliation==='vermelho')&&this.isCalungaStyle(s)?this.frameBox(imageAsset):null;
             const normalizedWidth=redFrame?standardRedFrame/Math.max(.05,redFrame.right-redFrame.left)*(s.size/6000):naturalWidth;
             const baseWidth=(layer.kml&&!(s.symbol==='image'&&s.image)?Math.min(normalizedWidth,12):normalizedWidth)*featureScale,w=baseWidth*(spider?.scale??1),h=w/(s.symbol==='image'&&s.image?imageAsset.ratio:s.symbol==='circle'?1:72/70);
             const margin=Math.max(w,h)/2+32;if(cullOffscreen&&(w<=0||badge.x < -margin||badge.y < -margin||badge.x > viewport.x+margin||badge.y > viewport.y+margin))continue;
@@ -163,8 +163,8 @@ export class Renderer {
   }
   conditionBadge(parent,layer,x,y,scale=1,w=90,h=50){
     const state=layer.officialState;if(!state||(!state.direxChanged&&!state.revision&&!state.damage&&!conditionLabels(state)))return;
-    const stateText=conditionLabels(state),labels=[];if(state.damage)labels.push([`${Math.max(0,100-state.damage)}%`,y-h*.52]);if(state.direxChanged??state.revision>0)labels.push(['D',y+h*.3]);if(stateText)labels.push([stateText,y+h]);
-    for(const [text,top]of labels){const damage=/^\d+%$/.test(text),director=text==='D';const badge=svg('g',{'data-official-history':layer.officialId,'data-official-id':layer.officialId,tabindex:0,role:'button','aria-label':text,class:'official-condition'}),label=svg('svg',{x,y:top,width:director?h*.42*32/40:w*(damage?.8:Math.max(.6,text.length*.15)),height:h*(damage?.52:.42),viewBox:director?'0 0 32 40':'0 0 100 40',overflow:'visible',preserveAspectRatio:director?'xMinYMid meet':'none'});label.append(svg('text',{x:2,y:31,'font-size':32,'font-weight':damage?800:400,fill:'#ffe144',stroke:'#000','stroke-width':damage?7:4,'paint-order':'stroke','stroke-linejoin':'round','font-family':'Arial, sans-serif',textLength:director?undefined:96,lengthAdjust:director?undefined:'spacingAndGlyphs'},text));badge.append(label);parent.append(badge);}
+    const stateText=conditionLabels(state),labels=[];if(state.damage)labels.push([`${Math.max(0,100-state.damage).toFixed(1).replace('.',',')}%`,y-h*.52]);if(state.direxChanged??state.revision>0)labels.push(['D',y+h*.3]);if(stateText)labels.push([stateText,y+h]);
+    for(const [text,top]of labels){const damage=/^\d+(?:[.,]\d+)?%$/.test(text),director=text==='D';const badge=svg('g',{'data-official-history':layer.officialId,'data-official-id':layer.officialId,tabindex:0,role:'button','aria-label':text,class:'official-condition'}),label=svg('svg',{x,y:top,width:director?h*.42*32/40:w*(damage?.8:Math.max(.6,text.length*.15)),height:h*(damage?.52:.42),viewBox:director?'0 0 32 40':'0 0 100 40',overflow:'visible',preserveAspectRatio:director?'xMinYMid meet':'none'});label.append(svg('text',{x:2,y:31,'font-size':32,'font-weight':damage?800:400,fill:'#ffe144',stroke:'#000','stroke-width':damage?7:4,'paint-order':'stroke','stroke-linejoin':'round','font-family':'Arial, sans-serif',textLength:director?undefined:96,lengthAdjust:director?undefined:'spacingAndGlyphs'},text));badge.append(label);parent.append(badge);}
   }
 
   handle(p,fid,vid,hit,active=false){

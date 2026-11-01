@@ -10,7 +10,8 @@ test('prévia privada de proposta permanece na fonte do partido e preserva a pos
  assert(scene.nodes.filter(n=>n.id.startsWith('draft-')).every(n=>n.kmzParty==='azul'));
  assert.equal(scene.nodes.find(n=>n.id==='draft-effect-p').visible,false);
  assert.deepEqual(scene.features[0].vertices[0].coord,[-43,-22]);
- assert.deepEqual(scene.features[1].vertices[0].coord,[-44,-21]);
+ assert.equal(scene.features.length,1); // movement uses the live official layer, never a duplicate symbol
+
 });
 
 test('rascunhos vazios e metadados não obrigam a reconstruir o mapa',()=>{

@@ -61,3 +61,15 @@ O ensaio isolado `tests/symbol-startup-performance-browser-check.mjs`, com 400 s
 Rascunhos sem alterações geométricas não criam camadas de prévia nem obrigam a reconstruir o mapa. Revisões de texto, categorias e auditoria não invalidam a prévia. A lista de tropas é renovada quando muda a revisão oficial do mapa ou o contexto de partido, em vez de ser baixada novamente a cada revisão de um rascunho. As respostas GET de efeitos e elementos recebem gzip quando negociado pelo navegador. A árvore de camadas indexa os filhos por pai durante o desenho e deixa de percorrer descendentes de cada feição individual.
 
 Em ensaio local com 8.675 feições, criar efeito caiu de aproximadamente 535 para 124 ms. A abertura inicial permaneceu próxima de 3,5 s no ensaio local; esse resultado não reproduz os 13 s relatados no acesso remoto e não comprova a resolução do tempo total de abertura. `REALISTIC_KMZ=caminho node tests/realistic-perf-probe.mjs` executa o diagnóstico sobre cópias isoladas, sem credenciais ou bancos reais.
+
+## Correções após testes de operação — 31 OUT
+
+Calungas, linhas, polígonos e setas têm prévia durante o posicionamento/desenho, que permanece ao concluir o desenho. Adicionar ao efeito apenas registra os dados; a prévia temporária é substituída por uma única representação registrada. Sair do efeito, trocar de partido ou cancelar limpa as prévias temporárias. Os botões manuais de prévia foram retirados.
+
+A seleção não troca a aba, não modifica visibilidade de camadas nem desloca o mapa. Operações sobre tropas usam somente a representação oficial com estado visual temporário, sem clonar a tropa em outra camada; isso elimina marcações de degradação sobrepostas e mantém estados já existentes, sem criar Cfm ao mover. Coordenadas de destino são exibidas com seis casas, mantendo a posição completa internamente. Polígono recebe o nome sugerido Novo polígono.
+
+Degradação e recuperação admitem incrementos de 0,1 ponto percentual até 100,0, com arredondamento a uma casa. Valores não finitos, booleanos e precisão superior a uma casa são recusados. A geração KMZ conserva o valor numérico exato e usa a imagem de capacidade inteira mais próxima para os antigos overlays raster; o navegador mostra o percentual com uma casa decimal.
+
+Qualquer autor pode cancelar seu efeito ainda não aplicado ou agendado pela raiz da lista, preservando a auditoria. Cancelar uma proposta em atendimento encerra seus derivados ainda pendentes; efeitos já aplicados/agendados continuam sujeitos à decisão da direção, sem reversão silenciosa do mapa.
+
+A consulta somente leitura à base do Raspberry identificou representações da 31ª Bda Inf L (Amv) na camada operacional Vermelho, em medidas de manobra e na documentação DIREx/VERMELHO. Não houve exclusão de feições legítimas. A referência documental recebe afiliação hostil na visão DIREx, e camadas ocultas continuam ocultas durante seleção.

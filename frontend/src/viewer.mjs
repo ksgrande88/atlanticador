@@ -102,8 +102,9 @@ function displayScene() {
     const result = node.name.toLocaleLowerCase().includes(query) || match(nodes.get(node.parent));
     matches.set(node.id, result); return result;
   }
+  const previewNodes=new Set();if(liveEdit.additionEffect){const lookup=new Map(scene.nodes.map(n=>[n.id,n]));for(const addition of scene.nodes.filter(n=>n.id.startsWith('draft-effect-'+liveEdit.additionEffect+'-add-'))){let n=addition;while(n&&!previewNodes.has(n.id)){previewNodes.add(n.id);n=lookup.get(n.parent);}}}
   return liveEditingScene({...scene,nodes:scene.nodes.map(node => ({...node,style:displayStyle(node,{party:['direx','tutor'].includes(session.user.party)?'direx':activeParty}),
-    visible:node.visible && sourceVisible(node,activeParty,node.kmzParty||node.branch||branch(node.id))
+    visible:(previewNodes.has(node.id)||node.visible && sourceVisible(node,activeParty,node.kmzParty||node.branch||branch(node.id)))
       && (!query || node.type === 'group' || match(node))}))},liveEdit);
 }
 function exportRows() {
@@ -562,18 +563,11 @@ root.addEventListener('keydown',disperse);
 map.on('click movestart zoomstart rotate resize',closeSpider);
 map.on('move zoom rotate resize',schedule);
 addEventListener('resize',()=>map.invalidateSize());
-const reviewAdditionVisibility=new Map();
 document.addEventListener('atl-effect-edit',event=>{
- const editKey=JSON.stringify({...event.detail,focus:false});if(!event.detail.focus&&editKey===liveEditKey)return;liveEditKey=editKey;
- for(const [id,visible]of reviewAdditionVisibility){const node=scene.nodes.find(n=>n.id===id);if(node)node.visible=visible;}reviewAdditionVisibility.clear();
- liveEdit=event.detail;const ids=new Set(liveEdit.ids);
- for(const node of scene.nodes.filter(n=>n.id.startsWith('draft-effect-')&&n.id.includes('-add-')&&n.type==='point'))node.liveAddition=false;
- if(liveEdit.additionEffect){const prefix='draft-effect-'+liveEdit.additionEffect+'-add-';for(const layer of scene.nodes.filter(n=>n.id.startsWith(prefix))){let node=layer;while(node){if(liveEdit.reviewing&&!reviewAdditionVisibility.has(node.id))reviewAdditionVisibility.set(node.id,node.visible);node.visible=true;node=scene.nodes.find(n=>n.id===node.parent);}}}
-
- for(const layer of scene.nodes.filter(n=>ids.has(n.officialId))){let node=layer;const seen=new Set();while(node&&!seen.has(node.id)){seen.add(node.id);node.visible=true;node=scene.nodes.find(n=>n.id===node.parent);}}
- if(ids.size||liveEdit.additionEffect){activeParty=['azul','vermelho'].includes(session.user.party)?session.user.party:'direx';document.querySelectorAll('[data-party]').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.party===activeParty)));}
- renderTree();schedule();if(event.detail.focus){const view=displayScene(),layers=new Set(view.nodes.filter(n=>ids.has(n.officialId)||(liveEdit.additionEffect&&n.id.startsWith('draft-effect-'+liveEdit.additionEffect+'-add-'))).map(n=>n.id));fitFeatures([...view.features.filter(f=>layers.has(f.layerId)),...scene.features.filter(f=>layers.has(f.layerId))]);}
+ const editKey=JSON.stringify({...event.detail,focus:false});if(editKey===liveEditKey)return;liveEditKey=editKey;
+ liveEdit=event.detail;schedule();
 });
+
 situationUI=installSituationUI({session,map,onPreview:identity=>{activeParty=['azul','vermelho'].includes(session.user.party)?session.user.party:'direx';document.querySelectorAll('[data-party]').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.party===activeParty)));const id='draft-effect-'+identity;for(const key of nodeIdsBelow(scene,id)){const node=scene.nodes.find(n=>n.id===key);if(node)node.visible=true;}let node=scene.nodes.find(n=>n.id===id);while(node){node.visible=true;node=scene.nodes.find(n=>n.id===node.parent);}renderTree();schedule();fitNode(id);},onMapMode:value=>{effectMapMode=value;closeSpider();},onWorkspace:(effects,catalog)=>{const next=effectPreviewSignature(effects);if(next!==effectWorkspaceKey){effectWorkspaceKey=next;effectWorkspace=structuredClone(effects.filter(e=>e.operations?.length||e.additions?.length));assemble();}},refreshSources:poll,focusElement:element=>{
   if(activeParty!=='direx'&&activeParty!==element.source){activeParty=['azul','vermelho'].includes(session.user.party)?session.user.party:'direx';document.querySelectorAll('[data-party]').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.party===activeParty)));}
   const nodes=scene.nodes.filter(n=>n.officialId===element.id);for(const node of nodes){let n=node;const seen=new Set();while(n&&!seen.has(n.id)){seen.add(n.id);n.visible=true;n=scene.nodes.find(p=>p.id===n.parent);}}

@@ -24,17 +24,7 @@ export function appendEffectWorkspace(scene,effects,{party:workspaceParty='direx
    if(type==='area')feature.rings=[vertices];else feature.vertices=vertices;
    if(type==='point'&&item.visual)feature.badges[vertices[0].id]=[...item.visual];scene.features.push(feature);
   }
-  const operations=new Map();for(const op of effect.operations||[]){if(!operations.has(op.element_id))operations.set(op.element_id,[]);operations.get(op.element_id).push(op);}
-  for(const[identity,changes]of operations){
-   const original=originalNodes.find(n=>n.officialId===identity);if(!original)continue;const movement=changes.find(o=>o.action==='mover'),last=changes.at(-1),node=layer(parent+'-target-'+identity,original.name+' · '+label,original.type,structuredClone(original.style));
-   let state={damage:0,condition:'operacional',...(original.officialState||{})};for(const change of changes)applyConditionChange(state,change.action,change.amount);
-   node.officialState=state;
-   for(const source of originals.filter(f=>f.layerId===original.id)){
-    const feature=structuredClone(source),points=feature.rings?feature.rings.flat():feature.vertices;const bounds=points.reduce((b,v)=>[Math.min(b[0],v.coord[0]),Math.min(b[1],v.coord[1]),Math.max(b[2],v.coord[0]),Math.max(b[3],v.coord[1])],[Infinity,Infinity,-Infinity,-Infinity]),anchor=[(bounds[0]+bounds[2])/2,(bounds[1]+bounds[3])/2];
-    const delta=movement?.destination?.length===2?movement.destination.map((v,i)=>v-anchor[i]):[0,0];feature.id=parent+'-'+source.id;feature.layerId=node.id;feature.name='['+label+'] '+source.name;const badges={};
-    for(const vertex of points){const old=vertex.id;vertex.id=parent+'-'+old;vertex.coord=vertex.coord.map((v,i)=>v+delta[i]);if(feature.badges?.[old])badges[vertex.id]=feature.badges[old].map((v,i)=>v+delta[i]);}feature.badges=badges;scene.features.push(feature);
-   }
-  }
+
  }
 }
 

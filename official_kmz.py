@@ -113,7 +113,7 @@ def apply_states(data,states,asset_directory):
             set_data(pm,'atl_public_history',json.dumps(state.get('public_history',[]),ensure_ascii=False))
             if state['condition'] in ('operacional','recuperado','confirmado') and not state['damage']:continue
             label='Destruído' if state['condition']=='destruido' else 'Neutralizado' if state['condition']=='neutralizado' else 'Bloqueado' if state['condition']=='bloqueado' else f"Capacidade {max(0,100-state['damage'])}%"
-            filename='destroyed.png' if state['condition']=='destruido' else 'neutralized.png' if state['condition']=='neutralizado' else 'blocked.png' if state['condition']=='bloqueado' else f"remaining-{max(0,100-state['damage'])}.png"
+            filename='destroyed.png' if state['condition']=='destruido' else 'neutralized.png' if state['condition']=='neutralizado' else 'blocked.png' if state['condition']=='bloqueado' else f"remaining-{round(max(0,100-state['damage']))}.png"
             icon_path='official-status/'+filename;entries[icon_path]=(Path(asset_directory)/filename).read_bytes()
             overlay=tag(parent,'Placemark');tag(overlay,'name',label);set_data(overlay,'atl_status_overlay','1');set_data(overlay,'atl_element',identity)
             style=tag(overlay,'Style');icon=tag(style,'IconStyle');tag(icon,'scale','1.3');tag(tag(icon,'Icon'),'href',icon_path);tag(icon,'hotSpot',x='0.5',y='0.5',xunits='fraction',yunits='fraction');tag(tag(style,'LabelStyle'),'scale','0')

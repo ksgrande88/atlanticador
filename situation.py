@@ -213,13 +213,13 @@ class Situation(EffectWorkflow, StructuredMap):
                 target['anchor']=dest
             elif action=='degradar':
                 delta=effect.get('amount')
-                if type(delta) is not int or not 1<=delta<=100:raise SituationError('Degradação adicional deve ser inteira de 1 a 100%.')
-                target['damage']=min(100,element['damage']+delta)
+                if type(delta) not in (int,float) or not math.isfinite(delta) or not .1<=delta<=100 or round(delta,1)!=delta:raise SituationError('Degradação deve ser de 0,1 a 100,0, com uma casa decimal.')
+                target['damage']=round(min(100,element['damage']+delta),1)
                 if target['condition'] not in ('neutralizado','bloqueado','recuperado'):target['condition']='degradado'
             elif action=='restaurar':
                 amount=effect.get('amount')
-                if type(amount) is not int or not 1<=amount<=100:raise SituationError('Recuperação deve ser inteira de 1 a 100 pontos percentuais.')
-                target['damage']=max(0,element['damage']-amount)
+                if type(amount) not in (int,float) or not math.isfinite(amount) or not .1<=amount<=100 or round(amount,1)!=amount:raise SituationError('Recuperação deve ser de 0,1 a 100,0, com uma casa decimal.')
+                target['damage']=round(max(0,element['damage']-amount),1)
                 if target['condition'] not in ('neutralizado','bloqueado'):target['condition']='recuperado'
             elif action=='confirmar':target.update(condition='confirmado',confirmed=True)
             elif action=='destruir':target.update(condition='destruido')

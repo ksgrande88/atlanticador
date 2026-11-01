@@ -63,3 +63,5 @@ main:has(#layers-panel:not(.is-open)) .effects-workspace{left:62px;max-width:cal
 .effect-row[data-origin=vermelho] .effect-name,.effect-row[data-origin=vermelho] small,.effect-detail[data-origin=vermelho] .proposal-origin{color:#ff8585}
 .proposal-recipient-dialog{width:min(420px,calc(100vw - 24px));max-height:80vh;color:#eef3f9;background:linear-gradient(135deg,#182b4c,#4d3543);border:2px solid #a7b1c1;border-radius:12px;padding:16px}
 .proposal-recipient-dialog::backdrop{background:#0009}.proposal-recipient-options{max-height:50vh;overflow:auto;margin-bottom:12px}.proposal-recipient-options .effect-field,.proposal-blocks .effect-field{flex-direction:row;align-items:center;gap:8px}.proposal-recipient-options .effect-field input,.proposal-blocks .effect-field input{order:-1}.proposal-recipient-dialog button{margin-right:8px}.proposal-origin{font-weight:700}
+
+.effect-placement-calunga{pointer-events:none}.effect-placement-calunga>svg{display:block;width:70px;height:76px}.effect-placement-arrow{pointer-events:none}
