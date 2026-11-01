@@ -63,7 +63,7 @@ class Handler(SimpleHTTPRequestHandler):
     def reply(self, status, payload, headers=None):
         data = json.dumps(payload, ensure_ascii=False).encode()
         map_state = urlsplit(self.path).path == '/api/map-state'
-        compressible = map_state or self.command=='GET' and urlsplit(self.path).path in ('/api/control/effects','/api/control/elements')
+        compressible = urlsplit(self.path).path.startswith(('/api/map-baseline-index/','/api/map-baseline-features/')) or map_state or self.command=='GET' and urlsplit(self.path).path in ('/api/control/effects','/api/control/elements')
         compressed = False
         if compressible and status == 200 and len(data) >= 16384:
             encodings = {}
@@ -110,7 +110,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not session:
                 return self.reply(401, {'error': 'Entre para acessar.'})
             # Parse and authorize the exact same source key used by the handler.
-            for prefix in ('/api/kmz/', '/api/map-baseline/', '/api/icon-manifest/', '/api/icons/'):
+            for prefix in ('/api/kmz/', '/api/map-baseline/', '/api/map-baseline-index/', '/api/map-baseline-features/', '/api/icon-manifest/', '/api/icons/'):
                 if path.startswith(prefix):
                     parts = path[len(prefix):].split('/')
                     expected = 2 if prefix == '/api/icons/' else 1
@@ -129,6 +129,12 @@ class Handler(SimpleHTTPRequestHandler):
                 except SituationError as error:return self.reply(error.status,{'error':str(error)})
             if path == '/api/map-state':
                 try:return self.reply(200,self.situation.map_state(session['user']))
+                except SituationError as error:return self.reply(error.status,{'error':str(error)})
+            if path.startswith(('/api/map-baseline-index/','/api/map-baseline-features/')):
+                if not self.situation.structured_map:return self.reply(404,{'error':'Transporte estruturado não ativado.'})
+                query=parse_qs(urlsplit(self.path).query)
+                identities=query.get('ids',[''])[0].split(',') if path.startswith('/api/map-baseline-features/') else None
+                try:return self.reply(200,self.situation.baseline_index(path.rsplit('/',1)[-1],identities,query.get('version',[None])[0]))
                 except SituationError as error:return self.reply(error.status,{'error':str(error)})
             if path.startswith('/api/map-baseline/'):
                 if not self.situation.structured_map:return self.reply(404,{'error':'Transporte estruturado não ativado.'})

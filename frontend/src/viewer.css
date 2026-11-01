@@ -337,3 +337,6 @@ dialog.situation-dialog.metal::before{inset:0;padding:4px}dialog.situation-dialo
 
 /* Recolher: desenho centrado geometricamente, independente da linha-base da fonte. */
 .dock-heading .dock-collapse{display:flex;align-items:center;justify-content:center;padding:0;line-height:1}.dock-heading .dock-collapse>svg{display:block;width:1em;height:1em;flex:none;pointer-events:none}
+
+/* Overscan is clipped by the map container, not by the retained SVG viewport. */
+#vector-scene,.edit-overlay{overflow:visible}

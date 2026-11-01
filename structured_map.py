@@ -161,6 +161,19 @@ class StructuredMap:
             result.append({'id':source,'baseline_version':baselines[source],'version':version,'updated_at':max(times) if times else frozen_at,'states':states,'additions':additions,'confirmed':confirmed})
         return result
 
+    def baseline_index(self, source, identities=None, expected=None):
+        from situation import SituationError
+        with self.transaction() as db:
+            row=db.execute('SELECT data FROM baselines WHERE source=?',(source,)).fetchone()
+            if not row:raise SituationError('Base oficial indisponível.',409)
+            version=hashlib.sha256(bytes(row[0])).hexdigest()
+            if expected and expected!=version:raise SituationError('A base oficial mudou.',409)
+            table=self._source_templates(db,source)[0]
+            if identities is not None:
+                if len(identities)>128 or any(not isinstance(i,str) or len(i)!=32 or any(c not in '0123456789abcdef' for c in i) for i in identities):raise SituationError('Identidades inválidas.',400)
+                return {'version':version,'templates':[table[i] for i in identities if i in table]}
+            return {'version':version,'hashes':{key:hashlib.sha256(encode(value).encode()).hexdigest() for key,value in table.items()}}
+
     def map_state(self, user):
         from situation import SituationError
         if not self.structured_map:

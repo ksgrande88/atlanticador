@@ -1,22 +1,36 @@
 import {clone,uid,vertex,newLayer,addFeature,toGeoJSON} from './scene.mjs';
 import {validateScene,fromGeoJSON,checkCoord} from './workflow.mjs';
 import {readSymbol} from './assets.mjs';
-import {parseKML} from './kml.mjs';
+import {parseKML,parseKMLAsync} from './kml.mjs';
+import {unpackMap} from './map-unpack.mjs';
 export {parseKML} from './kml.mjs';
 const MAX=20*1024*1024;
 export async function checkedScene(input){
- const temp=clone(input),images=[],validatedImages=new Map();
- for(const n of temp.nodes||[]){if(n.style?.image){images.push([n.id,n.style.image]);n.style.image=null;}}
- const result=validateScene(temp);
- for(const [id,a] of images){if(validatedImages.has(a.data)){result.nodes.find(n=>n.id===id).style.image=await validatedImages.get(a.data);continue;}let file;if(a.type==='svg')file=new File([a.data],'symbol.svg',{type:'image/svg+xml'});else if(a.type==='png'&&/^data:image\/png;base64,/.test(a.data)){const binary=atob(a.data.split(',')[1]);file=new File([Uint8Array.from(binary,c=>c.charCodeAt(0))],'symbol.png',{type:'image/png'});}else throw Error('Imagem incorporada inválida.');validatedImages.set(a.data,readSymbol(file));result.nodes.find(n=>n.id===id).style.image=await validatedImages.get(a.data);}
+ const temp=clone(input),images=[],validated=new Map();
+ for(const n of temp.nodes||[])if(n.style?.image){images.push([n.id,n.style.image]);n.style.image=null;}
+ const result=validateScene(temp),lookup=new Map(result.nodes.map(n=>[n.id,n]));let processed=0;
+ async function asset(a){
+  if(!a||typeof a.data!=='string'||a.data.length>3*1024*1024)throw Error('Imagem incorporada inválida.');
+  const key=a.type+'|'+a.data;let value=validated.get(key);
+  if(!value){let file;
+   if(a.type==='svg')file=new File([a.data],'symbol.svg',{type:'image/svg+xml'});
+   else if(a.type==='png'&&/^data:image\/png;base64,/.test(a.data)){const binary=atob(a.data.split(',')[1]);file=new File([Uint8Array.from(binary,c=>c.charCodeAt(0))],'symbol.png',{type:'image/png'});}
+   else throw Error('Imagem incorporada inválida.');
+   value=readSymbol(file);validated.set(key,value);
+  }
+  const checked=await value;
+  if(a.hostile){if(a.hostile.hostile)throw Error('Variante de símbolo inválida.');return {...checked,hostile:await asset(a.hostile)};}
+  return checked;
+ }
+ for(const [id,image] of images){if(processed++%24===0)await new Promise(resolve=>setTimeout(resolve,0));lookup.get(id).style.image=await asset(image);}
  return result;
 }
-export async function readMapFile(file){
+export async function readMapFile(file,{background=false}={}){
  if(file.size>MAX)throw Error('Limite de importação: 20 MB.');let text,warnings=[],resources={},kmlPath='';
  if(/\.kmz$/i.test(file.name)){
-  let total=0;const files=fflate.unzipSync(new Uint8Array(await file.arrayBuffer()),{filter:entry=>{total+=entry.originalSize;if(total>MAX||entry.originalSize>MAX)throw Error('KMZ descompactado excede 20 MB.');return /\.(kml|png|svg)$/i.test(entry.name);}}),paths=Object.keys(files);const path=paths.find(p=>/(^|\/)doc.kml$/i.test(p))||paths.find(p=>/\.kml$/i.test(p));if(!path)throw Error('KMZ sem KML.');text=fflate.strFromU8(files[path]);resources=files;kmlPath=path;
+  let total=0;const files=(background&&await unpackMap(file))||fflate.unzipSync(new Uint8Array(await file.arrayBuffer()),{filter:entry=>{total+=entry.originalSize;if(total>MAX||entry.originalSize>MAX)throw Error('KMZ descompactado excede 20 MB.');return /\.(kml|png|svg)$/i.test(entry.name);}}),paths=Object.keys(files);const path=paths.find(p=>/(^|\/)doc.kml$/i.test(p))||paths.find(p=>/\.kml$/i.test(p));if(!path)throw Error('KMZ sem KML.');text=fflate.strFromU8(files[path]);resources=files;kmlPath=path;
  }else text=await file.text();
- if(/\.kml$|\.kmz$/i.test(file.name)||text.trim().startsWith('<')){const scene=parseKML(text,file.name,warnings),iconCache=new Map();for(const n of scene.nodes.filter(n=>n.style?.iconHref)){const href=n.style.iconHref;const path=resolveArchivePath(kmlPath,href);if(path&&resources[path]){try{if(!iconCache.has(path))iconCache.set(path,readSymbol(new File([resources[path]],path,{type:/\.svg$/i.test(path)?'image/svg+xml':'image/png'})));n.style.image=await iconCache.get(path);n.style.symbol='image';}catch{warnings.push('Ícone não compatível: '+href);}}else if(/^data:image\/png;base64,[A-Za-z0-9+/=\s]+$/i.test(href)){try{if(!iconCache.has(href)){const binary=atob(href.split(',')[1]);iconCache.set(href,readSymbol(new File([Uint8Array.from(binary,c=>c.charCodeAt(0))],'embedded.png',{type:'image/png'})));}n.style.image=await iconCache.get(href);n.style.symbol='image';}catch{warnings.push('PNG incorporado inválido.');}}else warnings.push('Ícone externo ou ausente não carregado: '+href.slice(0,180));}const checked=await checkedScene(scene);for(const node of checked.nodes){if(!node.style?.image||!node.style.hostileIconHref)continue;const path=resolveArchivePath(kmlPath,node.style.hostileIconHref);if(path&&resources[path])node.style.image={...node.style.image,hostile:await readSymbol(new File([resources[path]],path,{type:'image/svg+xml'}))};}return {scene:checked,warnings:[...new Set(warnings)]};}
+ if(/\.kml$|\.kmz$/i.test(file.name)||text.trim().startsWith('<')){const scene=background?await parseKMLAsync(text,file.name,warnings):parseKML(text,file.name,warnings),iconCache=new Map();for(const n of scene.nodes.filter(n=>n.style?.iconHref)){const href=n.style.iconHref;const path=resolveArchivePath(kmlPath,href);if(path&&resources[path]){try{if(!iconCache.has(path))iconCache.set(path,readSymbol(new File([resources[path]],path,{type:/\.svg$/i.test(path)?'image/svg+xml':'image/png'})));n.style.image=await iconCache.get(path);n.style.symbol='image';}catch{warnings.push('Ícone não compatível: '+href);}}else if(/^data:image\/png;base64,[A-Za-z0-9+/=\s]+$/i.test(href)){try{if(!iconCache.has(href)){const binary=atob(href.split(',')[1]);iconCache.set(href,readSymbol(new File([Uint8Array.from(binary,c=>c.charCodeAt(0))],'embedded.png',{type:'image/png'})));}n.style.image=await iconCache.get(href);n.style.symbol='image';}catch{warnings.push('PNG incorporado inválido.');}}else warnings.push('Ícone externo ou ausente não carregado: '+href.slice(0,180));}const checked=await checkedScene(scene);for(const node of checked.nodes){if(!node.style?.image||!node.style.hostileIconHref)continue;const path=resolveArchivePath(kmlPath,node.style.hostileIconHref);if(path&&resources[path])node.style.image={...node.style.image,hostile:await readSymbol(new File([resources[path]],path,{type:'image/svg+xml'}))};}return {scene:checked,warnings:[...new Set(warnings)]};}
  const json=JSON.parse(text);
  if(json.format==='atlanticador-draft'){if(json.version!==1)throw Error('Versão de rascunho desconhecida.');return {scene:await checkedScene(json.scene),base:await checkedScene(json.base),metadata:{perspective:json.perspective,divine:json.divine,justification:json.justification},warnings:['Rascunho importado como grupo independente; não restaura nem publica a situação original.']};}
  return {scene:await checkedScene(fromGeoJSON(json,file.name)),warnings};

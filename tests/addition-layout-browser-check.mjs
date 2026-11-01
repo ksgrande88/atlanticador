@@ -18,7 +18,7 @@ try{
   if(process.env.ADDITION_LAYOUT_EXPECT_BUG!=='1'){assert(result.buttonBottom<=result.visibleBottom+1);assert(result.clickable);assert(result.calungaClickable);assert(result.footerBottom<=height);}
  }
  if(process.env.ADDITION_LAYOUT_EXPECT_BUG!=='1'){
-  await box.getByText('Nova camada · nome',{exact:true}).locator('..').locator('input').fill('Camada ficticia de verificacao');await box.getByRole('button',{name:'Adicionar camada ao efeito',exact:true}).click();const effects=(await(await page.request.get(ready.url+'/api/control/effects')).json()).effects;assert(effects.some(e=>e.additions.some(a=>a.kind==='layer'&&a.name==='Camada ficticia de verificacao')));console.log('PASS bottom action clickable and layer saved');
+  await box.getByText('Nova camada · nome',{exact:true}).locator('..').locator('input').fill('Camada ficticia de verificacao');await box.getByRole('button',{name:'Adicionar camada ao efeito',exact:true}).click();let effects=[];for(let i=0;i<40;i++){effects=(await(await page.request.get(ready.url+'/api/control/effects')).json()).effects;if(effects.some(e=>e.additions.some(a=>a.kind==='layer'&&a.name==='Camada ficticia de verificacao')))break;await page.waitForTimeout(75);}assert(effects.some(e=>e.additions.some(a=>a.kind==='layer'&&a.name==='Camada ficticia de verificacao')));console.log('PASS bottom action clickable and layer saved');
  }
  writeFileSync(process.env.ADDITION_LAYOUT_EXPECT_BUG==='1'?'output/integration/addition-layout-before.json':'output/integration/addition-layout.json',JSON.stringify({expectedBug:process.env.ADDITION_LAYOUT_EXPECT_BUG==='1',report},null,2));
 }finally{await browser?.close();assert.equal(await stopped,0);}

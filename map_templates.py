@@ -46,6 +46,7 @@ def templates(data):
             return {'type': 'png', 'data': '/api/map-symbol/'+identity, 'ratio': 1, 'monochrome': False}
         return None
 
+    parents={child:parent for parent in root.iter() for child in parent}
     result = {}
     for pm in root.iter(K+'Placemark'):
         meta = read_data(pm)
@@ -110,6 +111,11 @@ def templates(data):
             parts.append({'kind': kind, 'geometry': geometry, 'style': style})
         if parts:
             item = {'id': identity, 'name': pm.findtext(K+'name', 'Feição'), 'anchor': anchor(coordinate_lists(pm)), 'parts': parts}
+            path=[];parent=parents.get(pm)
+            while parent is not None:
+                if parent.tag in (K+'Document',K+'Folder'):path.append(parent.findtext(K+'name','Camada'))
+                parent=parents.get(parent)
+            item['path']=list(reversed(path))
             if meta.get('atl_visual'):
                 item['visual'] = list(map(float, meta['atl_visual'].split(',')))
             result[identity] = item

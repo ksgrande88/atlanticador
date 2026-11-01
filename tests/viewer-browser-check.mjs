@@ -11,7 +11,7 @@ const server=startEditorServer(port,directory=>{
  writeFileSync(join(directory,'sources.json'),JSON.stringify({sources:[{id:'azul',name:'Azul'},{id:'vermelho',name:'Vermelho'}]}));
  for(const [id,offset] of [['azul',0],['vermelho',.2]]){
   const kml=`<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${id}</name><Style id="symbol"><IconStyle><color>ffcc7744</color><Icon><href>symbol.svg</href></Icon></IconStyle></Style><Placemark><name>Ponto ${id}</name><styleUrl>#symbol</styleUrl><Point><coordinates>${-43-offset},-22,0</coordinates></Point></Placemark></Document></kml>`;
-  const data=zip.zipSync({'doc.kml':zip.strToU8(kml),'symbol.svg':zip.strToU8('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect x="1" y="1" width="38" height="38" fill="#4477cc"/></svg>')}),version=createHash('sha256').update(data).digest('hex');
+  const data=zip.zipSync({'doc.kml':zip.strToU8(kml),'symbol.svg':zip.strToU8('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect x="1" y="8" width="38" height="24" fill="#80cfff" stroke="#000"/><path d="M1 8L39 32M1 32L39 8" stroke="#000"/></svg>')}),version=createHash('sha256').update(data).digest('hex');
   writeFileSync(join(cache,`${id}-${version}.kmz`),data);
   writeFileSync(join(cache,id+'.json'),JSON.stringify({id,version,status:'ok',count:1,updated_at:'2026-10-27T17:35:00Z',checked_at:'2026-10-27T17:35:00Z',time_kind:'source'}));
  }

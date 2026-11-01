@@ -3,7 +3,7 @@ export function applyOfficialState(baseline,states){
   const status=new Map(),bounds=new Map();
   const layers=new Map(baseline.nodes.map(node=>[node.id,node]));
   for(const state of states){
-    if(status.has(state.id)||!Array.isArray(state.anchor)||state.anchor.length!==2||!state.anchor.every(Number.isFinite)||Math.abs(state.anchor[0])>180||Math.abs(state.anchor[1])>90||!Number.isInteger(state.revision)||state.revision<0||!Number.isInteger(state.damage)||state.damage<0||state.damage>100||!['operacional','degradado','recuperado','confirmado','neutralizado','bloqueado','destruido'].includes(state.condition))throw Error('Estado oficial invÃ¡lido.');
+    if(status.has(state.id)||!Array.isArray(state.anchor)||state.anchor.length!==2||!state.anchor.every(Number.isFinite)||Math.abs(state.anchor[0])>180||Math.abs(state.anchor[1])>90||!Number.isInteger(state.revision)||state.revision<0||!Number.isFinite(state.damage)||state.damage<0||state.damage>100||!['operacional','degradado','recuperado','confirmado','neutralizado','bloqueado','destruido'].includes(state.condition))throw Error('Estado oficial invÃ¡lido.');
     status.set(state.id,state);
   }
   for(const feature of baseline.features){const id=layers.get(feature.layerId)?.officialId;if(!id)continue;const box=bounds.get(id)||[Infinity,Infinity,-Infinity,-Infinity];for(const vertex of feature.rings?feature.rings.flat():feature.vertices){const [x,y]=vertex.coord;box[0]=Math.min(box[0],x);box[1]=Math.min(box[1],y);box[2]=Math.max(box[2],x);box[3]=Math.max(box[3],y);}bounds.set(id,box);}

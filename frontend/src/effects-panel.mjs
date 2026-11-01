@@ -35,11 +35,12 @@ export function installEffectsPanel({session,map,onMapMode,onWorkspace=()=>{},on
  async function run(action){message.textContent='';message.classList.remove('is-error');try{await action();}catch(e){error(e);}}
  function emitEditing(focus=false){
   const reviewing=!!draft&&!editable()&&!workspace.hidden&&['em_aprovacao','agendado','conflito'].includes(draft.status)&&(['chefe_celula','sch_direx','ch_direx','party_chief','party_final'].includes(actor()?.function)||actor()?.admin_demo);
-  const ids=new Set();if(!workspace.hidden&&editable())for(const [key,values]of toolSelections)if(key.startsWith(draft.id+'/'))for(const id of values)ids.add(id);
-  if(draft&&!workspace.hidden)for(const operation of draft.operations||[])ids.add(operation.element_id);
+  const activeDraft=draft&&!workspace.hidden&&!['efetivado','negado','cancelado','arquivado'].includes(draft.status);
+  const ids=new Set();if(activeDraft&&editable())for(const [key,values]of toolSelections)if(key.startsWith(draft.id+'/'))for(const id of values)ids.add(id);
+  if(activeDraft)for(const operation of draft.operations||[])ids.add(operation.element_id);
   const movements=reviewing?(draft.operations||[]).filter(op=>op.action==='mover').map(op=>({element_id:op.element_id,destination:op.destination})):!workspace.hidden&&editable()?[...(toolMovements.get(draft.id+'/movement')||new Map()).entries()].filter(([id])=>ids.has(id)).map(([element_id,destination])=>({element_id,destination})):[];
   const states=[];for(const id of ids){const target=catalog.find(e=>e.id===id);if(!target)continue;const state={damage:target.damage,condition:target.condition,conditions:target.conditions||[],confirmed:!!target.confirmed};for(const op of draft.operations||[]){if(op.element_id!==id)continue;if(reviewing&&op.result){Object.assign(state,op.result);continue;}applyConditionChange(state,op.action,op.amount);} states.push({id,...state});}
-  document.dispatchEvent(new CustomEvent('atl-effect-edit',{detail:{ids:[...ids],movements,states,focus,reviewing,additionEffect:!workspace.hidden&&draft?.additions?.length?draft.id:null}}));
+  document.dispatchEvent(new CustomEvent('atl-effect-edit',{detail:{ids:[...ids],movements,states,focus,reviewing,additionEffect:activeDraft&&draft?.additions?.length?draft.id:null}}));
  }
  function close(){tools.stop();tools.clearPreviews();workspace.hidden=true;trigger.setAttribute('aria-expanded','false');emitEditing();}
  async function open(){document.dispatchEvent(new CustomEvent('atl-layers',{detail:true}));effectsDock.setCollapsed(false);for(const box of toolBoxes.values())box.dock.setCollapsed(true);workspace.hidden=false;trigger.setAttribute('aria-expanded','true');await refresh();}

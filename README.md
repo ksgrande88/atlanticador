@@ -1,3 +1,5 @@
+> Versão 1.2: cache privado de bases, atualização diferencial e navegação com desenho retido. [Detalhes e limites](docs/VERSAO-1.2.md).
+
 # ATLANTICADOR
 
 **Sistema de apoio à representação e ao controle da situação operacional em exercícios simulados.**

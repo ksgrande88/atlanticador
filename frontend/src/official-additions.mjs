@@ -25,7 +25,7 @@ function additionTemplate(item){
   }
   return {id:item.id,name:item.name,anchor:[(Math.min(...xs)+Math.max(...xs))/2,(Math.min(...ys)+Math.max(...ys))/2],visual:item.visual,parts:[{kind:type,geometry:type==='point'?[points]:[points],style}]};
 }
-function appendTemplate(scene,template,state,{parent,prefix,source,confirmed=false}){
+export function appendTemplate(scene,template,state,{parent,prefix,source,confirmed=false}){
   if(!template.parts?.length)throw Error('Feição oficial sem geometria.');
   const own={version:2,nodes:[],features:[]};
   template.parts.forEach((part,index)=>{

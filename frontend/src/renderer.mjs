@@ -1,3 +1,4 @@
+import {simplifyScreen,intersectsViewport} from './render-geometry.mjs';
 import {friendlyFrame,hostileFrame,friendlySymbol} from './hostile-symbol.mjs';
 import {conditionLabels} from './unit-conditions.mjs';
 import {hostileSymbol} from './hostile-symbol.mjs';
@@ -16,7 +17,7 @@ export function svg(tag, attrs={}, text) {
 }
 export function pixelSize(coord, metres, map) {return Math.max(3,Math.min(4096,metres/(40075016.686*Math.cos(coord[1]*Math.PI/180)/(256*2**map.getZoom()))));}
 export class Renderer {
-  constructor(map,root,overlay,{onAssetReady=()=>{}}={}){this.map=map;this.root=root;this.overlay=overlay;this.bounds=new Map();this.assetCache=new WeakMap();this.hostileCache=new WeakMap();this.friendlyCache=new WeakMap();this.frameCache=new WeakMap();this.calungaCache=new WeakMap();this.onAssetReady=onAssetReady;}
+  constructor(map,root,overlay,{onAssetReady=()=>{}}={}){this.map=map;this.root=root;this.overlay=overlay;this.bounds=new Map();this.assetCache=new WeakMap();this.hostileCache=new WeakMap();this.friendlyCache=new WeakMap();this.frameCache=new WeakMap();this.calungaCache=new WeakMap();this.onAssetReady=onAssetReady;this.geometryCache=new WeakMap();this.layerCache=new Map();}
   imageURL(asset,color){let cache=this.assetCache.get(asset);if(!cache||cache.color!==color){cache={color,url:asset.type==='svg'?svgURL(asset,color):asset.data};this.assetCache.set(asset,cache);}return cache.url;}
   displayImage(asset, affiliation) {
     if(!affiliation)return asset;
@@ -51,20 +52,28 @@ export class Renderer {
   }
   project=c=>{const p=this.map.latLngToContainerPoint([c[1],c[0]]);return {x:p.x,y:p.y};};
   unproject=p=>{const c=this.map.containerPointToLatLng([p.x,p.y]);return [c.lng,c.lat];};
-  render(scene,{observer,selection,editId,vertexMode,filter='',activeVertex,preview=[],cullOffscreen=false,featureScale=1,featureOpacity=1,editingIds=new Set(),spiderPositions=new Map()}){
-    this.bounds.clear();this.root.replaceChildren();this.overlay.replaceChildren();
+  render(scene,{observer,selection,editId,vertexMode,filter='',activeVertex,preview=[],cullOffscreen=false,featureScale=1,featureOpacity=1,editingIds=new Set(),spiderPositions=new Map(),overscan=256,assetRevision=0}){
+    this.bounds.clear();this.overlay.replaceChildren();const painted=[];
     const blueWidths=[];
     let sampled=0;for(const node of scene.nodes){if(node.kmzParty!=='azul'||node.type!=='point'||node.style?.symbol!=='image')continue;if(sampled++>=12)break;if(!this.isCalungaStyle(node.style))continue;const frame=this.frameBox(node.style.image);if(frame)blueWidths.push((node.style.screenSize??44.8)*(frame.right-frame.left));}
     blueWidths.sort((a,b)=>a-b);const standardRedFrame=blueWidths.length?blueWidths[Math.floor(blueWidths.length/2)]:44.8*.68;
 
-    const defs=svg('defs');this.root.append(defs);const viewport=this.map.getSize(),raised=[];
-    const layers=orderedLayers(scene).filter(n=>visibleNode(scene,n));
+    const defs=svg('defs');painted.push(defs);const viewport=this.map.getSize(),raised=[];
+    const lookup=new Map(scene.nodes.map(n=>[n.id,n])),byParent=new Map(),visibility=new Map();
+    for(const node of scene.nodes){const list=byParent.get(node.parent)||[];list.push(node);byParent.set(node.parent,list);}
+    const visible=node=>{if(visibility.has(node.id))return visibility.get(node.id);const value=!!node.visible&&(!node.parent||!!lookup.get(node.parent)&&visible(lookup.get(node.parent)));visibility.set(node.id,value);return value;};
+    const walk=parent=>(byParent.get(parent)||[]).flatMap(n=>n.type==='group'?walk(n.id):visible(n)?[n]:[]);
+    const layers=walk(null);
     const featuresByLayer=new Map();for(const f of scene.features){if(!featuresByLayer.has(f.layerId))featuresByLayer.set(f.layerId,[]);featuresByLayer.get(f.layerId).push(f);}
     for(const layer of paintLayers(layers)) {
       const base=layer.source?presentation(layer.source,observer):null;
       const s={...layer.style,...(base&&!layer.style.custom?{color:base.color,fill:base.fill}: {})};
-      const group=svg('g',{'data-layer':layer.id,opacity:layer.type==='point'||editingIds.has(layer.officialId)?1:featureOpacity});this.root.append(group);
-      for(const f of featuresByLayer.get(layer.id)||[]) {
+      const features=featuresByLayer.get(layer.id)||[],cacheable=!selection.size&&!editId&&!preview.length&&!spiderPositions.size&&!(base?.estimated&&layer.type==='area');
+      const {image,...styleKey}=s,center=this.map.getCenter?.()||{lat:0,lng:0},signature=JSON.stringify([styleKey,layer.name,layer.officialState,layer.publicHistory,center.lat,center.lng,this.map.getZoom?.()??0,this.map.getBearing(),viewport.x,viewport.y,featureScale,featureOpacity,filter,assetRevision,standardRedFrame,editingIds.has(layer.officialId)]);
+      const cached=this.layerCache.get(layer.id);
+      if(cacheable&&cached?.signature===signature&&cached.image===image&&cached.features.length===features.length&&features.every((f,i)=>f===cached.features[i])){painted.push(cached.group);for(const [id,points]of cached.bounds)this.bounds.set(id,points);continue;}
+      const group=svg('g',{'data-layer':layer.id,opacity:layer.type==='point'||editingIds.has(layer.officialId)?1:featureOpacity});painted.push(group);
+      for(const f of features) {
         if(filter&&!`${f.name} ${layer.name}`.toLocaleLowerCase().includes(filter.toLocaleLowerCase()))continue;
         const selected=selection.get(f.id),points=[];
         const common={'data-fid':f.id,'data-official-id':layer.officialId,'data-hit':'feature',tabindex:0,role:'button','aria-label':f.name};
@@ -73,7 +82,7 @@ export class Renderer {
           for(const v of f.vertices) {
             const anchor=this.project(v.coord),naturalBadge=this.project(f.badges[v.id]||v.coord),pointKey=f.id+'/'+v.id,spider=spiderPositions.get(pointKey),badge=spider||naturalBadge;
             // Cull before decoding/converting assets: offscreen troops need no image work.
-            const preliminaryMargin=Math.max(256,(s.screenSize??32)*(s.size??6000)/6000*featureScale*4);
+            const preliminaryMargin=Math.max(overscan,(s.screenSize??32)*(s.size??6000)/6000*featureScale*4);
             if(cullOffscreen&&(badge.x < -preliminaryMargin||badge.y < -preliminaryMargin||badge.x > viewport.x+preliminaryMargin||badge.y > viewport.y+preliminaryMargin))continue;
             const pointTarget=spider?svg('g',{class:'spider-expanded',opacity:1}):group;if(spider)raised.push(pointTarget);
             const imageAsset=s.symbol==='image'&&s.image?this.displayImage(s.image,s.symbolAffiliation):null;
@@ -81,7 +90,7 @@ export class Renderer {
             const redFrame=imageAsset&&(layer.kmzParty==='vermelho'||s.symbolAffiliation==='vermelho')&&this.isCalungaStyle(s)?this.frameBox(imageAsset):null;
             const normalizedWidth=redFrame?standardRedFrame/Math.max(.05,redFrame.right-redFrame.left)*(s.size/6000):naturalWidth;
             const baseWidth=(layer.kml&&!(s.symbol==='image'&&s.image)?Math.min(normalizedWidth,12):normalizedWidth)*featureScale,w=baseWidth*(spider?.scale??1),h=w/(s.symbol==='image'&&s.image?imageAsset.ratio:s.symbol==='circle'?1:72/70);
-            const margin=Math.max(w,h)/2+32;if(cullOffscreen&&(w<=0||badge.x < -margin||badge.y < -margin||badge.x > viewport.x+margin||badge.y > viewport.y+margin))continue;
+            const margin=Math.max(w,h)/2+32+overscan;if(cullOffscreen&&(w<=0||badge.x < -margin||badge.y < -margin||badge.x > viewport.x+margin||badge.y > viewport.y+margin))continue;
             if(spider&&s.symbol!=='calunga'){
               const d=`M${anchor.x},${anchor.y}L${badge.x},${badge.y}`;
               pointTarget.append(svg('path',{d,class:'spider-leg-halo',stroke:'#fff','stroke-width':3,opacity:.85,fill:'none','pointer-events':'none'}),svg('path',{d,class:'spider-leg',stroke:'#24394d','stroke-width':1.25,fill:'none','pointer-events':'none'}),svg('circle',{cx:anchor.x,cy:anchor.y,r:2.5,fill:'#e3bc7e',stroke:'#24394d','stroke-width':1,'pointer-events':'none'}));
@@ -114,14 +123,20 @@ export class Renderer {
             if(editId===f.id&&vertexMode==='move')this.handle(anchor,f.id,v.id,'vertex');
           }
         } else {
-          const rings=f.rings||[f.vertices],screen=rings.map(r=>r.map(v=>this.project(v.coord)));
+          const rings=f.rings||[f.vertices];let geo=this.geometryCache.get(f);
+          if(!geo){const box=[Infinity,Infinity,-Infinity,-Infinity];for(const ring of rings)for(const v of ring){box[0]=Math.min(box[0],v.coord[0]);box[1]=Math.min(box[1],v.coord[1]);box[2]=Math.max(box[2],v.coord[0]);box[3]=Math.max(box[3],v.coord[1]);}geo={box};this.geometryCache.set(f,geo);}
+          const [left,bottom,right,top]=geo.box,corners=[[left,bottom],[right,bottom],[left,top],[right,top]].map(c=>this.project(c));
+          const box=[Math.min(...corners.map(p=>p.x)),Math.min(...corners.map(p=>p.y)),Math.max(...corners.map(p=>p.x)),Math.max(...corners.map(p=>p.y))];
+          if(cullOffscreen&&!intersectsViewport(box,viewport,overscan+32))continue;
+          const screen=rings.map(r=>r.map(v=>this.project(v.coord))),tolerance=editId===f.id||selected||f.twist?0:this.map.getZoom()<9?1.25:this.map.getZoom()<12?.65:.25;
+          const display=screen.map(r=>simplifyScreen(r,tolerance,layer.type==='area'));
           points.push(...screen.flat());
           let fill=layer.type==='area'&&s.fillEnabled!==false?s.fill:'none';
           if(base?.estimated&&layer.type==='area'&&s.fillEnabled!==false){
             const pid='hatch-'+f.id,pattern=svg('pattern',{id:pid,width:9,height:9,patternUnits:'userSpaceOnUse'});
             pattern.append(svg('rect',{width:9,height:9,fill:'#f4f4f0'}),svg('path',{d:'M-2 2L7 11M7-2L11 2',stroke:s.color,'stroke-width':2}));defs.append(pattern);fill=`url(#${pid})`;
           }
-          const path=svg('path',{d:screen.map(p=>pathD(p,s.smooth,layer.type==='area')).join(' '),fill,'fill-opacity':s.fillOpacity,'fill-rule':'evenodd',stroke:s.outline===false?'none':s.color,'stroke-opacity':s.opacity,'stroke-width':s.width,'stroke-dasharray':s.dash,'stroke-linejoin':'round','stroke-linecap':'round',...common});path.append(title());group.append(path);
+          const path=svg('path',{d:display.map(p=>pathD(p,s.smooth,layer.type==='area')).join(' '),fill,'fill-opacity':s.fillOpacity,'fill-rule':'evenodd',stroke:s.outline===false?'none':s.color,'stroke-opacity':s.opacity,'stroke-width':s.width,'stroke-dasharray':s.dash,'stroke-linejoin':'round','stroke-linecap':'round',...common});path.append(title());group.append(path);
           // Wide transparent hit path without changing the visible style.
           if(layer.type==='line')group.append(svg('path',{d:path.getAttribute('d'),fill:'none',stroke:'transparent','stroke-width':Math.max(14,s.width+8),...common}));
           if(layer.type==='line'){
@@ -141,8 +156,11 @@ export class Renderer {
         }
         if(!cullOffscreen||points.length)this.bounds.set(f.id,points);
       }
+      if(cacheable)this.layerCache.set(layer.id,{signature,image,features,group,bounds:features.filter(f=>this.bounds.has(f.id)).map(f=>[f.id,this.bounds.get(f.id)])});else this.layerCache.delete(layer.id);
     }
-    this.root.append(...raised);
+    const wanted=new Set([...painted,...raised]);for(const child of [...this.root.childNodes])if(!wanted.has(child))child.remove();
+    let previous=null;for(const child of wanted){const next=previous?previous.nextSibling:this.root.firstChild;if(next!==child)this.root.insertBefore(child,next);previous=child;}
+    const layerIds=new Set(layers.map(layer=>layer.id));for(const key of this.layerCache.keys())if(!layerIds.has(key))this.layerCache.delete(key);
     if(selection.size){
       let points=[];
       for(const [id,sel] of selection){

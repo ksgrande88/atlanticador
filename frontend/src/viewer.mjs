@@ -1,3 +1,6 @@
+import {installPanTransition} from './pan-transition.mjs';
+import {createMapCache} from './map-cache.mjs';
+import {patchBaseline} from './baseline-patch.mjs';
 import {cloneSceneNodes} from './scene-asset-cache.mjs';
 import {appendOfficialDetails} from './official-additions.mjs';
 import {applyOfficialState} from './official-scene.mjs';
@@ -18,7 +21,7 @@ import {displayStyle} from './viewer-style.mjs';
 import {Renderer, svg} from './renderer.mjs';
 import {LayerTree, moveLayers, setLayerVisibility, ungroupLayers} from './layer-tree.mjs';
 import {groupNodes, stepNode, children, nodeIdsBelow, verticesOf, visibleNode, safeName} from './scene.mjs';
-import {readMapFile} from './exchange.mjs';
+import {readMapFile,checkedScene} from './exchange.mjs';
 import {latLonToUtm, isUtmLatitudeSupported} from './utm.mjs';
 import {drawUtmGrid, drawGeographicGrid} from './map-grids.mjs';
 import {icon} from './viewer-icons.mjs';
@@ -38,6 +41,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) upda
 const sessionResponse = await fetch('/api/session');
 if (!sessionResponse.ok) { location.replace('/'); throw Error('Sessão encerrada'); }
 const session = await sessionResponse.json();
+const mapCache=createMapCache(session.user);
 const allowedSources = new Set(session.user.allowed_sources || []);
 $('user-name').textContent = `${session.user.rank} ${session.user.name}`;
 $('user-role').textContent = session.user.party === 'tutor' ? 'Tutor · acesso geral' : 'DIREx · acesso geral';
@@ -46,7 +50,7 @@ $('logout').onclick = async () => {
   try {
     const response = await fetch('/api/logout', {method:'POST', headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrf}, body:'{}'});
     if (!response.ok) throw Error('Não foi possível encerrar a sessão.');
-    location.replace('/');
+    await mapCache.clear();location.replace('/');
   } catch (error) { notify(error.message); }
 };
 // Restored pages must revalidate the session, including browser back/forward cache.
@@ -60,14 +64,15 @@ const gridLabels=svg('svg',{class:'map-grid-labels','aria-hidden':'true'});
 const root = svg('svg', {id:'vector-scene', class:'vector-scene', 'aria-label':'Feições dos KMZ'});
 const overlay = svg('svg', {class:'vector-scene edit-overlay', 'aria-hidden':'true'});
 map.getContainer().append(grid, root, overlay, gridLabels);
-const renderer = new Renderer(map, root, overlay,{onAssetReady:schedule});
+let assetRevision=0,renderedKey='',renderedView=null,displayCache=null;
+const renderer = new Renderer(map, root, overlay,{onAssetReady:()=>{assetRevision++;schedule();}});
 let scene = {version:2,nodes:[],features:[]}, activeParty = ['azul','vermelho'].includes(session.user.party)?session.user.party:'direx', selected = new Set(), tree;
-const structuredBaselines = new Map();
+const structuredBaselines = new Map(),baselineJobs=new Map();
 let sources = new Map(), remoteStatus = [], sourceErrors = new Map(), expanded = new Map();
 let frame, baseLayer, noticeTimer, fitted = false, menuTarget = null, menuTimer;
 let spiderPositions=new Map();
 let effectsAdmin=false;
-let zoomTransition=null,situationUI=null,pollTimer,effectMapMode=false,effectWorkspace=[],effectWorkspaceKey='[]',liveEditKey='',liveEdit={ids:[],movements:[]};
+let panTransition=null,zoomTransition=null,situationUI=null,pollTimer,effectMapMode=false,effectWorkspace=[],effectWorkspaceKey='[]',liveEditKey='',liveEdit={ids:[],movements:[]};
 for(const tab of document.querySelectorAll('[data-party]')){if(!allowedSources.has(tab.dataset.party))tab.remove();else tab.setAttribute('aria-selected',String(tab.dataset.party===activeParty));}
 let featureScale=1,featureOpacity=1; // Temporary display magnification; never written to storage or the source scene.
 let gridVisibility = readPreference('grid-visibility', 'auto');
@@ -94,6 +99,8 @@ function branch(id, target = scene) {
 }
 function displayScene() {
   const query = $('search').value.trim().toLocaleLowerCase();
+  const editKey=JSON.stringify([liveEdit.movements,liveEdit.states,liveEdit.additionEffect,liveEdit.movements?.length?liveEdit.ids:[]]);
+  if(displayCache?.scene===scene&&displayCache.party===activeParty&&displayCache.query===query&&displayCache.editKey===editKey)return displayCache.view;
   const nodes = new Map(scene.nodes.map(n => [n.id,n]));
   const matches = new Map();
   function match(node) {
@@ -103,9 +110,10 @@ function displayScene() {
     matches.set(node.id, result); return result;
   }
   const previewNodes=new Set();if(liveEdit.additionEffect){const lookup=new Map(scene.nodes.map(n=>[n.id,n]));for(const addition of scene.nodes.filter(n=>n.id.startsWith('draft-effect-'+liveEdit.additionEffect+'-add-'))){let n=addition;while(n&&!previewNodes.has(n.id)){previewNodes.add(n.id);n=lookup.get(n.parent);}}}
-  return liveEditingScene({...scene,nodes:scene.nodes.map(node => ({...node,style:displayStyle(node,{party:['direx','tutor'].includes(session.user.party)?'direx':activeParty}),
+  const view=liveEditingScene({...scene,nodes:scene.nodes.map(node => ({...node,style:displayStyle(node,{party:['direx','tutor'].includes(session.user.party)?'direx':activeParty}),
     visible:(previewNodes.has(node.id)||node.visible && sourceVisible(node,activeParty,node.kmzParty||node.branch||branch(node.id)))
       && (!query || node.type === 'group' || match(node))}))},liveEdit);
+  displayCache={scene,party:activeParty,query,editKey,view};return view;
 }
 function exportRows() {
   const viewport=$('export-viewport').checked,size=map.getSize();
@@ -190,10 +198,13 @@ $('download-points').onclick=()=>{
 };
 function render() {
   const view = displayScene();
-  renderer.render(view, {observer:'direx',selection:new Map(),editId:null,vertexMode:null,cullOffscreen:true,featureScale,featureOpacity,editingIds:new Set(liveEdit.ids),spiderPositions});
-  const editing=new Set(liveEdit.ids);root.style.setProperty('--edit-pulse-delay',(-performance.now()%1000)+'ms');for(const node of root.querySelectorAll('[data-official-id]'))if(editing.has(node.dataset.officialId)&&!node.parentElement.closest('[data-official-id]'))node.classList.add('effect-edit-blink');
+  const center=map.getCenter(),key=[center.lat,center.lng,map.getZoom(),map.getBearing(),map.getSize().x,map.getSize().y,featureScale,featureOpacity,assetRevision,spiderPositions.size].join('|');
+  if(renderedView!==view||renderedKey!==key){renderer.render(view, {observer:'direx',selection:new Map(),editId:null,vertexMode:null,cullOffscreen:true,featureScale,featureOpacity,editingIds:new Set(liveEdit.ids),spiderPositions,assetRevision});renderedView=view;renderedKey=key;}
+  else overlay.replaceChildren();
+  for(const node of root.querySelectorAll('.effect-edit-blink'))node.classList.remove('effect-edit-blink');
+  const editing=new Set(liveEdit.ids),viewNodes=new Map(view.nodes.map(n=>[n.id,n]));root.style.setProperty('--edit-pulse-delay',(-performance.now()%1000)+'ms');for(const node of root.querySelectorAll('[data-official-id]'))if(editing.has(node.dataset.officialId)&&!node.parentElement.closest('[data-official-id]'))node.classList.add('effect-edit-blink');
   const blinkingKeys=new Set([...root.querySelectorAll('.point-symbol.effect-edit-blink')].map(n=>n.dataset.pointKey));for(const label of root.querySelectorAll('.scene-label[data-point-key]'))if(blinkingKeys.has(label.dataset.pointKey))label.classList.add('effect-edit-blink');
-  for(const feature of view.features){const layer=view.nodes.find(n=>n.id===feature.layerId);if(!editing.has(layer?.officialId)&&!(liveEdit.additionEffect&&layer?.effectPreview&&layer.id.startsWith('draft-effect-'+liveEdit.additionEffect+'-add-')))continue;const points=renderer.bounds.get(feature.id);if(!points?.length)continue;const xs=points.map(p=>p.x),ys=points.map(p=>p.y),x=Math.min(...xs)-6,y=Math.min(...ys)-6;overlay.append(svg('rect',{x,y,width:Math.max(...xs)-x+6,height:Math.max(...ys)-y+6,rx:3,fill:'none',stroke:'#ffd18a','stroke-width':2,'stroke-dasharray':'6 4','pointer-events':'none',class:'effect-edit-blink effect-selection-outline'}));}
+  for(const feature of view.features){const layer=viewNodes.get(feature.layerId);if(!editing.has(layer?.officialId)&&!(liveEdit.additionEffect&&layer?.effectPreview&&layer.id.startsWith('draft-effect-'+liveEdit.additionEffect+'-add-')))continue;const points=renderer.bounds.get(feature.id);if(!points?.length)continue;const xs=points.map(p=>p.x),ys=points.map(p=>p.y),x=Math.min(...xs)-6,y=Math.min(...ys)-6;overlay.append(svg('rect',{x,y,width:Math.max(...xs)-x+6,height:Math.max(...ys)-y+6,rx:3,fill:'none',stroke:'#ffd18a','stroke-width':2,'stroke-dasharray':'6 4','pointer-events':'none',class:'effect-edit-blink effect-selection-outline'}));}
   for(const movement of liveEdit.movements||[]){
    const selectedLayers=new Set(scene.nodes.filter(n=>n.officialId===movement.element_id).map(n=>n.id)),points=scene.features.filter(f=>selectedLayers.has(f.layerId)).flatMap(f=>verticesOf(f).map(v=>v.coord));if(!points.length)continue;
    const bounds=points.reduce((b,p)=>[Math.min(b[0],p[0]),Math.min(b[1],p[1]),Math.max(b[2],p[0]),Math.max(b[3],p[1])],[Infinity,Infinity,-Infinity,-Infinity]),origin=[(bounds[0]+bounds[2])/2,(bounds[1]+bounds[3])/2],a=renderer.project(origin),b=renderer.project(movement.destination);
@@ -209,12 +220,14 @@ function render() {
   $('zoom-out').disabled = zoom <= 3; $('zoom-in').disabled = zoom >= 19;
   const bearing = ((Math.round(map.getBearing())%360)+360)%360;
   $('bearing-label').value = `${bearing}°`; $('compass').style.transform = `rotate(${bearing}deg)`;
-  (gridMode === 'geographic' ? drawGeographicGrid : drawUtmGrid)(map, grid, {visibility:gridVisibility});
-  gridLabels.setAttribute('width',grid.getAttribute('width'));gridLabels.setAttribute('height',grid.getAttribute('height'));gridLabels.replaceChildren(...grid.querySelectorAll('text'));
+  const gridKey=key+'|'+gridMode+'|'+gridVisibility;
+  if(grid.dataset.renderKey!==gridKey){(gridMode === 'geographic' ? drawGeographicGrid : drawUtmGrid)(map, grid, {visibility:gridVisibility});grid.dataset.renderKey=gridKey;
+  gridLabels.setAttribute('width',grid.getAttribute('width'));gridLabels.setAttribute('height',grid.getAttribute('height'));gridLabels.replaceChildren(...grid.querySelectorAll('text'));}
   updateScale();if($('export-dialog').open)updateExportCount();if($('image-export-dialog').open&&!imageExportController)updateImageExport();
 }
-function schedule() { if (zoomTransition?.active) return; if (!frame) frame = requestAnimationFrame(() => {frame=null;render();}); }
+function schedule() { if (zoomTransition?.active||panTransition?.active) return; if (!frame) frame = requestAnimationFrame(() => {frame=null;render();}); }
 function renderTree() {
+  displayCache=null;
   const lookup=new Map(scene.nodes.map(n=>[n.id,n])), branches=new Map();
   const party=n=>{if(!n)return null;if(branches.has(n.id))return branches.get(n.id);const value=n.branch||party(lookup.get(n.parent));branches.set(n.id,value);return value;};
   const allowed = new Map(scene.nodes.map(n => [n.id, sourceVisible(n,activeParty,party(n))]));
@@ -290,45 +303,61 @@ function stableScene(input,party) {
   return {version:2,nodes,features};
 }
 async function loadSource(state,structured,target=sources) {
-  if(!allowedSources.has(state.id))return;
-  if(!state.version||sources.get(state.id)?.version===state.version)return;
-  try {
-    const isStructured=state.transport==='structured-v2';
-    const known=structuredBaselines.get(state.id);
-    if(isStructured&&known?.version===state.baseline_version){
-      const current=structured.sources.find(s=>s.id===state.id);
-      const projected=appendOfficialDetails(applyOfficialState(known.scene,current.states),current);
-      target.set(state.id,{version:state.version,scene:projected,warnings:known.warnings});sourceErrors.delete(state.id);return;
-    }
-    const response=await fetch((isStructured?'/api/map-baseline/':'/api/kmz/')+state.id);
-    if(response.status===401){endSession();return;}
-    if(!response.ok)throw Error('Fonte indisponível');
-    const {scene:incoming,warnings}=await readMapFile(new File([await response.blob()],state.id+'.kmz'));
-    // External symbols are served only through a session-protected allowlist derived from this KMZ.
-    try {
-      const manifestResponse=await fetch('/api/icon-manifest/'+state.id);
-      if(manifestResponse.ok){
-        const manifest=new Map((await manifestResponse.json()).icons.map(item=>[item.href,item.key])),assets=new Map();
-        for(const node of incoming.nodes){const key=manifest.get(node.style?.iconHref);if(key){
-          if(!assets.has(key))assets.set(key,{type:'png',data:`/api/icons/${state.id}/${key}`,ratio:1,monochrome:false});node.style.image=assets.get(key);node.style.symbol='image';
-        }}
-        for(let i=warnings.length-1;i>=0;i--)if(warnings[i].startsWith('Ícone externo ou ausente não carregado: ')&&[...manifest.keys()].some(href=>warnings[i].endsWith(href.slice(0,180))))warnings.splice(i,1);
-      }
-    } catch { warnings.push('Não foi possível consultar os símbolos externos.'); }
-
-    // ETag binds the bytes to their actual snapshot even if the server updated after the manifest response.
-    const version=response.headers.get('ETag')?.replaceAll('"','')||state.version;
-    const imported=stableScene(incoming,state.id);
-    if(isStructured){
-      if(version!==state.baseline_version)throw Error('A base oficial mudou durante a leitura.');
-      const current=structured.sources.find(s=>s.id===state.id);
-      const projected=appendOfficialDetails(applyOfficialState(imported,current.states),current);
-      structuredBaselines.set(state.id,{version,scene:imported,warnings});
-      target.set(state.id,{version:state.version,scene:projected,warnings});
-    }else target.set(state.id,{version,scene:imported,warnings});
-    sourceErrors.delete(state.id);
-  } catch(error) {sourceErrors.set(state.id,error.message);}
+ if(!allowedSources.has(state.id)||!state.version||sources.get(state.id)?.version===state.version)return;
+ const source=state.id,isStructured=state.transport==='structured-v2';
+ const manifestRequest=fetch('/api/icon-manifest/'+source).then(r=>r.ok?r.json():null).catch(()=>null);
+ const project=(base,current)=>appendOfficialDetails(applyOfficialState(base,current.states),current);
+ async function requestJSON(url){const response=await fetch(url);if(response.status===401){endSession();throw Error('Sessão encerrada');}if(!response.ok)throw Error('Atualização indisponível');return response.json();}
+ async function icons(incoming,warnings){
+  if(!incoming.nodes.some(n=>n.style?.iconHref&&!n.style.image))return;
+  try{const manifest=await manifestRequest;if(!manifest)throw Error('Símbolos indisponíveis');const lookup=new Map(manifest.icons.map(i=>[i.href,i.key])),assets=new Map();
+   for(const node of incoming.nodes){const key=lookup.get(node.style?.iconHref);if(key){if(!assets.has(key))assets.set(key,{type:'png',data:`/api/icons/${source}/${key}`,ratio:1,monochrome:false});node.style.image=assets.get(key);node.style.symbol='image';}}
+   for(let i=warnings.length-1;i>=0;i--)if(warnings[i].startsWith('Ícone externo ou ausente não carregado: ')&&[...lookup.keys()].some(href=>warnings[i].endsWith(href.slice(0,180))))warnings.splice(i,1);
+  }catch{warnings.push('Não foi possível consultar os símbolos externos.');}
+ }
+ async function full(){
+  if(baselineJobs.has(source))return baselineJobs.get(source);
+  const job=(async()=>{
+   const response=await fetch((isStructured?'/api/map-baseline/':'/api/kmz/')+source);
+   if(response.status===401){endSession();throw Error('Sessão encerrada');}if(!response.ok)throw Error('Fonte indisponível');
+   const version=response.headers.get('ETag')?.replaceAll('"','')||state.version;
+   if(isStructured&&version!==state.baseline_version)throw Error('A base oficial mudou durante a leitura.');
+   const indexRequest=isStructured?requestJSON('/api/map-baseline-index/'+source+'?version='+version).catch(()=>null):Promise.resolve(null);
+   const file=new File([await response.blob()],source+'.kmz');
+   const {scene:incoming,warnings}=await readMapFile(file,{background:true});
+   const index=await indexRequest;
+   // Store embedded assets before substituting authorized external icon URLs.
+   if(isStructured)await mapCache.put(source,{version,scene:incoming,warnings,hashes:index?.hashes||null});
+   await icons(incoming,warnings);const imported=stableScene(incoming,source);
+   const entry={version,scene:imported,warnings,hashes:index?.hashes};if(isStructured)structuredBaselines.set(source,entry);return entry;
+  })();baselineJobs.set(source,job);try{return await job;}finally{baselineJobs.delete(source);}
+ }
+ try{
+  let known=structuredBaselines.get(source);
+  if(isStructured&&!known){const record=await mapCache.get(source);if(record){try{
+   const incoming=await checkedScene(record.scene),warnings=[...(record.warnings||[])];await icons(incoming,warnings);
+   known={version:record.version,scene:stableScene(incoming,source),warnings,hashes:record.hashes};structuredBaselines.set(source,known);
+  }catch{known=null;}}}
+  const current=isStructured?structured.sources.find(s=>s.id===source):null;
+  if(isStructured&&known?.version===state.baseline_version){target.set(source,{version:state.version,scene:project(known.scene,current),warnings:known.warnings});sourceErrors.delete(source);return;}
+  if(isStructured&&known?.hashes){
+   try{
+    const index=await requestJSON('/api/map-baseline-index/'+source+'?version='+state.baseline_version);
+    const changed=Object.keys(index.hashes).filter(id=>known.hashes[id]!==index.hashes[id]),templates=[];
+    for(let i=0;i<changed.length;i+=96){const part=await requestJSON('/api/map-baseline-features/'+source+'?version='+index.version+'&ids='+changed.slice(i,i+96).join(','));if(part.version!==index.version)throw Error('Base mudou');templates.push(...part.templates);}
+    const patched=patchBaseline(known.scene,known.hashes,index,templates,source);
+    target.set(source,{version:state.version,scene:project(patched,current),warnings:known.warnings});sourceErrors.delete(source);
+    // This result is coherent before the full archive is fetched in the background.
+    setTimeout(()=>full().then(entry=>{const latest=remoteStatus.find(s=>s.id===source);if(!latest||latest.baseline_version!==entry.version||!allowedSources.has(source))return;
+     sources.set(source,{version:latest.version,scene:project(entry.scene,latest),warnings:entry.warnings});assemble();syncLabel();
+    }).catch(()=>{sourceErrors.set(source,'Atualização da base pendente');syncLabel();}),0);
+    return;
+   }catch{/* Keep the previous complete view until the full checked baseline is ready. */}
+  }
+  const entry=await full();if(isStructured&&entry.version!==state.baseline_version)throw Error('A base oficial mudou durante a leitura.');target.set(source,{version:state.version,scene:isStructured?project(entry.scene,current):entry.scene,warnings:entry.warnings});sourceErrors.delete(source);
+ }catch(error){sourceErrors.set(source,error.message);}
 }
+
 function gdh(iso) {
   if(!iso)return '—';
   const parts=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',day:'2-digit',hour:'2-digit',minute:'2-digit',month:'2-digit',year:'numeric',hourCycle:'h23'}).formatToParts(new Date(iso)).map(p=>[p.type,p.value]));
@@ -346,18 +375,20 @@ function syncLabel() {
   $('sync-status').title=relevant.map(s=>`${s.name}: ${s.time_kind==='official'?'situação oficial efetivada':s.time_kind==='source'?'data informada pela fonte':'recebido pelo servidor'} ${gdh(s.updated_at)}; verificado ${gdh(s.checked_at)}${sources.get(s.id)?.warnings.length?' · '+sources.get(s.id).warnings.join('; '):''}`).join('\n');
 }
 function endSession(){
+  mapCache.clear();
   clearTimeout(pollTimer);sources.clear();scene={version:2,nodes:[],features:[]};
   root.replaceChildren();renderTree();location.replace('/');
 }
-async function poll() {
+async function poll({initial=false}={}) {
   const started=performance.now();
   clearTimeout(pollTimer);
   try {
-    const current=await fetch('/api/session');
+    const failed=()=>({ok:false,status:0}),sourceRequest=fetch('/api/sources').catch(failed),stateRequest=fetch('/api/map-state').catch(failed);
+    const current=initial?{ok:true,json:async()=>session}:await fetch('/api/session');
     if(!current.ok){endSession();return;}
     const identity=await current.json();
     if(identity.csrf!==session.csrf||identity.user.party!==session.user.party||identity.user.login!==session.user.login){endSession();return;}
-    const response=await fetch('/api/sources');
+    const response=await sourceRequest;
     if(response.status===401){endSession();return;}
     if(!response.ok)throw Error('Servidor indisponível');
     remoteStatus=(await response.json()).sources.filter(s=>allowedSources.has(s.id));
@@ -365,10 +396,11 @@ async function poll() {
     const before=[...sources.values()].map(s=>s.version).join();
     let structured=null;
     if(remoteStatus.some(s=>s.transport==='structured-v2')){
-      const response=await fetch('/api/map-state');if(!response.ok)throw Error('Estado oficial indisponível.');
+      const response=await stateRequest;if(!response.ok)throw Error('Estado oficial indisponível.');
       structured=await response.json();if(structured.schema!==2||structured.transport!=='structured-v2')throw Error('Formato oficial inválido.');
       remoteStatus=remoteStatus.map(s=>s.transport==='structured-v2'?{...s,...structured.sources.find(current=>current.id===s.id)}:s);
     }
+    if(!structured)await stateRequest;
     const nextSources=structured?new Map(sources):sources;
     await Promise.all(remoteStatus.map(state=>loadSource(state,structured,nextSources)));
     if(structured&&remoteStatus.some(s=>s.transport==='structured-v2'&&nextSources.get(s.id)?.version!==s.version))throw Error('Conjunto oficial incompleto; última visualização preservada.');
@@ -557,11 +589,13 @@ function renderZoomBoundary() {
   if(frame){cancelAnimationFrame(frame);frame=null;}
   render();
 }
+panTransition=installPanTransition(map,[root,overlay],{redraw:renderZoomBoundary,beforePan:()=>{if(frame){cancelAnimationFrame(frame);frame=null;}},margin:192,enabled:()=>!effectMapMode&&!zoomTransition?.active});
 zoomTransition=installZoomTransition(map,[root,overlay,grid],{beforeZoom:renderZoomBoundary,afterZoom:renderZoomBoundary});
 map.getContainer().addEventListener('click',disperse,true);
 root.addEventListener('keydown',disperse);
 map.on('click movestart zoomstart rotate resize',closeSpider);
 map.on('move zoom rotate resize',schedule);
+map.on('move',()=>{if(!panTransition?.active)return;(gridMode==='geographic'?drawGeographicGrid:drawUtmGrid)(map,grid,{visibility:gridVisibility});gridLabels.replaceChildren(...grid.querySelectorAll('text'));grid.dataset.renderKey='';});
 addEventListener('resize',()=>map.invalidateSize());
 document.addEventListener('atl-effect-edit',event=>{
  const editKey=JSON.stringify({...event.detail,focus:false});if(editKey===liveEditKey)return;liveEditKey=editKey;
@@ -590,7 +624,7 @@ map.getContainer().addEventListener('dblclick',event=>{
  if(identity)situationUI.openHistory(identity);
 },true);
 root.addEventListener('keydown',event=>{const badge=event.target.closest('[data-official-history]');if(badge&&event.key==='Enter'){event.preventDefault();event.stopImmediatePropagation();situationUI.openHistory(badge.dataset.officialHistory);}},true);
-renderTree();schedule();poll();
+renderTree();schedule();poll({initial:true});
 // Support diagnostics never include credentials, cookies or hashes.
 window.atlanticador={getState:()=>structuredClone(scene),getFeatureScale:()=>featureScale,getFeatureOpacity:()=>featureOpacity,getSpiderCount:()=>spiderPositions.size,getZoom:()=>map.getZoom(),getBearing:()=>map.getBearing(),getGrid:()=>gridMode,getGridVisibility:()=>gridVisibility,
   getSources:()=>remoteStatus.map(s=>({...s})),getUser:()=>({...session.user}),refreshSources:poll,setView:(center,zoom)=>map.setView(center,zoom)};
