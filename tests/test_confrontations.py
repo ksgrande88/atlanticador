@@ -49,6 +49,43 @@ class ConfrontationTests(unittest.TestCase):
                   'cell': key, 'note': 'Observação de teste', 'bypass': True, 'reason': 'Ausência no teste'})
         return self.decide(r, 'conferir')
 
+    def test_shared_forms_preserve_operations_and_cell_ownership(self):
+        r = self.prepared()
+        operations = deepcopy(r['operations'])
+        form = {side: {'fogo': []} for side in ('azul', 'vermelho')}
+        args = {'expected_revision': r['revision'], 'cell': 'fogos', 'form': form}
+        r = self.s.confrontation_response(self.people['fogos'], r['id'], args)
+        saved = self.s.confrontation_list(self.people['adj'])[0]
+        self.assertEqual(saved['responses']['fogos']['form'], form)
+        self.assertEqual(saved['operations'], operations)
+        with self.assertRaises(SituationError):
+            self.s.confrontation_response(self.people['adj'], r['id'],
+                {**args, 'expected_revision': r['revision']})
+        with self.assertRaises(SituationError):
+            self.s.confrontation_response(self.people['fogos'], r['id'],
+                {**args, 'expected_revision': r['revision'], 'form':
+                 {side: {'terreno': 1} for side in ('azul', 'vermelho')}})
+
+    def test_own_cell_form_and_stale_revision(self):
+        r = self.prepared('admin')
+        args = {'expected_revision': r['revision'], 'cell': 'movman',
+                'form': {side: {'fatores': {}} for side in ('azul', 'vermelho')}}
+        r = self.s.confrontation_response(self.people['admin'], r['id'], args)
+        self.assertFalse(r['responses']['movman']['bypass'])
+        with self.assertRaises(SituationError):
+            self.s.confrontation_response(self.people['admin'], r['id'], args)
+        r = self.update(r, description='Novo contexto')
+        self.assertEqual(r['responses'], {})
+
+    def test_invalid_forms_do_not_change_record(self):
+        r = self.prepared()
+        for form in ({'azul': {}}, {'azul': {'fogo': [{'meio': 'x', 'qtd': float('nan')}]}, 'vermelho': {}},
+                     {'azul': {'fatores': {'__proto__': 1}}, 'vermelho': {}}):
+            with self.assertRaises(SituationError):
+                self.s.confrontation_response(self.people['fogos'], r['id'],
+                    {'expected_revision': r['revision'], 'cell': 'fogos', 'form': form})
+        self.assertEqual(self.s.confrontation_list(self.people['adj'])[0]['revision'], r['revision'])
+
     def test_access_numbering_and_no_default_initiative(self):
         for who in ('party', 'tutor', 'other'):
             with self.assertRaises(SituationError): self.s.confrontation_list(self.people[who])

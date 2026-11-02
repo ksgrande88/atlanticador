@@ -10,6 +10,7 @@ from effect_workflow import clock, encode, fail, coordinates
 
 MOVMAN = 'movimento e manobra'
 CELLS = {
+    'movman': ('Movimento e Manobra', ('movimento e manobra',)),
     'fogos': ('Fogos', ('fogos',)),
     'logistica': ('Logística', ('logística / CLTO',)),
     'c2ge': ('C2/GE/Ciber', ('C2 e GE', 'ciber')),
@@ -206,22 +207,59 @@ class Confrontations:
             if key not in CELLS or record['status'] not in EDITABLE or record.get('archived'):
                 fail('Célula ou estado inválido para resposta.', 409)
             bypass = body.get('bypass') is True
-            if not (rights['manage'] if bypass else key in rights['respond']):
+            if not (rights['manage'] if bypass else key in rights['respond'] or key == 'movman' and rights['manage']):
                 fail('Responda apenas pela sua célula ou use bypass autorizado.', 403)
             note = text(body.get('note', ''), 4000, 'Parecer')
             reason = text(body.get('reason', ''), 2000, 'Justificativa')
+            form = body.get('form')
+            if form is not None:
+                try:
+                    if not isinstance(form, dict) or len(json.dumps(form, allow_nan=False)) > 32000:
+                        raise ValueError()
+                except (ValueError, TypeError, OverflowError):
+                    fail('Formulário de parecer inválido.')
+            if form is not None:
+                fields = {'movman': {'visibilidade', 'terreno', 'posicao', 'fatores'},
+                          'fogos': {'fogo'}, 'logistica': {'fatores'},
+                          'c2ge': {'fatores'}, 'protecao': {'fatores'}, 'moral': {'fatores'}}
+                indexes = {'movman': {'1', '2', '3'}, 'logistica': {'4'},
+                           'c2ge': {'5', '7'}, 'protecao': {'6', '8'}, 'moral': {'0'}}
+                if set(form) != {'azul', 'vermelho'}:
+                    fail('Informe os dois partidos no formulário.')
+                for side in form.values():
+                    if not isinstance(side, dict) or not set(side) <= fields[key]:
+                        fail('Campos fora da responsabilidade da célula.')
+                    for name, value in side.items():
+                        if name == 'fatores':
+                            if not isinstance(value, dict) or not set(value) <= indexes.get(key, set()):
+                                fail('Campos fora da responsabilidade da célula.')
+                            numbers = value.values()
+                        elif name in ('visibilidade', 'terreno'):
+                            numbers = [value]
+                        elif name == 'posicao':
+                            text(value, 120, 'Posição')
+                            numbers = []
+                        else:
+                            if not isinstance(value, list) or len(value) > 100 or any(
+                                    not isinstance(row, dict) or set(row) != {'meio', 'qtd'} or
+                                    not isinstance(row['meio'], str) or len(row['meio']) > 120 for row in value):
+                                fail('Linhas do formulário inválidas.')
+                            numbers = [row['qtd'] for row in value]
+                        if any(type(n) not in (int, float) or not math.isfinite(n) or n <= 0 for n in numbers):
+                            fail('Valor numérico inválido no formulário.')
             values = body.get('values')
             if values is not None and (not isinstance(values, dict) or set(values) != {'azul', 'vermelho'} or any(
                     type(v) not in (int, float) or not math.isfinite(v) for v in values.values())):
                 fail('Informe valores numéricos válidos para Azul e Vermelho.')
-            if not record['units'] or not (note or values is not None) or bypass and not reason:
+            if not record['units'] or not (note or values is not None or form is not None) or bypass and not reason:
                 fail('Registre o parecer e, no bypass, sua justificativa.')
             previous = deepcopy(record['responses'].get(key))
             record['responses'][key] = {'note': note, 'bypass': bypass, 'reason': reason,
                                         **({'values': values} if values is not None else {}),
+                                        **({'form': form} if form is not None else {}),
                                         'actor': actor, 'at': clock(), 'confirmed': True}
             record.update(reviewed=False, approvals=[], revision=record['revision'] + 1)
-            self.save_confrontation(db, record, actor, 'responder_confronto', cell=key, bypass=bypass, reason=reason, values=values, note=note, previous=previous)
+            self.save_confrontation(db, record, actor, 'responder_confronto', cell=key, bypass=bypass, reason=reason, values=values, form=form, note=note, previous=previous)
             return self.confrontation_result(db, record, actor)
 
     def confrontation_effect(self, db, record, actor):

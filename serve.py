@@ -251,6 +251,8 @@ class Handler(SimpleHTTPRequestHandler):
         if path in ('/importar','/editor.html'):
             if not self.situation or not self.situation.status(session['user']).get('can_import'):
                 return self.reply(403,{'error':'Importação reservada ao admin, Ch e SCh DIREx.'})
+            if path == '/importar':
+                self.send_response(303);self.send_header('Location','/mapa?importar=1');self.end_headers();return
             path='/editor.html'
         if path in ('/direx','/direx.html'):
             if session['user']['party'] not in ('direx','tutor'):

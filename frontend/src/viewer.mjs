@@ -1,3 +1,4 @@
+import {installMapImport} from './map-import.mjs';
 import {installConfrontations} from './confrontations.mjs';
 import {installPanTransition} from './pan-transition.mjs';
 import {createMapCache} from './map-cache.mjs';
@@ -28,7 +29,7 @@ import {drawUtmGrid, drawGeographicGrid} from './map-grids.mjs';
 import {icon} from './viewer-icons.mjs';
 
 const $ = id => document.getElementById(id);
-$('import-scenario').onclick=()=>window.open('/importar','_blank','noopener');
+
 function updateGameCalendar() {
   const value=gameCalendar();
   $('game-day').textContent=value.day;
@@ -72,6 +73,7 @@ let assetRevision=0,renderedKey='',renderedView=null,displayCache=null;
 const renderer = new Renderer(map, root, overlay,{onAssetReady:()=>{assetRevision++;schedule();}});
 let scene = {version:2,nodes:[],features:[]}, activeParty = ['azul','vermelho'].includes(session.user.party)?session.user.party:'direx', selected = new Set(), tree;
 const structuredBaselines = new Map(),baselineJobs=new Map();
+const localImports=[];
 let sources = new Map(), remoteStatus = [], sourceErrors = new Map(), expanded = new Map();
 let frame, baseLayer, noticeTimer, fitted = false, menuTarget = null, menuTimer;
 let spiderPositions=new Map();
@@ -269,6 +271,7 @@ function assemble() {
   }
   if(allowedSources.has('direx'))appendEffectWorkspace(scene,effectWorkspace);
   else if(['azul','vermelho'].includes(session.user.party))appendEffectWorkspace(scene,effectWorkspace.filter(e=>e.proposal),{party:session.user.party});
+  for(const entry of localImports){scene.nodes.push(...entry.nodes);scene.features.push(...entry.features);}
   const known = new Set(scene.nodes.map(n=>n.id));
   for (const [id,value] of Object.entries(local)) if(value.localGroup) {scene.nodes.push({id,...value});known.add(id);}
   for (const node of scene.nodes) {
@@ -633,6 +636,10 @@ map.getContainer().addEventListener('dblclick',event=>{
  if(identity)situationUI.openHistory(identity);
 },true);
 root.addEventListener('keydown',event=>{const badge=event.target.closest('[data-official-history]');if(badge&&event.key==='Enter'){event.preventDefault();event.stopImmediatePropagation();situationUI.openHistory(badge.dataset.officialHistory);}},true);
+installMapImport({trigger:$('import-scenario'),sources:[...allowedSources],onImport:(incoming,name,party)=>{
+ const prefix='local-import-'+crypto.randomUUID(),ids=new Map(incoming.nodes.map(n=>[n.id,prefix+'-'+n.id])),nodes=incoming.nodes.map(n=>{const node={...n,id:ids.get(n.id),parent:n.parent?ids.get(n.parent):prefix,visible:n.visible!==false};for(const key of ['officialId','kmzParty','kmzPath','confirmedEnemy','partyReference','effectPreview','branch','effectLayer'])delete node[key];return node;});
+ nodes.unshift({id:prefix,type:'group',name:name+' · local',parent:'branch-'+party,visible:true});localImports.push({nodes,features:incoming.features.map(f=>({...f,id:prefix+'-'+f.id,layerId:ids.get(f.layerId)}))});assemble();fitFeatures(localImports.at(-1).features);notify('Importação local adicionada.');
+}});
 renderTree();schedule();poll({initial:true});
 // Support diagnostics never include credentials, cookies or hashes.
 window.atlanticador={getState:()=>structuredClone(scene),getFeatureScale:()=>featureScale,getFeatureOpacity:()=>featureOpacity,getSpiderCount:()=>spiderPositions.size,getZoom:()=>map.getZoom(),getBearing:()=>map.getBearing(),getGrid:()=>gridMode,getGridVisibility:()=>gridVisibility,
