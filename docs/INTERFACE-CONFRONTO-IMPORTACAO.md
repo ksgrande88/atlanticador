@@ -11,7 +11,10 @@ pareceres apresentam seus próprios campos. As respostas são compartilhadas pel
 servidor, preservam autoria, revisão e justificativa de bypass, e ficam separadas
 das alterações a efetivar. Alterações de contexto invalidam as respostas anteriores.
 
-Simular Confronto mantém os controles individuais de tropas e os resultados.
+Simular Confronto apresenta os resultados, sem o bloco inicial de coeficientes.
+A interface exibe DAMEPLAN, CombaTer, SBE adaptado e ATLANTICADOR. A coluna
+base doutrinária e a indicação de movimento foram retiradas. Estados permanecem
+manuais; nenhuma regra automática de estado foi adicionada.
 Foram retirados os dois textos explicativos longos e os checkboxes GE/Ciber SBE.
 O módulo `frontend/src/confrontation-models.mjs` não foi alterado.
 
