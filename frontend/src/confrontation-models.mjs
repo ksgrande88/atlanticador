@@ -17,7 +17,7 @@ export const FACTORS=[
 
 export const POSITIONS=[['nenhuma','Sem organização'],['sumaria','Sumariamente organizada'],['organizada','Organizada (≥ 5 dias de preparo)'],['fortificada','Fortificada']];
 // Coeficiente = 80 ÷ capacidade mínima que sustenta a defesa (DAMEPLAN 3.7.9.6.2). Convenção do exercício.
-export const POSITION_COEFFICIENT={nenhuma:1,sumaria:1,organizada:1.1,fortificada:1.2};
+export const POSITION_COEFFICIENT={nenhuma:1,sumaria:80/70,organizada:80/50,fortificada:80/50};
 const POSITION_BONUS={nenhuma:0,sumaria:1,organizada:2,fortificada:3};
 
 export const VISIBILITY=[[1,'Normal (diurno ou noturno com visão noturna)'],[0.25,'Noturno sem visão noturna']];
@@ -211,4 +211,21 @@ export function runModels({units,initiative,params,seed}){
   out.atl={rows:rowsOf(distribution(a,atq,'Atacantes',notes),distribution(d,def,'Defensores',notes)),notes};
  }
  return {ctx,models:MODELS.map(m=>({...m,rows:out[m.key].rows,reason:out[m.key].reason||'',notes:out[m.key].notes}))};
+}
+
+// Estado sugerido pela capacidade restante (convenção do exercício; a pessoa pode alterar).
+// Atacante (com iniciativa): bloqueado abaixo de 70% diante de qualquer posição e abaixo de 80% diante de posição organizada ou fortificada.
+// Defensor (sem iniciativa): neutralizado abaixo do limite da posição. Fortificada (30) é valor extrapolado da sequência 80, 70, 50.
+export const STATE_LIMITS={atq:{qualquer:70,preparada:80},def:{nenhuma:80,sumaria:70,organizada:50,fortificada:30}};
+export function suggestState(attacker,remaining,position){
+ if(attacker){
+  if(remaining<STATE_LIMITS.atq.qualquer)return 'bloquear';
+  return remaining<STATE_LIMITS.atq.preparada&&(position==='organizada'||position==='fortificada')?'bloquear':'';
+ }
+ const limit=STATE_LIMITS.def[position];
+ return limit!==undefined&&remaining<limit?'neutralizar':'';
+}
+export function stateRule(position){
+ const label=POSITIONS.find(p=>p[0]===position)?.[1]?.toLowerCase(),limit=STATE_LIMITS.def[position];
+ return `Estado sugerido pela capacidade restante: atacante bloqueado abaixo de ${STATE_LIMITS.atq.qualquer}% (abaixo de ${STATE_LIMITS.atq.preparada}% diante de posição organizada ou fortificada)`+(limit!==undefined?`; defensor neutralizado abaixo de ${limit}% em posição ${label}.`:'.');
 }
