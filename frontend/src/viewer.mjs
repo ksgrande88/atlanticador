@@ -61,6 +61,8 @@ addEventListener('pageshow', event => { if (event.persisted) location.reload(); 
 const map = L.map('map', {rotate:true, bearing:0, rotateControl:false, touchRotate:false,
   shiftKeyRotate:false, compassBearing:false, doubleClickZoom:true, zoomControl:false, minZoom:3, maxZoom:19, zoomSnap:.25})
   .setView([-21.7, -44.7], 7);
+const startupViewKey=`atlanticador.viewer.${session.user.login}.${session.user.party}.startup-bounds`;
+try{const bounds=JSON.parse(localStorage.getItem(startupViewKey));if(Array.isArray(bounds)&&bounds.length===2&&bounds.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))&&bounds.every(p=>Math.abs(p[0])<=90&&Math.abs(p[1])<=180))map.fitBounds(bounds,{paddingTopLeft:[innerWidth>800?$('layers-panel').offsetWidth+32:24,65],paddingBottomRight:[30,120],maxZoom:12,animate:false});}catch{}
 const grid = svg('svg', {class:'map-grid', 'aria-hidden':'true'});
 const gridLabels=svg('svg',{class:'map-grid-labels','aria-hidden':'true'});
 const root = svg('svg', {id:'vector-scene', class:'vector-scene', 'aria-label':'Feições dos KMZ'});
@@ -428,6 +430,8 @@ function fitStartup() {
   const view=displayScene(),lookup=new Map(view.nodes.map(n=>[n.id,n]));
   const operations=view.features.filter(f=>{const n=lookup.get(f.layerId);return ['azul','vermelho'].includes(n?.kmzParty)&&visibleNode(view,n);});
   if(operations.length)fitFeatures(operations);else fitAll();
+  const features=operations.length?operations:view.features.filter(f=>visibleNode(view,lookup.get(f.layerId))),points=features.flatMap(f=>verticesOf(f).map(v=>[v.coord[1],v.coord[0]]));
+  if(points.length){const bounds=L.latLngBounds(points);try{localStorage.setItem(startupViewKey,JSON.stringify([[bounds.getSouth(),bounds.getWest()],[bounds.getNorth(),bounds.getEast()]]));}catch{}}
 }
 function fitAll() {const view=displayScene();fitFeatures(view.features.filter(f=>visibleNode(view,view.nodes.find(n=>n.id===f.layerId))));}
 function setPanel(open) {closeSpider();$('layers-panel').classList.toggle('is-open',open);$('toggle-layers').setAttribute('aria-expanded',String(open));$('layers-panel').classList.toggle('is-collapsed',!open);$('layers-panel').querySelector('.panel-body').inert=!open;}
