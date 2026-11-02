@@ -33,3 +33,5 @@ dialog.confrontation-dialog{box-sizing:border-box;isolation:isolate;overflow-x:h
 /* A real border follows the dialog while its contents scroll. */
 dialog.confrontation-dialog.metal::before{display:none}dialog.confrontation-dialog.metal{border:2px solid #aeb3bb;background-clip:padding-box!important}
 .confrontation-simulation .confrontation-table-wrap table{min-width:1050px}
+
+.confrontation-context{padding:12px 14px;border:1px solid #aab8cd88;border-radius:8px;background:#14263bcc}.confrontation-context>p:first-child{font-size:16px;font-weight:700;line-height:1.5;color:#f0f3f8}
