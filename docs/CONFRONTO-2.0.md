@@ -79,12 +79,12 @@ completos da base confirmada e da entrega, backup e verificação do serviço.
 
 ## Fora desta entrega
 
-- Motor automático de resolução e comparação doutrinária de modelos.
-- Sorteios de perdas e sugestões automáticas de manobra.
+- Aplicação automática à situação oficial de qualquer valor, sorteio ou indicação de movimento dos modelos.
+- Gravação dos parâmetros, da semente e da memória de cálculo da popup.
 - Reposição automática de pessoal ou material.
 - Leitura dos documentos privados como arquivos de execução do produto.
 
-## Ajustes de interface e perfis fictícios
+## Ajustes de interface e modelos de simulação
 
 A caixa de Confronto tem 1,5 vez a largura de Efeitos, limitada ao espaço da
 tela. Sua abertura interrompe a edição e recolhe Camadas ao ícone expansível.
@@ -94,19 +94,26 @@ O deflagrador é interno, sem campo na tela. A seleção de tropas usa diretamen
 os mesmos cliques, modificadores e retângulo de seleção das ferramentas de Efeitos,
 sem separar a coleta por partido. A iniciativa determina a ordem de apresentação.
 
-Simular Confronto abre uma popup com cinco perfis abstratos: Muito Fácil, Fácil,
-Médio, Difícil e Muito Difícil, graduados do ponto de vista do atacante. Esses
-perfis usam apenas o lado de cada peça e sorteios de pontos fictícios. Não usam
-natureza, escalão, material, terreno, proporções de forças ou doutrina, e não
-atribuem estados nem sugerem movimentos. Não substituem os modelos militares
-estudados anteriormente.
+Simular Confronto abre uma popup com cinco modelos aplicados às mesmas tropas e aos
+mesmos parâmetros: DAMEPLAN puro, DAMEPLAN — base doutrinária, CombaTer, SBE
+adaptado e ATLANTICADOR. Cada coluna segue somente a regra do seu modelo (ver
+CONFRONTO-MODELOS.md). Os parâmetros ficam no painel da própria popup, com valores
+propostos e editáveis: coeficientes do catálogo Nossas Forças pelo escalão, natureza
+e tipo conferidos, apoio de fogo sugerido pela natureza da brigada, posição defensiva,
+visibilidade, terreno, GE/Ciber e nove fatores multiplicadores (neutros por padrão).
+Tropa sem coeficiente no catálogo exige valor manual, e sem ele as colunas ficam em
+branco com a razão indicada. A memória de cálculo mostra, por modelo, os valores
+usados. O cabeçalho do SBE tem ligação para o site de referência.
 
-Escolher um perfil copia os valores para a coluna final editável. Uma edição
-manual deixa sua marca parcial. O resumo acompanha as edições; Simular novamente
-renova as alternativas sem substituir silenciosamente a coluna final. Cancelar
-descarta as alterações locais da popup. Conferir resultados e Reposicionar tropas
-conservam as etapas de revisão e aprovação existentes. Nenhum sorteio é aplicado
-automaticamente à situação oficial.
+Marcar o cabeçalho de uma coluna copia seus valores, arredondados a uma casa decimal,
+para a degradação arbitrada, que continua editável. Uma edição manual deixa a marca
+parcial. A coluna Indicação de movimento (Avanço, Barramento, Retraimento ou
+Manutenção, com Ntz sugerido) é só texto e acompanha as edições; para o DAMEPLAN puro
+aparece "Não previsto". O resumo acompanha as edições; Simular novamente renova os
+sorteios sem substituir silenciosamente a coluna final, e alterar um parâmetro
+desmarca a coluna escolhida. Cancelar descarta as alterações locais da popup.
+Conferir resultados e Reposicionar tropas conservam as etapas de revisão e aprovação
+existentes. Nenhum resultado é aplicado automaticamente à situação oficial.
 
 Mão Divina conserva a área de exceção dos Efeitos: dois botões largos, dourado
 para efeito imediato e vermelho para anulação, desabilitados quando inaplicáveis.
