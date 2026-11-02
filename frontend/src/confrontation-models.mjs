@@ -17,7 +17,7 @@ export const FACTORS=[
 
 export const POSITIONS=[['nenhuma','Sem organização'],['sumaria','Sumariamente organizada'],['organizada','Organizada (≥ 5 dias de preparo)'],['fortificada','Fortificada']];
 // Coeficiente = 80 ÷ capacidade mínima que sustenta a defesa (DAMEPLAN 3.7.9.6.2). Convenção do exercício.
-export const POSITION_COEFFICIENT={nenhuma:1,sumaria:80/70,organizada:80/50,fortificada:80/50};
+export const POSITION_COEFFICIENT={nenhuma:1,sumaria:1,organizada:1.1,fortificada:1.2};
 const POSITION_BONUS={nenhuma:0,sumaria:1,organizada:2,fortificada:3};
 
 export const VISIBILITY=[[1,'Normal (diurno ou noturno com visão noturna)'],[0.25,'Noturno sem visão noturna']];
