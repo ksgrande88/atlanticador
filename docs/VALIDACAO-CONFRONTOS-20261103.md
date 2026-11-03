@@ -16,3 +16,12 @@ Validação em cópia isolada, com contas, KMZ e bancos descartáveis. Nenhum co
 Expectativas antigas dos roteiros foram alinhadas à interface já presente na base: importação dentro do mapa, renderização assíncrona das molduras, destaque de efeito em vigor e representação atual da marca D. As verificações de erro passaram a localizar a caixa comum em vez de textos antigos nos painéis.
 
 Publicação: commit/push somente após os resultados acima e conferência do diff. Implantação no Raspberry com backup consistente e verificação do serviço; preservar integralmente o script local não versionado de redefinição de senha e não publicar dados operacionais.
+
+
+## Ajustes posteriores de interface e cancelamento
+
+Clonar rascunho passou à barra junto de Atualizar lista. Salvar simulação atual mantém a janela aberta, atualiza o último ponto salvo e mostra confirmação à direita. Voltar para confronto integra a mesma fileira de ações. Aceitar simulação tem destaque dourado e indicação de processamento; cliques repetidos e fechamento por Esc são bloqueados enquanto a operação termina. Os botões do mapa/editor têm resposta visual de clique e o login tem estado visual de pressão.
+
+Administração, adjunto/chefia de Movimento e Manobra e Ch/SCh DIREx podem cancelar rascunhos. A nova permissão não libera criação/edição à direção nem cancelamento de confronto já enviado. A matriz de permissões foi verificada no servidor e o cancelamento pela direção foi exercitado no navegador.
+
+Validação deste complemento: 211 casos Python, com três pulados e nenhuma falha; 82 testes JavaScript; roteiros de Confrontos, editor, modos, camadas, visualizador e login aprovados. Simulação conferida em desktop e celular.

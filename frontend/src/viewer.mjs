@@ -1,3 +1,4 @@
+import './button-feedback.mjs';
 import {showError} from './feedback.mjs';
 import {installMapImport} from './map-import.mjs';
 import {installConfrontations} from './confrontations.mjs';

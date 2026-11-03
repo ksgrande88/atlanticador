@@ -49,6 +49,7 @@ class Confrontations:
         return {'view': allowed and (manage or final or normalized(actor.get('cell', '')) == normalized('carta situação') or any(normalized(actor.get('cell', '')) in
                     {normalized(c) for c in members} for _, members in CELLS.values())),
                 'manage': manage, 'chief': own and actor['function'] == 'chefe_celula',
+                'cancel': divine or final or own and actor['function'] in ('adjunto', 'chefe_celula'),
                 'final': final, 'divine': divine,
                 'respond': [key for key, (_, members) in CELLS.items()
                             if allowed and normalized(actor.get('cell', '')) in {normalized(c) for c in members}]}
@@ -416,8 +417,8 @@ class Confrontations:
                 self.save_effect(db, actor, effect, 'anular_efeito_confronto', reason=reason)
                 record['status'] = 'anulado'
             elif action == 'cancelar':
-                if not rights['manage'] or record['status'] not in (*EDITABLE, 'negado'):
-                    fail('Somente Movimento e Manobra cancela rascunhos, devolvidos ou negados.', 403)
+                if not rights['cancel'] or record['status'] not in (*EDITABLE, 'negado'):
+                    fail('Cancelamento de rascunhos reservado à administração, Movimento e Manobra e direção da DIREx.', 403)
                 record.update(status='cancelado', archived=True)
             elif action in ('devolver', 'negar'):
                 if not (rights['chief'] or rights['final'] or rights['divine']) or record['status'] not in ('em_aprovacao', 'aguardando_direx') or not reason:

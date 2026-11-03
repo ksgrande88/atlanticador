@@ -382,5 +382,19 @@ class ConfrontationTests(unittest.TestCase):
         original = next(x for x in self.s.confrontation_list(self.people['adj']) if x['id'] == r['id'])
         self.assertEqual(original['description'], r['description'])
 
+    def test_cancel_draft_permission_matrix_and_sent_guard(self):
+        for who in ('admin', 'adj', 'chief', 'ch', 'sch'):
+            r = self.s.confrontation_create(self.people['adj'])
+            self.assertTrue(self.s.confrontation_list(self.people[who])[0]['permissions']['cancel'])
+            result = self.decide(r, 'cancelar', who)
+            self.assertEqual(result['status'], 'cancelado')
+            self.assertTrue(result['archived'])
+        for who in ('fogos', 'other', 'party', 'tutor'):
+            r = self.s.confrontation_create(self.people['adj'])
+            with self.assertRaises(SituationError): self.decide(r, 'cancelar', who)
+        r = self.decide(self.prepared(), 'enviar')
+        for who in ('admin', 'adj', 'chief', 'ch', 'sch'):
+            with self.assertRaises(SituationError): self.decide(r, 'cancelar', who)
+
 
 if __name__ == '__main__': unittest.main()

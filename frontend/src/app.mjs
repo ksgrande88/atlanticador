@@ -1,3 +1,4 @@
+import './button-feedback.mjs';
 import {showError} from './feedback.mjs';
 import './colour-picker.mjs';
 import { DEMO_FEATURES } from './demo.mjs';

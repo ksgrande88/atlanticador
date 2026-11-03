@@ -56,3 +56,14 @@ dialog.confrontation-dialog.metal::before{display:none}dialog.confrontation-dial
 .confrontation-fire-total{font-weight:700;border-top:1px solid #8294aa66;padding-top:6px}
 
 .confrontation-panel.is-collapsed{height:48px;min-height:48px;max-height:48px;align-self:flex-start;overflow:hidden}.confrontation-panel.is-collapsed>.dock-heading{height:38px;min-height:38px;padding:0;justify-content:center}
+
+.confrontation-simulation-buttons{align-items:center;gap:10px;margin:12px 0}
+.confrontation-simulation-buttons>.confrontation-accept{font-weight:800;border:2px solid #f5d38b;background:linear-gradient(#f7dfa6,#d1a34d);color:#182435;padding:9px 16px;min-height:39px;box-shadow:0 0 0 1px #6b4a1b,0 3px 9px #0006,inset 0 1px #fff8}
+.confrontation-simulation-buttons>.confrontation-accept:enabled:hover{background:linear-gradient(#ffedc7,#edbd65);color:#102039}
+.confrontation-simulation-buttons>.confrontation-accept:disabled{opacity:.85;cursor:wait}
+.confrontation-actions>.is-processing{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:wait;opacity:.9}
+.confrontation-actions>.is-processing::before{content:'';display:inline-block;flex:none;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:confrontation-processing .7s linear infinite}
+@keyframes confrontation-processing{to{rotate:360deg}}
+@media(prefers-reduced-motion:reduce){.confrontation-actions>.is-processing::before{animation:none;border-right-color:currentColor}}
+
+.confrontation-list-tools{display:inline-flex;align-items:center;gap:7px}
