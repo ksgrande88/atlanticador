@@ -329,7 +329,9 @@ class Confrontations:
                 elif record['status'] not in ('em_aprovacao', 'aguardando_direx'):
                     fail('Confronto fora da aprovação.', 409)
                 checked = self.confrontation_ready(db, record, actor)
-                if not record['reviewed'] or not all(u['position_confirmed'] for u in record['units']):
+                # Administrative effectiveness bypasses final workflow acknowledgements.
+                # Authorization, reason, revisions and data validation still apply above.
+                if not admin and (not record['reviewed'] or not all(u['position_confirmed'] for u in record['units'])):
                     fail('Confira os resultados e a posição de todas as tropas.')
                 if not admin and any(a['actor']['login'] == actor['login'] for a in record['approvals']):
                     fail('Cada pessoa concede apenas uma aprovação.', 403)

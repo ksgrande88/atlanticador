@@ -35,3 +35,18 @@ dialog.confrontation-dialog.metal::before{display:none}dialog.confrontation-dial
 .confrontation-simulation .confrontation-table-wrap table{min-width:1050px}
 
 .confrontation-context{padding:12px 14px;border:1px solid #aab8cd88;border-radius:8px;background:#14263bcc}.confrontation-context>p:first-child{font-size:16px;font-weight:700;line-height:1.5;color:#f0f3f8}
+
+/* Main simulation actions sit below the draft controls, in equal columns. */
+.confrontation-simulation-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:4px 0 12px}
+.confrontation-simulation-actions>.control{box-sizing:border-box;width:100%;min-width:0;min-height:52px;margin:0;padding:12px 8px;font-size:14px;font-weight:700;line-height:1.25;white-space:normal;border:1px solid #b1bdcc;border-radius:8px;background:linear-gradient(#43536a,#26384e);color:#f4f6fa;box-shadow:0 2px 5px #0005}
+.confrontation-simulation-actions>.confrontation-simulate-primary{border:2px solid #e9c374;background:linear-gradient(#efd18b,#c79b49);color:#182435;box-shadow:0 2px 7px #0006}
+.confrontation-simulation-actions>.control:enabled:hover{filter:brightness(1.12)}
+.confrontation-simulation-actions>.control:focus-visible{outline:3px solid #f4dfaa;outline-offset:3px}
+.confrontation-simulation-actions>.control:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+
+.confrontation-simulation-footer{align-items:center}.confrontation-simulation-footer>.confrontation-accept{font-weight:700;border:1px solid #e9c374;background:linear-gradient(#efd18b,#c79b49);color:#182435;padding:8px 14px}
+
+.confrontation-status{display:inline-block;font-weight:800;font-size:16px;line-height:1;vertical-align:middle}.confrontation-status.is-ok{color:#78e6a0}.confrontation-status.is-pending{color:#ff817c}.confrontation-submission-pending{font-size:11px;line-height:1.5;color:#d4dfef}
+.confrontation-workspace input[type=checkbox],.confrontation-dialog input[type=checkbox]{appearance:none;flex:none;width:20px;height:20px;min-width:20px;padding:0;border:0;border-radius:3px;vertical-align:middle;cursor:pointer;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 6 12 12M18 6 6 18' fill='none' stroke='%23ff817c' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E") center/20px 20px no-repeat}
+.confrontation-workspace input[type=checkbox]:checked,.confrontation-dialog input[type=checkbox]:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m4 12 5 5L20 6' fill='none' stroke='%2378e6a0' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.confrontation-workspace input[type=checkbox]:focus-visible,.confrontation-dialog input[type=checkbox]:focus-visible{outline:2px solid #e9c374;outline-offset:2px}.confrontation-workspace input[type=checkbox]:disabled,.confrontation-dialog input[type=checkbox]:disabled{cursor:default;opacity:.6}

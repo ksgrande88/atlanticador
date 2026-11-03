@@ -156,12 +156,38 @@ class ConfrontationTests(unittest.TestCase):
 
     def test_direct_admin_effect_and_reversal_reuse_existing_engine(self):
         r = self.prepared()
+        units = deepcopy(r['units'])
+        for unit in units:
+            unit['position_confirmed'] = False
+        r = self.update(r, units=units)
+        self.assertFalse(r['reviewed'])
+        with self.assertRaises(SituationError):
+            self.decide(r, 'enviar')
+        with self.assertRaises(SituationError):
+            self.decide(r, 'efetivar_admin', 'admin')
+        with self.assertRaises(SituationError):
+            self.decide(r, 'efetivar_admin', 'adj', reason='Sem autoridade')
+        self.assertEqual(self.target()['damage'], 0)
         r = self.decide(r, 'efetivar_admin', 'admin', reason='Teste manual de autoridade')
+        self.assertEqual(r['status'], 'efetivado')
+        self.assertEqual(r['history'][-1]['reason'], 'Teste manual de autoridade')
+        effect = self.s.effect_list(self.people['ch'])[0]
+        self.assertTrue(effect['admin_override'])
+        self.assertEqual(effect['admin_reason'], 'Teste manual de autoridade')
         self.assertEqual(self.target()['damage'], 12.3)
         r = self.decide(r, 'anular_admin', 'admin', reason='Reversão do teste')
         self.assertEqual(r['status'], 'anulado')
         self.assertEqual(self.target()['damage'], 0)
         self.assertEqual(r['effect_status'], 'anulado')
+
+    def test_admin_accepts_checked_positions_with_cleared_final_review(self):
+        r = self.prepared()
+        r = self.update(r, operations=deepcopy(r['operations']))
+        self.assertTrue(all(u['position_confirmed'] for u in r['units']))
+        self.assertFalse(r['reviewed'])
+        r = self.decide(r, 'efetivar_admin', 'admin', reason='Posições conferidas, revisão geral invalidada')
+        self.assertEqual(r['status'], 'efetivado')
+        self.assertEqual(self.target()['damage'], 12.3)
 
     def test_readiness_confirmation_and_return(self):
         r = self.s.confrontation_create(self.people['adj'])

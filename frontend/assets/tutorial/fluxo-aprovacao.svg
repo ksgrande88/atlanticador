@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="860" viewBox="0 0 1200 860" role="img" aria-labelledby="title desc">
+<title id="title">Fluxo de revisão e aprovação das alterações</title><desc id="desc">O partido prepara e revisa uma proposta. Após aprovação interna, ela segue à DIREx. Propostas não aprovadas são descartadas. A confirmação final permite sua aplicação à situação oficial.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#eac576"/></marker></defs>
+<style>text{font-family:Arial,sans-serif;fill:#f5f7fc;text-anchor:middle;paint-order:stroke;stroke:#152339;stroke-width:3px;stroke-linejoin:round}.title{font-size:31px;font-weight:bold}.group{font-size:21px;fill:#eac576;font-weight:bold}.label{font-size:21px;font-weight:bold}.small{font-size:18px}.card{fill:none;stroke:#c9d4e4;stroke-width:2.5}.decision{fill:none;stroke:#eac576;stroke-width:3}.line{fill:none;stroke:#eac576;stroke-width:3;marker-end:url(#arrow)}.yes{fill:#9de0bb;font-size:19px;font-weight:bold}.no{fill:#ffb3aa;font-size:19px;font-weight:bold}</style>
+<text class="title" x="600" y="48">Da proposta à situação oficial</text><text class="small" x="600" y="80">Fluxo de revisão e aprovação</text>
+<text class="group" x="175" y="136">01 · PARTIDO</text>
+<rect class="card" x="40" y="172" width="200" height="106" rx="18"/><text class="label" x="140" y="212">Adjunto de seção</text><text class="small" x="140" y="245">Prepara a proposta</text>
+<rect class="card" x="286" y="172" width="200" height="106" rx="18"/><text class="label" x="386" y="212">Chefe de seção</text><text class="small" x="386" y="245">Revisa o registro</text>
+<rect class="card" x="532" y="172" width="220" height="106" rx="18"/><text class="label" x="642" y="207">Subcomandante /</text><text class="label" x="642" y="235">Comandante</text><text class="small" x="642" y="261">Confere a proposta</text>
+<path class="line" d="M240 225H280"/><path class="line" d="M486 225H526"/><path class="line" d="M752 225H790"/>
+<path class="decision" d="M875 149 956 225 875 301 794 225Z"/><text class="label" x="875" y="232">Aprovado?</text>
+<path class="line" d="M956 225H1024"/><text class="no" x="992" y="207">Não</text>
+<rect x="1032" y="188" width="148" height="74" rx="14" fill="none" stroke="#ffb3aa" stroke-width="2.5"/><text class="label" x="1106" y="232">Descarte</text>
+<path class="line" d="M875 301V340H140V438"/><text class="yes" x="902" y="330">Sim</text>
+<text class="group" x="175" y="401">02 · DIREX</text>
+<rect class="card" x="40" y="444" width="200" height="106" rx="18"/><text class="label" x="140" y="484">Operador DIREx</text><text class="small" x="140" y="517">Recebe a proposta</text>
+<rect class="card" x="286" y="444" width="200" height="106" rx="18"/><text class="label" x="386" y="484">Chefe de célula</text><text class="small" x="386" y="517">Revisa o registro</text>
+<rect class="card" x="532" y="444" width="220" height="106" rx="18"/><text class="label" x="642" y="484">SCh / Ch DIREx</text><text class="small" x="642" y="517">Confere a proposta</text>
+<path class="line" d="M240 497H280"/><path class="line" d="M486 497H526"/><path class="line" d="M752 497H790"/>
+<path class="decision" d="M875 421 956 497 875 573 794 497Z"/><text class="label" x="875" y="504">Aprovado?</text>
+<path class="line" d="M956 497H1024"/><text class="no" x="992" y="479">Não</text>
+<rect x="1032" y="460" width="148" height="74" rx="14" fill="none" stroke="#ffb3aa" stroke-width="2.5"/><text class="label" x="1106" y="504">Descarte</text>
+<path class="line" d="M875 573V630H600V683"/><text class="yes" x="902" y="607">Sim</text>
+<rect x="330" y="690" width="540" height="112" rx="20" fill="none" stroke="#9de0bb" stroke-width="3"/><text class="label" x="600" y="737">Aplicação à situação oficial</text><text class="small" x="600" y="771">Após concluir as aprovações previstas</text>
+</svg>

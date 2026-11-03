@@ -39,6 +39,16 @@ const slides = [
 ,
   ["Como ler a situação de uma tropa", "A porcentagem indica a capacidade remanescente após a degradação. D identifica uma alteração realizada pela DIREx. Os estados podem aparecer juntos: Cfm / Ntz significa uma tropa confirmada e neutralizada. Uma tropa confirmada (Cfm) fica visível também para o partido inimigo, mesmo após outras alterações de estado. As siglas se acumulam com / entre elas; qualquer recuperação efetiva acrescenta Rcp sem apagar as anteriores."]
 ];
+// Explicit assets keep existing images stable when new steps are inserted.
+slides.forEach((slide,index)=>slide.push(index===9?'10.svg':`${index+1}.jpg`));
+slides.splice(9,0,["Fluxo de revisão e aprovação", "O partido prepara a proposta e realiza sua revisão interna. Após a aprovação, o registro segue para revisão e decisão da DIREx. O fluxograma apresenta os responsáveis e os caminhos de aprovação ou descarte antes da aplicação à situação oficial.", "fluxo-aprovacao.svg"]);
+slides.push(
+ ["Confronto: registro e conferência", "No menu Confronto, crie o registro, preencha sua descrição e selecione os itens que serão analisados. Abra Conferir escalão e natureza, revise os campos de cada linha e marque Conferido antes de confirmar com OK.", "confronto-11-12.svg"],
+ ["Pareceres das células", "O painel reúne as respostas de cada célula da DIREx. Abra Responder para preencher e revisar os campos. Quando não houver responsável disponível, o operador autorizado de Movimento e Manobra pode usar Bypassar Célula e registrar a justificativa. Consulte as referências e documente as avaliações subjetivas.", "confronto-13-14.svg"],
+ ["Parecer de Fogos e acesso à simulação", "A janela de Fogos permite incluir, revisar e remover linhas do formulário. Confira as respostas registradas e as marcações de conferência. Depois, use Simular Confronto. As imagens mostram a disposição anterior do botão; na interface atual ele aparece em destaque abaixo de Salvar rascunho.", "confronto-15-16.svg"],
+ ["Tela de simulação", "A tela reúne as colunas DAMEPLAN, CombaTer, SBE adaptado e ATLANTICADOR, além dos campos de resultado e da Memória de cálculo. Aceitar Simulação salva os dados e fecha a janela, abrindo o painel Reposicionar tropas. Desfazer simulação, no painel principal, retorna ao registro anterior e preserva os pareceres.", "confronto-17.jpg"],
+ ["Conferência final e aprovação", "No painel Reposicionar tropas, revise os destinos de prévia e os valores de cada item. Use Escolher destino no mapa ou Manter posição e marque Conferido. Ao terminar, selecione Conferir resultados no painel e depois Enviar para aprovação. O registro segue a sistemática de dupla aprovação, como na aba Efeitos.", "confronto-18.jpg"]
+);
 const trigger = document.getElementById('open-tutorial');
 const dialog = document.createElement('dialog');
 dialog.id = 'tutorial-dialog';
@@ -51,6 +61,7 @@ const find = id => dialog.querySelector('#tutorial-' + id);
 const media = dialog.querySelector('.tutorial-media');
 let current = 0;
 const step = find('step');
+find('progress').max = slides.length;
 slides.forEach(([title], index) => step.add(new Option((index + 1) + '. ' + title, String(index))));
 step.addEventListener('change', () => show(Number(step.value)));
 let touchStart = null, suppressClick = false;
@@ -74,8 +85,8 @@ function zoom(value) {
 }
 function show(index) {
  current = Math.max(0, Math.min(slides.length - 1, index));
- const [title, caption] = slides[current];
- find('image').src = new URL('../assets/tutorial/' + (current === 9 ? '10.svg' : (current + 1) + '.jpg'), import.meta.url).href;
+ const [title, caption, asset] = slides[current];
+ find('image').src = new URL('../assets/tutorial/' + asset, import.meta.url).href;
  find('image').alt = title;
  find('count').textContent = (current + 1) + ' / ' + slides.length;
  find('heading').textContent = title;
