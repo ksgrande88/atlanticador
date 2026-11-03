@@ -81,3 +81,21 @@ um link do card. Preservar contas, banco e demais dados operacionais fora do Git
 Os PDFs permanecem no Drive. Substituir o conteúdo de um arquivo preservando seu
 ID mantém o botão existente; criar um documento com novo ID requer atualizar o
 link em `frontend/direx.html` e seguir o fluxo acima.
+
+
+## Entrada dos tutores — 02 NOV 2026
+
+A página inicial apresenta TUTORES antes de DIREx, Azul e Vermelho. Os emblemas
+EGN e ECEME ficam lado a lado, com ECEMAR centralizada abaixo. A entrada
+`/tutores` mostra instruções e usa a autenticação existente: somente contas
+habilitadas ingressam; a senha temporária exige troca antes de liberar os dados.
+
+O tutor segue diretamente para `/mapa`, inicialmente com a visão DIREx aberta.
+Seu perfil continua `tutor` e somente leitura, com consulta às três fontes. Isso
+não concede autoridade de edição ou acesso ao card de pastas: `/direx` e
+`/direx.html` redirecionam o tutor ao mapa. A DIREx mantém seu card de documentos,
+com ATLANTICADOR como terceiro acesso direto, fora de Cartas/KMZ.
+
+A composição usa os emblemas já existentes na aplicação. Não altera cadastros,
+senhas, aprovações de contas ou dados do exercício. O endereço temporário continua
+sendo mantido somente no redirecionamento do repositório Card-DIREx.

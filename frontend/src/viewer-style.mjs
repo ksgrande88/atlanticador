@@ -1,6 +1,6 @@
 // Presentation corrections never rewrite the source scene or the party KMZ.
 export function displayStyle(node, {party='direx'}={}) {
-  if(node.confirmedEnemy&&node.type==='point'&&node.style?.symbol==='image')return {...node.style,symbolAffiliation:'vermelho'};
+  if(node.confirmedEnemy&&node.type==='point'&&node.style?.symbol==='image')return {...node.style,symbolAffiliation:party==='direx'&&node.kmzParty==='vermelho'?'azul':'vermelho'};
   const redReference=node.kmzParty==='direx'&&String(node.kmzPath||'').split('/').some(x=>x.trim().toLowerCase()==='vermelho');
   if(party==='direx'&&(node.kmzParty==='vermelho'||redReference)&&node.type==='point'&&node.style?.symbol==='image')return {...node.style,symbolAffiliation:'vermelho'};
   if(party==='vermelho'&&node.kmzParty==='vermelho'&&!node.confirmedEnemy&&node.type==='point'&&node.style?.symbol==='image')return {...node.style,symbolAffiliation:'azul'};

@@ -70,10 +70,16 @@ try{
   const ctxFor=async item=>{const img=new Image();img.src=item.data;await img.decode();const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);return ctx.getImageData(0,0,c.width,c.height).data;};
   const pixels=await ctxFor(friendly);let red=0,blue=0;for(let i=0;i<pixels.length;i+=4){if(pixels[i+3]>80&&pixels[i]-pixels[i+1]>35)red++;if(pixels[i+3]>80&&pixels[i+2]-pixels[i]>32)blue++;}
   const style=displayStyle({type:'point',kmzParty:'vermelho',style:{symbol:'image',image:asset}},{party:'direx'});
-  return {hostile,friendly,red,blue,direx:style.symbolAffiliation};
+  const {loadCalunga,generateCalunga}=await import('/src/calunga-generator.mjs'),catalog=await loadCalunga();
+  const generated=generateCalunga(catalog,{symbol_set:'10',symbol_code:'12110000',echelon_code:'16',modifier1:'00',modifier2:'00',transversal:'3',designation:'33',subordination:'2',ftpc:'0'});
+  const native=await hostileSymbol({type:'svg',data:generated.hostile_symbol_svg}),convertedNative=await hostileSymbol({type:'svg',data:generated.symbol_svg});
+  if(!native||!convertedNative)throw Error('Moldura nativa não reconhecida');
+  const contact={type:'point',kmzParty:'vermelho',confirmedEnemy:true,officialState:{confirmed:true},style:{symbol:'image',image:asset}};
+  const {conditionLabels}=await import('/src/unit-conditions.mjs');
+  return {hostile,friendly,native,convertedNative,red,blue,direx:style.symbolAffiliation,contact:displayStyle(contact,{party:'direx'}).symbolAffiliation,redOwn:displayStyle({...contact,confirmedEnemy:false},{party:'vermelho'}).symbolAffiliation,redEnemy:displayStyle(contact,{party:'vermelho'}).symbolAffiliation,confirmed:conditionLabels(contact.officialState)};
  });
- assert.equal(converted.direx,'vermelho');assert.equal(converted.red,0);assert(converted.blue>100);
- mkdirSync('output/admin-party-view',{recursive:true});for(const key of ['hostile','friendly'])writeFileSync('output/admin-party-view/'+key+'.png',Buffer.from(converted[key].data.split(',')[1],'base64'));
+ assert.equal(converted.contact,'azul');assert.equal(converted.redOwn,'azul');assert.equal(converted.redEnemy,'vermelho');assert.equal(converted.confirmed,'Cfm');assert.equal(converted.direx,'vermelho');assert.equal(converted.red,0);assert(converted.blue>100);
+ mkdirSync('output/admin-party-view',{recursive:true});for(const key of ['hostile','friendly','native','convertedNative'])writeFileSync('output/admin-party-view/'+key+'.png',Buffer.from(converted[key].data.split(',')[1],'base64'));
  console.log('PASS: azul claro vira losango para DIREx e losango vira retângulo azul para o próprio Vermelho');
  await admin.locator('[data-party=vermelho]').click();await admin.locator('#effects-panel h2').getByText('Efeitos · Vermelho · Ch Seção TO',{exact:true}).waitFor();await admin.screenshot({path:'output/admin-party-view/desktop.png'});await admin.setViewportSize({width:390,height:844});await admin.screenshot({path:'output/admin-party-view/mobile.png'});
  assert.deepEqual(errors,[]);console.log('PASS: desktop/mobile sem erros de interface');

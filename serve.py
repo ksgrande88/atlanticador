@@ -107,7 +107,7 @@ class Handler(SimpleHTTPRequestHandler):
                 with self.situation.transaction() as db:
                     rights=self.situation.confrontation_rights(self.situation.actor(db,session['user']))
             return self.reply(200, {'user': session['user'], 'csrf': session['csrf'], 'password_change_required': session.get('password_change_required', False),'confrontation_permissions':rights})
-        if session and session.get('password_change_required') and path not in ('/', '/index.html', '/login', '/login.html', '/azul', '/vermelho', '/azul.html', '/vermelho.html', '/src/login.mjs', '/src/login.css', '/src/party-entry.mjs', '/src/party-entry.css', '/src/access-card.css') and not path.startswith('/assets/login/'):
+        if session and session.get('password_change_required') and path not in ('/', '/index.html', '/login', '/login.html', '/azul', '/vermelho', '/azul.html', '/vermelho.html', '/tutores', '/tutores.html', '/src/tutor-entry.mjs', '/src/login.mjs', '/src/login.css', '/src/party-entry.mjs', '/src/party-entry.css', '/src/access-card.css') and not path.startswith('/assets/login/'):
             if path.startswith('/api/'):
                 return self.reply(403, {'error': 'TROCA DE SENHA OBRIGATÓRIA', 'password_change_required': True})
             self.send_response(303);self.send_header('Location', '/');self.end_headers();return
@@ -240,7 +240,7 @@ class Handler(SimpleHTTPRequestHandler):
                     self.wfile.write(data)
                 return
             return self.reply(404, {'error': 'Serviço desconhecido.'})
-        public = path in ('/', '/index.html', '/login', '/login.html', '/azul', '/vermelho', '/azul.html', '/vermelho.html', '/src/login.mjs', '/src/login.css', '/src/party-entry.mjs', '/src/party-entry.css', '/src/access-card.css') or path.startswith('/assets/login/')
+        public = path in ('/', '/index.html', '/login', '/login.html', '/azul', '/vermelho', '/azul.html', '/vermelho.html', '/tutores', '/tutores.html', '/src/tutor-entry.mjs', '/src/login.mjs', '/src/login.css', '/src/party-entry.mjs', '/src/party-entry.css', '/src/access-card.css') or path.startswith('/assets/login/')
         if not public and not session:
             if path.endswith('.html') or path in ('/mapa','/direx','/importar'):
                 self.send_response(303)
@@ -255,10 +255,10 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_response(303);self.send_header('Location','/mapa?importar=1');self.end_headers();return
             path='/editor.html'
         if path in ('/direx','/direx.html'):
-            if session['user']['party'] not in ('direx','tutor'):
+            if session['user']['party'] != 'direx':
                 self.send_response(303);self.send_header('Location','/mapa');self.end_headers();return
             path='/direx.html'
-        if path in ('/login','/azul','/vermelho'):
+        if path in ('/login','/azul','/vermelho','/tutores'):
             path += '.html'
         if path == '/mapa':
             path = '/viewer.html'

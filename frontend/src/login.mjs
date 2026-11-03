@@ -2,7 +2,7 @@ const form=document.getElementById('login-form'),status=document.getElementById(
 let loginSession=null;
 let loginAttempt=0;
 const entryParty=document.body.dataset.party;
-const landing=user=>['direx','tutor'].includes(user?.party)?'/direx':'/mapa';
+const landing=user=>user?.party==='direx'?'/direx':'/mapa';
 fetch('/api/session').then(async response=>{if(response.ok){const result=await response.json();if(loginAttempt===0)await enter(result);}}).catch(()=>{});
 form.addEventListener('submit',async event=>{
  event.preventDefault();loginAttempt++;const button=form.querySelector('button[type=submit]');button.disabled=true;button.textContent='Entrando…';status.hidden=true;

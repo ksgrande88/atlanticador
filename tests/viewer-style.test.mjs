@@ -24,3 +24,12 @@ test('referência documental de tropa vermelha mantém afiliação hostil na DIR
  assert.equal(displayStyle(node,{party:'direx'}).symbolAffiliation,'vermelho');
  assert.equal(displayStyle({...node,kmzPath:'KMZ DIREx / Pontos de interesse'},{party:'direx'}),style);
 });
+
+test('DIREx vê contato Azul confirmado na fonte Vermelho em azul; o partido Vermelho vê inimigo vermelho',()=>{
+ const node={type:'point',kmzParty:'vermelho',confirmedEnemy:true,officialState:{confirmed:true},style:{symbol:'image',image:{type:'png',data:'source'}}},before=structuredClone(node);
+ assert.equal(displayStyle(node,{party:'direx'}).symbolAffiliation,'azul');
+ assert.equal(displayStyle(node,{party:'vermelho'}).symbolAffiliation,'vermelho');
+ assert.equal(displayStyle({...node,kmzParty:'azul'},{party:'direx'}).symbolAffiliation,'vermelho');
+ assert.equal(displayStyle({...node,kmzParty:'azul'},{party:'azul'}).symbolAffiliation,'vermelho');
+ assert.deepEqual(node,before);
+});

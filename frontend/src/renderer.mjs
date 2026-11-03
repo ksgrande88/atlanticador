@@ -23,11 +23,10 @@ export class Renderer {
     if(!affiliation)return asset;
     const hostile=affiliation===true||affiliation==='vermelho';
     if(!hostile){let cached=this.friendlyCache.get(asset);if(!cached){cached={asset:null};this.friendlyCache.set(asset,cached);friendlySymbol(asset).then(result=>{cached.asset=result;this.onAssetReady();}).catch(()=>{});}return cached.asset||asset;}
-    if(asset.hostile)return asset.hostile;
     let cached=this.hostileCache.get(asset);
     if(!cached){
       cached={asset:null,status:'pending'};this.hostileCache.set(asset,cached);
-      hostileSymbol(asset).then(result=>{cached.asset=result;cached.status=result?'ready':'unsupported';this.onAssetReady();}).catch(()=>{cached.status='unavailable';});
+      hostileSymbol(asset.hostile||asset).then(result=>{cached.asset=result;cached.status=result?'ready':'unsupported';this.onAssetReady();}).catch(()=>{cached.status='unavailable';});
     }
     return cached.asset||asset;
   }
@@ -181,8 +180,8 @@ export class Renderer {
   }
   conditionBadge(parent,layer,x,y,scale=1,w=90,h=50){
     const state=layer.officialState;if(!state||(!state.direxChanged&&!state.revision&&!state.damage&&!conditionLabels(state)))return;
-    const stateText=conditionLabels(state),labels=[];if(state.damage)labels.push([`${Math.max(0,100-state.damage).toFixed(1).replace('.',',')}%`,y-h*.52]);if(state.direxChanged??state.revision>0)labels.push(['D',y+h*.3]);if(stateText)labels.push([stateText,y+h]);
-    for(const [text,top]of labels){const damage=/^\d+(?:[.,]\d+)?%$/.test(text),director=text==='D';const badge=svg('g',{'data-official-history':layer.officialId,'data-official-id':layer.officialId,tabindex:0,role:'button','aria-label':text,class:'official-condition'}),label=svg('svg',{x,y:top,width:director?h*.42*32/40:w*(damage?.8:Math.max(.6,text.length*.15)),height:h*(damage?.52:.42),viewBox:director?'0 0 32 40':'0 0 100 40',overflow:'visible',preserveAspectRatio:director?'xMinYMid meet':'none'});label.append(svg('text',{x:2,y:31,'font-size':32,'font-weight':damage?800:400,fill:'#ffe144',stroke:'#000','stroke-width':damage?7:4,'paint-order':'stroke','stroke-linejoin':'round','font-family':'Arial, sans-serif',textLength:director?undefined:96,lengthAdjust:director?undefined:'spacingAndGlyphs'},text));badge.append(label);parent.append(badge);}
+    const stateText=conditionLabels(state),labels=[],labelX=x+Math.max(3,w*.08);if(state.damage)labels.push([`${Math.max(0,100-state.damage).toFixed(1).replace('.',',')}%`,y-h*.4]);if(state.direxChanged??state.revision>0)labels.push(['D',y+h*.22]);if(stateText)labels.push([stateText,y+h*.74]);
+    for(const [text,top]of labels){const damage=/^\d+(?:[.,]\d+)?%$/.test(text),textWidth=damage?100:Math.max(32,text.length*24);const badge=svg('g',{'data-official-history':layer.officialId,'data-official-id':layer.officialId,tabindex:0,role:'button','aria-label':text,class:'official-condition'}),label=svg('svg',{x:labelX,y:top,width:w*.8*textWidth/100,height:h*.52,viewBox:`0 0 ${textWidth} 40`,overflow:'visible',preserveAspectRatio:'none'});label.append(svg('text',{x:2,y:31,'font-size':32,'font-weight':800,fill:'#ffe144',stroke:'#000','stroke-width':7,'paint-order':'stroke','stroke-linejoin':'round','font-family':'Arial, sans-serif',textLength:damage?96:undefined,lengthAdjust:damage?'spacingAndGlyphs':undefined},text));badge.append(label);parent.append(badge);}
   }
 
   handle(p,fid,vid,hit,active=false){
