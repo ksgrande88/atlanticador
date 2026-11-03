@@ -86,8 +86,22 @@ class ConfrontationTests(unittest.TestCase):
                     {'expected_revision': r['revision'], 'cell': 'fogos', 'form': form})
         self.assertEqual(self.s.confrontation_list(self.people['adj'])[0]['revision'], r['revision'])
 
+    def test_situation_chart_consults_without_any_operational_right(self):
+        r = self.prepared()
+        rows = self.s.confrontation_list(self.people['other'])
+        self.assertEqual(rows[0]['id'], r['id'])
+        rights = rows[0]['permissions']
+        self.assertTrue(rights['view'])
+        for key in ('manage', 'chief', 'final', 'divine'): self.assertFalse(rights[key])
+        self.assertEqual(rights['respond'], [])
+        with self.assertRaises(SituationError): self.s.confrontation_create(self.people['other'])
+        with self.assertRaises(SituationError): self.s.confrontation_update(self.people['other'], r['id'], {'expected_revision':r['revision'], 'description':'Inválido'})
+        for action in ('enviar', 'conferir', 'aprovar', 'efetivar_admin', 'anular_admin'):
+            with self.assertRaises(SituationError): self.decide(r, action, 'other', reason='Teste')
+        with self.assertRaises(SituationError): self.s.confrontation_response(self.people['other'], r['id'], {'expected_revision':r['revision'], 'cell':'fogos', 'note':'Não autorizado'})
+
     def test_access_numbering_and_no_default_initiative(self):
-        for who in ('party', 'tutor', 'other'):
+        for who in ('party', 'tutor'):
             with self.assertRaises(SituationError): self.s.confrontation_list(self.people[who])
         with self.assertRaises(SituationError): self.s.confrontation_create(self.people['fogos'])
         r = self.s.confrontation_create(self.people['adj'])

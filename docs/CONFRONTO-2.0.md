@@ -154,3 +154,8 @@ final. Conferido aparece junto dos controles de destino e permanência.
 
 O fundamento é opcional na aprovação normal, obrigatório para devolver, negar,
 intervir com Mão Divina ou reconhecer conflito com efeitos pendentes.
+
+
+### Consulta de Carta Situação — 3 NOV 2026
+
+Carta Situação pode abrir a lista e consultar confrontos. Sua permissão é somente `view`; `manage`, `chief`, `final`, `divine` e `respond` permanecem indisponíveis. A simulação fica desabilitada nessa consulta. O botão superior fica visível para todos, habilitado apenas quando autorizado; a API recusa consultas dos partidos e qualquer escrita sem função competente.

@@ -73,3 +73,10 @@ Degradação e recuperação admitem incrementos de 0,1 ponto percentual até 10
 Qualquer autor pode cancelar seu efeito ainda não aplicado ou agendado pela raiz da lista, preservando a auditoria. Cancelar uma proposta em atendimento encerra seus derivados ainda pendentes; efeitos já aplicados/agendados continuam sujeitos à decisão da direção, sem reversão silenciosa do mapa.
 
 A consulta somente leitura à base do Raspberry identificou representações da 31ª Bda Inf L (Amv) na camada operacional Vermelho, em medidas de manobra e na documentação DIREx/VERMELHO. Não houve exclusão de feições legítimas. A referência documental recebe afiliação hostil na visão DIREx, e camadas ocultas continuam ocultas durante seleção.
+
+
+## Menu e consulta — 3 NOV 2026
+
+Todos os perfis veem Importar, Exportar, Editar, Confronto, Tutorial e Sobre. Botões sem permissão permanecem visíveis e desabilitados. Partidos com atribuição reconhecida usam Editar para propostas; contas leitoras ou estruturas desconhecidas não criam propostas. Importar e Confronto ficam desabilitados para os partidos. O servidor mantém a segregação de fontes e os bloqueios de escrita, independentemente dos botões. Propostas só chegam às células destinatárias depois da aprovação interna; seu acolhimento continua sujeito ao fluxo oficial DIREx.
+
+Carta Situação consulta a tela existente de Confronto e seu histórico, sem criar, editar, simular, responder pareceres ou decidir. Não recebe Mão Divina. A hierarquia dos partidos permanece: TO/FTC com duas aprovações distintas (chefia e ChEM/Cmt), Ciber/Op Esp/CLTO com uma aprovação superior.

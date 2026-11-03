@@ -45,7 +45,7 @@ class Confrontations:
         own = allowed and normalized(actor.get('cell', '')) == normalized(MOVMAN)
         # The existing administrator keeps their cell and receives Mov Man access here.
         manage = own or divine
-        return {'view': allowed and (manage or final or any(normalized(actor.get('cell', '')) in
+        return {'view': allowed and (manage or final or normalized(actor.get('cell', '')) == normalized('carta situação') or any(normalized(actor.get('cell', '')) in
                     {normalized(c) for c in members} for _, members in CELLS.values())),
                 'manage': manage, 'chief': own and actor['function'] == 'chefe_celula',
                 'final': final, 'divine': divine,

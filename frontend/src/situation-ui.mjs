@@ -28,7 +28,7 @@ export function installSituationUI({session,refreshSources,focusElement,onActor=
   function closeMenu(){menu.hidden=true;trigger.setAttribute('aria-expanded','false');}
   function open(){closeMenu();if(!dialog.open)dialog.showModal();}
   async function refresh(){
-    try{state=await request('status');trigger.disabled=false;onActor(state.actor,state.functions);const importer=document.getElementById('import-scenario');if(importer){importer.disabled=!state.can_import;importer.title=state.can_import?'Importar arquivos para o mapa atual':'Importação reservada ao admin, Ch e SCh DIREx';}}
+    try{state=await request('status');trigger.hidden=false;trigger.disabled=['azul','vermelho'].includes(session.user.party)&&!state.can_propose;trigger.title=trigger.disabled?'Conta somente de consulta.':'Propostas e operações conforme sua função; propostas dos partidos não alteram a situação oficial.';onActor(state.actor,state.functions);const importer=document.getElementById('import-scenario');if(importer){importer.disabled=!state.can_import;importer.title=state.can_import?'Importar arquivos para o mapa atual':'Importação reservada ao admin, Ch e SCh DIREx';}}
     catch(e){trigger.disabled=false;if(dialog.open)error(e);}
   }
   async function load(){await refresh();catalog=(await request('elements')).elements;items=(await request('events')).events;}
