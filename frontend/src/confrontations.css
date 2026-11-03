@@ -67,3 +67,5 @@ dialog.confrontation-dialog.metal::before{display:none}dialog.confrontation-dial
 @media(prefers-reduced-motion:reduce){.confrontation-actions>.is-processing::before{animation:none;border-right-color:currentColor}}
 
 .confrontation-list-tools{display:inline-flex;align-items:center;gap:7px}
+
+.confrontation-list .effect-pending-check{color:#edc777;font-size:17px;font-weight:900;opacity:.8}

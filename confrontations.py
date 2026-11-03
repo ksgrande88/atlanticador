@@ -417,8 +417,8 @@ class Confrontations:
                 self.save_effect(db, actor, effect, 'anular_efeito_confronto', reason=reason)
                 record['status'] = 'anulado'
             elif action == 'cancelar':
-                if not rights['cancel'] or record['status'] not in (*EDITABLE, 'negado'):
-                    fail('Cancelamento de rascunhos reservado à administração, Movimento e Manobra e direção da DIREx.', 403)
+                if not rights['cancel'] or record['status'] not in (*EDITABLE, 'negado', 'em_aprovacao', 'aguardando_direx'):
+                    fail('Cancelamento antes da efetivação reservado à administração, Movimento e Manobra e direção da DIREx.', 403)
                 record.update(status='cancelado', archived=True)
             elif action in ('devolver', 'negar'):
                 if not (rights['chief'] or rights['final'] or rights['divine']) or record['status'] not in ('em_aprovacao', 'aguardando_direx') or not reason:

@@ -382,7 +382,7 @@ class ConfrontationTests(unittest.TestCase):
         original = next(x for x in self.s.confrontation_list(self.people['adj']) if x['id'] == r['id'])
         self.assertEqual(original['description'], r['description'])
 
-    def test_cancel_draft_permission_matrix_and_sent_guard(self):
+    def test_cancel_open_permission_matrix_and_effective_guard(self):
         for who in ('admin', 'adj', 'chief', 'ch', 'sch'):
             r = self.s.confrontation_create(self.people['adj'])
             self.assertTrue(self.s.confrontation_list(self.people[who])[0]['permissions']['cancel'])
@@ -392,7 +392,15 @@ class ConfrontationTests(unittest.TestCase):
         for who in ('fogos', 'other', 'party', 'tutor'):
             r = self.s.confrontation_create(self.people['adj'])
             with self.assertRaises(SituationError): self.decide(r, 'cancelar', who)
+        for who in ('admin', 'adj', 'chief', 'ch', 'sch'):
+            r = self.decide(self.prepared(), 'enviar')
+            self.assertEqual(self.decide(r, 'cancelar', who)['status'], 'cancelado')
+            r = self.decide(self.prepared(), 'enviar')
+            r = self.decide(r, 'aprovar', 'chief')
+            self.assertEqual(self.decide(r, 'cancelar', who)['status'], 'cancelado')
         r = self.decide(self.prepared(), 'enviar')
+        r = self.decide(r, 'aprovar', 'chief')
+        r = self.decide(r, 'aprovar', 'sch')
         for who in ('admin', 'adj', 'chief', 'ch', 'sch'):
             with self.assertRaises(SituationError): self.decide(r, 'cancelar', who)
 
