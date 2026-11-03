@@ -608,8 +608,14 @@ map.on('move zoom rotate resize',schedule);
 map.on('move',()=>{if(!panTransition?.active)return;(gridMode==='geographic'?drawGeographicGrid:drawUtmGrid)(map,grid,{visibility:gridVisibility});gridLabels.replaceChildren(...grid.querySelectorAll('text'));grid.dataset.renderKey='';});
 addEventListener('resize',()=>map.invalidateSize());
 document.addEventListener('atl-effect-edit',event=>{
- const editKey=JSON.stringify({...event.detail,focus:false});if(editKey===liveEditKey)return;liveEditKey=editKey;
- liveEdit=event.detail;schedule();
+ const editKey=JSON.stringify({...event.detail,focus:false});if(editKey===liveEditKey&&!event.detail.focus)return;liveEditKey=editKey;
+ liveEdit=event.detail;
+ if(event.detail.focus){
+  const ids=new Set(liveEdit.ids||[]),prefix=liveEdit.additionEffect?'draft-effect-'+liveEdit.additionEffect+'-add-':null,lookup=new Map(scene.nodes.map(n=>[n.id,n])),layers=new Set();
+  for(const node of scene.nodes)if(ids.has(node.officialId)||prefix&&node.id.startsWith(prefix)){layers.add(node.id);let parent=node,seen=new Set();while(parent&&!seen.has(parent.id)){seen.add(parent.id);parent.visible=true;parent=lookup.get(parent.parent);}}
+  if(layers.size){activeParty=['azul','vermelho'].includes(session.user.party)?session.user.party:'direx';for(const tab of document.querySelectorAll('[data-party]'))tab.setAttribute('aria-selected',String(tab.dataset.party===activeParty));renderTree();fitFeatures(displayScene().features.filter(f=>layers.has(f.layerId)));}
+ }
+ schedule();
 });
 
 function focusOfficialElement(element){if(!element)return;

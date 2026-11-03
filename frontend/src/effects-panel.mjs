@@ -1,3 +1,4 @@
+import {effectHistoryRows} from './effect-history.mjs';
 import {applyConditionChange} from './unit-conditions.mjs';
 import {controlResponse} from './control-response.mjs';
 import {dockBox} from './box-dock.mjs';
@@ -38,9 +39,9 @@ export function installEffectsPanel({session,map,onMapMode,onWorkspace=()=>{},on
   const reviewing=!!draft&&!editable()&&!workspace.hidden&&['em_aprovacao','agendado','conflito'].includes(draft.status)&&(['chefe_celula','sch_direx','ch_direx','party_chief','party_final'].includes(actor()?.function)||actor()?.admin_demo);
   const activeDraft=draft&&!workspace.hidden&&!['efetivado','negado','cancelado','arquivado'].includes(draft.status);
   const ids=new Set();if(activeDraft&&editable())for(const [key,values]of toolSelections)if(key.startsWith(draft.id+'/'))for(const id of values)ids.add(id);
-  if(activeDraft)for(const operation of draft.operations||[])ids.add(operation.element_id);
+  if(activeDraft||draft?.status==='efetivado'&&!workspace.hidden)for(const operation of draft.operations||[])ids.add(operation.element_id);
   const movements=reviewing?(draft.operations||[]).filter(op=>op.action==='mover').map(op=>({element_id:op.element_id,destination:op.destination})):!workspace.hidden&&editable()?[...(toolMovements.get(draft.id+'/movement')||new Map()).entries()].filter(([id])=>ids.has(id)).map(([element_id,destination])=>({element_id,destination})):[];
-  const states=[];for(const id of ids){const target=catalog.find(e=>e.id===id);if(!target)continue;const state={damage:target.damage,condition:target.condition,conditions:target.conditions||[],confirmed:!!target.confirmed};for(const op of draft.operations||[]){if(op.element_id!==id)continue;if(reviewing&&op.result){Object.assign(state,op.result);continue;}applyConditionChange(state,op.action,op.amount);} states.push({id,...state});}
+  const states=[];for(const id of activeDraft?ids:[]){const target=catalog.find(e=>e.id===id);if(!target)continue;const state={damage:target.damage,condition:target.condition,conditions:target.conditions||[],confirmed:!!target.confirmed};for(const op of draft.operations||[]){if(op.element_id!==id)continue;if(reviewing&&op.result){Object.assign(state,op.result);continue;}applyConditionChange(state,op.action,op.amount);} states.push({id,...state});}
   document.dispatchEvent(new CustomEvent('atl-effect-edit',{detail:{ids:[...ids],movements,states,focus,reviewing,additionEffect:activeDraft&&draft?.additions?.length?draft.id:null}}));
  }
  function close(){tools.stop();tools.clearPreviews();workspace.hidden=true;trigger.setAttribute('aria-expanded','false');emitEditing();}
@@ -60,7 +61,7 @@ export function installEffectsPanel({session,map,onMapMode,onWorkspace=()=>{},on
   }catch(e){if(!workspace.hidden)error(e);}
  }
  async function create(){await run(async()=>{await flush();tools.stop();tools.clearPreviews();const effect=await request('effects',{});records.unshift(effect);current=effect.id;draft=structuredClone(effect);dirty=false;renderList(true);renderDetail();onWorkspace(records,catalog);});}
- async function choose(id){await run(async()=>{await flush();tools.stop();tools.clearPreviews();current=id;draft=structuredClone(records.find(e=>e.id===id));dirty=false;renderList();renderDetail();emitEditing();});}
+ async function choose(id){await run(async()=>{await flush();tools.stop();tools.clearPreviews();current=id;draft=structuredClone(records.find(e=>e.id===id));dirty=false;renderList();renderDetail();emitEditing(true);});}
  async function archive(){await run(async()=>{if(!cancellable())return;await flush();tools.stop();tools.clearPreviews();await request(`effects/${draft.id}/decision`,{action:'cancelar',expected_revision:draft.revision});current=null;draft=null;await refresh();renderDetail();});}
  function renderList(focus=false){if(rename&&document.activeElement===rename&&!focus)return;list.replaceChildren();for(const effect of effectsForList(records,final()&&!actor()?.can_divine)){const row=el('div',null,'effect-row'+(effect.id===current?' selected':''));
    const name=button(effect.name||'Sem nome',()=>choose(effect.id),'effect-name');if(focus&&effect.id===current){const editor=input('text',effect.name);editor.maxLength=120;editor.placeholder='Nome do efeito';editor.setAttribute('aria-label',focus==='rename'?'Renomear efeito':'Nome do novo efeito');rename=editor;editor.oninput=()=>{draft.name=editor.value;dirty=true;};editor.onblur=()=>run(async()=>{rename=null;await save();});editor.onkeydown=e=>{if(e.key==='Enter')editor.blur();};row.append(editor);queueMicrotask(()=>{editor.focus();editor.select();});}else row.append(name);
@@ -116,7 +117,7 @@ export function installEffectsPanel({session,map,onMapMode,onWorkspace=()=>{},on
   if(draft.confrontation_id)detail.append(el('p','Efeito vinculado a confronto. Revisões e intervenções são feitas na aba Confronto.','effect-warning'));
   if(draft.admin_override&&draft.status==='efetivado')detail.append(el('p','Efetivado imediatamente por Mão Divina.','effect-warning'));
   if(draft.status==='anulado')detail.append(el('p','Efeito anulado por Mão Divina; histórico preservado.','effect-warning'));
-  if(draft.history?.length){const history=el('details');history.append(el('summary','Histórico de decisões'));for(const entry of draft.history)history.append(el('p',`${entry.actor.rank} ${entry.actor.name} · ${entry.action} · ${new Date(entry.at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}${entry.reason?' · '+entry.reason:''}`));detail.append(history);}if(!preserveTools)renderTools();detail.scrollTop=scroll;
+  if(draft.history?.length){const history=el('details',null,'effect-history');history.append(el('summary','Histórico de decisões'));for(const entry of effectHistoryRows(draft,catalog)){const row=el('section',null,'effect-history-entry');row.append(el('p',`${entry.actor.rank||''} ${entry.actor.name} · ${entry.label}`),el('small',new Date(entry.at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})));for(const line of entry.lines)row.append(el('p',line,'effect-history-feature'));if(entry.reason)row.append(el('p','Fundamento: '+entry.reason));history.append(row);}detail.append(history);}if(!preserveTools)renderTools();detail.scrollTop=scroll;
  }
  function renderTools(preferred=null){
   if(final()||draft?.proposal&&!editable()||!draft||!cellAuthor()||['revertido','anulado'].includes(draft.status)){for(const box of toolBoxes.values())box.remove();toolBoxes.clear();return;}

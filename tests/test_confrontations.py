@@ -100,6 +100,34 @@ class ConfrontationTests(unittest.TestCase):
             with self.assertRaises(SituationError): self.decide(r, action, 'other', reason='Teste')
         with self.assertRaises(SituationError): self.s.confrontation_response(self.people['other'], r['id'], {'expected_revision':r['revision'], 'cell':'fogos', 'note':'Não autorizado'})
 
+    def test_brigades_are_confirmed_only_on_effectiveness(self):
+        r = self.prepared()
+        before = self.s.catalog(self.people['ch'])
+        selected = {u['element_id'] for u in r['units']}
+        self.assertTrue(all(not e.get('confirmed') for e in before if e['id'] in selected))
+        r = self.decide(r, 'enviar')
+        r = self.decide(r, 'aprovar', 'chief')
+        self.assertTrue(all(not e.get('confirmed') for e in self.s.catalog(self.people['ch']) if e['id'] in selected))
+        r = self.decide(r, 'aprovar', 'sch')
+        after = {e['id']: e for e in self.s.catalog(self.people['ch'])}
+        for e in before:
+            if e['id'] not in selected:
+                continue
+            self.assertTrue(after[e['id']]['confirmed'])
+            self.assertEqual(after[e['id']]['anchor'], e['anchor'])
+        self.assertEqual(self.target()['damage'], 12.3)
+        effect = self.s.effect_list(self.people['ch'])[0]
+        self.assertEqual({o['element_id'] for o in effect['operations'] if o['action'] == 'confirmar'}, selected)
+
+    def test_no_duplicate_confirmation_and_nonbrigade_not_added(self):
+        r = self.prepared()
+        r['units'][0]['echelon'] = 'Rgt'
+        brigade = r['units'][1]
+        r['operations'].append({'element_id': brigade['element_id'], 'expected_revision': brigade['expected_revision'], 'action': 'confirmar'})
+        with self.s.transaction() as db:
+            result = self.s.confrontation_effect(db, r, self.s.actor(db, self.people['ch']))
+        self.assertEqual([op['element_id'] for op in result['operations'] if op['action'] == 'confirmar'], [brigade['element_id']])
+
     def test_access_numbering_and_no_default_initiative(self):
         for who in ('party', 'tutor'):
             with self.assertRaises(SituationError): self.s.confrontation_list(self.people[who])

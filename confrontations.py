@@ -263,6 +263,13 @@ class Confrontations:
             return self.confrontation_result(db, record, actor)
 
     def confrontation_effect(self, db, record, actor):
+        operations = deepcopy(record['operations'])
+        confirmed = {op['element_id'] for op in operations if op['action'] == 'confirmar'}
+        confirmations = [{'element_id': u['element_id'], 'expected_revision': u['expected_revision'],
+                          'action': 'confirmar'} for u in record['units']
+                         if u.get('echelon', '').strip().casefold() in ('bda', 'brigada')
+                         and u['element_id'] not in confirmed]
+        operations = confirmations + operations
         trigger = db.execute('SELECT name FROM triggers WHERE id=?', (record['trigger'],)).fetchone()
         return {'id': record.get('effect_id', record['id']), 'name': record['name'], 'cell': MOVMAN,
                 'confrontation_id': record['id'], 'author': record['author'], 'revision': 0,
@@ -270,7 +277,7 @@ class Confrontations:
                 'description': record['description'], 'public_description': '',
                 'trigger': record['trigger'], 'trigger_name': trigger['name'],
                 'event_gdh': record['event_gdh'], 'effective_from': None,
-                'operations': deepcopy(record['operations']), 'additions': [], 'employed': [],
+                'operations': operations, 'additions': [], 'employed': [],
                 'categories': [], 'approvals': deepcopy(record['approvals'])}
 
     def confrontation_ready(self, db, record, actor):

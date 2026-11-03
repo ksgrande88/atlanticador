@@ -28,3 +28,20 @@ cenários permanece fora deste fluxo.
 Validação: testes dirigidos de Confronto, os dez testes principais e roteiro de
 navegador para seleção, navegação, pop-up, pareceres, permissões, cancelamento,
 persistência, apresentação móvel e importação local. Somente dados descartáveis.
+
+
+## Ajustes de 3 NOV
+
+- Confronto usa escudo e espada; recolhimento reduz a caixa a um botão compacto.
+- O resumo mantém uma única lista de tropas e os blocos laterais de pareceres.
+- Histórico de efeitos identifica feições, alterações e decisões em fonte menor.
+- Selecionar um efeito enquadra as feições e abre suas camadas. Efeitos em vigor
+  destacam os registros atuais sem reaplicar resultados ou movimentações.
+- Na efetivação de um confronto, todas as unidades conferidas como Bda/Brigada
+  recebem confirmação, pelo mecanismo existente de compartilhamento entre partidos.
+  A confirmação não é aplicada no rascunho ou na primeira aprovação, nem duplicada
+  quando já está entre as operações. Regimentos não recebem confirmação automática.
+
+Motor numérico e propostas de otimização de banco/cache não foram alterados.
+A verificação dirigida usa somente dados descartáveis. A falha pré-existente do
+roteiro amplo de exportação de símbolo continua fora deste conjunto de ajustes.

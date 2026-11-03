@@ -54,3 +54,5 @@ dialog.confrontation-dialog.metal::before{display:none}dialog.confrontation-dial
 .confrontation-summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:10px;margin-top:12px;align-items:start}.confrontation-summary-block{min-width:0;padding:12px;border:1px solid #8294aa66;border-radius:8px;background:#14263b77;overflow-wrap:anywhere}.confrontation-summary-block h3{margin:0 0 9px}.confrontation-summary-block>strong{display:block;margin-top:10px;color:#ffe0aa}.confrontation-summary-detail{color:#becbdd;font-size:11px}.confrontation-summary-block small{display:block;margin-bottom:8px}
 
 .confrontation-fire-total{font-weight:700;border-top:1px solid #8294aa66;padding-top:6px}
+
+.confrontation-panel.is-collapsed{height:48px;min-height:48px;max-height:48px;align-self:flex-start;overflow:hidden}.confrontation-panel.is-collapsed>.dock-heading{height:38px;min-height:38px;padding:0;justify-content:center}
