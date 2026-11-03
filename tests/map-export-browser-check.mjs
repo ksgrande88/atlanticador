@@ -89,7 +89,7 @@ try{
 
  await page.route(/https:\/\/.*(?:opentopomap|openstreetmap)\.org\/.*\.png/,async route=>route.fulfill({status:503,headers:{'access-control-allow-origin':'*'},body:'Unavailable'}));
  await open();await page.selectOption('#image-export-format','png');await page.locator('#download-image').click();
- await page.waitForFunction(()=>document.getElementById('image-export-status').textContent.includes('Não foi possível carregar'),{},{timeout:30000});assert(await page.locator('#download-image').isEnabled());assert(await page.locator('#image-export-dialog').isVisible());await page.keyboard.press('Escape');
+ await page.waitForFunction(()=>document.getElementById('app-feedback')?.textContent.includes('Não foi possível carregar'),{},{timeout:30000});assert(await page.locator('#download-image').isEnabled());assert(await page.locator('#image-export-dialog').isVisible());await page.keyboard.press('Escape');
  assert.deepEqual(errors,[]);console.log('PASS submenu, cancelamento, aviso de falha do mapa-base, rodapé Coordenadas e janelas desktop/celular sem erro JavaScript');
  console.log('Tiles sintéticos solicitados: '+tileRequests);
 }finally{await browser?.close();server.kill();}

@@ -1,3 +1,4 @@
+import {showError} from './feedback.mjs';
 import './colour-picker.mjs';
 import { DEMO_FEATURES } from './demo.mjs';
 import { availableFeatures } from './model.mjs';
@@ -31,7 +32,7 @@ const project=renderer.project,unproject=renderer.unproject;
 function element(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
 function button(text,action,attrs={}){const b=element('button',text);b.type='button';Object.assign(b,attrs);b.addEventListener('click',event=>attempt(()=>action(event)));return b;}
 function notice(message){$('notice').textContent=message;$('notice').hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('notice').hidden=true,6500);}
-function attempt(action){try{return action();}catch(error){notice(error.message||String(error));return null;}}
+function attempt(action){try{return action();}catch(error){showError(error);return null;}}
 function loadScene(){
  const original=()=>initialScene(availableFeatures(DEMO_FEATURES,observer),observer);
  try{const saved=JSON.parse(localStorage.getItem(KEY+observer));history=new History(saved?.version===2&&Array.isArray(saved.nodes)&&Array.isArray(saved.features)?saved:original());}
@@ -232,7 +233,7 @@ function openProperties(fid=null,nid=null){
   const kind=field('Representação','symbol',n.style.symbol,'select',[['calunga','Calunga'],['circle','Círculo'],['image','SVG/PNG']]);fields.append(kind.wrap);kind.input.addEventListener('change',()=>{node().style.symbol=kind.input.value;render()});
   const nature=field('Natureza','nature',n.style.nature,'select',[['Infantaria','Infantaria'],['Logística','Logística']]);fields.append(nature.wrap);nature.input.addEventListener('change',()=>{node().style.nature=nature.input.value;render()});
   const upload=field('Trocar SVG/PNG (aplica à camada)','asset',null,'file');upload.input.accept='.svg,.png';fields.append(upload.wrap);
-  upload.input.addEventListener('change',async()=>{try{if(!upload.input.files[0])return;const image=await readSymbol(upload.input.files[0]);if(!propertyPreview)return;node().style.image=image;node().style.symbol='image';node().style.ratio=image.ratio;kind.input.value='image';fields.querySelector('[name=color]').disabled=!image.monochrome;render();}catch(e){notice(e.message)}});
+  upload.input.addEventListener('change',async()=>{try{if(!upload.input.files[0])return;const image=await readSymbol(upload.input.files[0]);if(!propertyPreview)return;node().style.image=image;node().style.symbol='image';node().style.ratio=image.ratio;kind.input.value='image';fields.querySelector('[name=color]').disabled=!image.monochrome;render();}catch(e){showError(e)}});
   const size=field('Largura no terreno (alça no mapa também disponível)','size',n.style.size,'number');fields.append(size.wrap);size.input.addEventListener('input',()=>{node().style.size=Math.max(1,Number(size.input.value)||1);render()});
  }
 }
@@ -386,7 +387,7 @@ $('group').addEventListener('click',()=>attempt(groupSelection));
 $('ungroup').addEventListener('click',()=>mutating(s=>ungroupLayers(s,[...selectedNodes])));$('layer-up').addEventListener('click',()=>attempt(()=>stepSelection(-1)));$('layer-down').addEventListener('click',()=>attempt(()=>stepSelection(1)));$('layer-properties').addEventListener('click',()=>attempt(()=>openProperties(null,activeLayer)));
 $('zoom-slider').addEventListener('input',()=>map.setZoom(Number($('zoom-slider').value)));
 $('root-drop').addEventListener('dragover',e=>e.preventDefault());$('root-drop').addEventListener('drop',e=>{e.preventDefault();let ids;try{ids=JSON.parse(e.dataTransfer.getData('application/x-atlanticador-layers')).ids;}catch{ids=[e.dataTransfer.getData('text/plain')||draggedNode];}mutating(s=>moveLayers(s,ids,destinationRoot()));});
-$('symbol-file').addEventListener('change',async()=>{try{if(!$('symbol-file').files[0])return;asset=await readSymbol($('symbol-file').files[0]);$('symbol-kind').value='image';$('symbol-file-status').textContent=asset.type==='svg'?(asset.monochrome?'SVG monocromático: cor editável.':'SVG multicolorido: cores preservadas.'):'PNG carregado: cores preservadas.';}catch(e){asset=null;notice(e.message);}});
+$('symbol-file').addEventListener('change',async()=>{try{if(!$('symbol-file').files[0])return;asset=await readSymbol($('symbol-file').files[0]);$('symbol-kind').value='image';$('symbol-file-status').textContent=asset.type==='svg'?(asset.monochrome?'SVG monocromático: cor editável.':'SVG multicolorido: cores preservadas.'):'PNG carregado: cores preservadas.';}catch(e){asset=null;showError(e);}});
 $('symbol-form').addEventListener('submit',e=>{e.preventDefault();attempt(()=>{
  const symbol=$('symbol-kind').value;if(symbol==='image'&&!asset)throw Error('Escolha um SVG ou PNG.');
  const name=safeName($('symbol-name').value);recipe={...styleDefaults(),symbol,name,nature:$('symbol-nature').value,echelon:$('symbol-echelon').value,color:$('symbol-color').value,image:asset,ratio:asset?.ratio||1.03,multiple:$('symbol-multiple').checked,custom:true};

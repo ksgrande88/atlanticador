@@ -1,3 +1,4 @@
+import {showError} from './feedback.mjs';
 import {readMapFile} from './exchange.mjs';
 
 // Local cartographic imports never write to the official situation.
@@ -16,7 +17,7 @@ export function installMapImport({trigger,sources,onImport}){
   const party=document.createElement('select');party.setAttribute('aria-label','Camada de destino');for(const source of sources)party.add(new Option(source==='direx'?'DIREx':source==='azul'?'Azul':'Vermelho',source));
   const status=document.createElement('p');status.setAttribute('role','status');status.textContent='Rascunho local · sem publicação';
   const add=document.createElement('button');add.type='button';add.className='control';add.textContent='Adicionar ao mapa';add.disabled=true;let incoming=null,busy=false;
-  file.onchange=async()=>{incoming=null;add.disabled=true;if(!file.files[0])return;busy=true;status.textContent='Lendo arquivo…';try{incoming=await readMapFile(file.files[0],{background:true});status.textContent=`${incoming.scene.features.length} feições · ${incoming.warnings.length} avisos`;add.disabled=!incoming.scene.features.length;}catch(error){status.textContent=error.message;}finally{busy=false;}};
+  file.onchange=async()=>{incoming=null;add.disabled=true;if(!file.files[0])return;busy=true;status.textContent='Lendo arquivo…';try{incoming=await readMapFile(file.files[0],{background:true});status.textContent=`${incoming.scene.features.length} feições · ${incoming.warnings.length} avisos`;add.disabled=!incoming.scene.features.length;}catch(error){showError(error);status.textContent='';}finally{busy=false;}};
   add.onclick=()=>{if(!incoming||busy)return;onImport(incoming.scene,file.files[0].name,party.value);dialog.close();};
   const fileLabel=document.createElement('label'),partyLabel=document.createElement('label');fileLabel.className=partyLabel.className='confrontation-field';fileLabel.append('Arquivo',file);partyLabel.append('Destino',party);dialog.append(heading,fileLabel,partyLabel,status,add);document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
  }

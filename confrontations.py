@@ -7,6 +7,7 @@ import uuid
 
 from profiles import normalized, party_of
 from effect_workflow import clock, encode, fail, coordinates
+from unit_conditions import conditions_of
 
 MOVMAN = 'movimento e manobra'
 CELLS = {
@@ -58,13 +59,19 @@ class Confrontations:
             fail('Confrontos reservados às células participantes e à direção.', 403)
         return actor
 
-    def confrontation_result(self, db, record, actor):
+    def confrontation_result(self, db, record, actor, states=None):
         result = deepcopy(record)
+        degraded = {op['element_id'] for op in record['operations'] if op['action'] == 'degradar'}
+        for op in result['operations']:
+            if op['action'] == 'confirmar' and op['element_id'] in degraded:
+                op.setdefault('automatic', True)
         result['permissions'] = self.confrontation_rights(actor)
         result['history'] = [json.loads(r[0]) for r in db.execute(
             'SELECT body FROM audit WHERE event_id=? ORDER BY seq', (record['id'],))]
-        result['pending'] = self.effect_pending(db, {'id': record.get('effect_id', record['id']),
-                                                    'operations': record.get('operations', [])})
+        result['pending'] = []  # Confrontos do not participate in the independent effects queue.
+        states = self.current_elements(db) if states is None else states
+        result['stale_units'] = [u['name'] for u in record['units']
+                                if not states.get(u['element_id']) or states[u['element_id']]['revision'] != u['expected_revision']]
         if record.get('effect_id'):
             effect = db.execute('SELECT body FROM effect_records WHERE id=?', (record['effect_id'],)).fetchone()
             if effect:
@@ -75,7 +82,8 @@ class Confrontations:
         with self.transaction() as db:
             actor = self.confrontation_actor(db, user)
             records = [json.loads(r[0]) for r in db.execute('SELECT body FROM confrontations')]
-            return [self.confrontation_result(db, r, actor) for r in sorted(records,
+            states = self.current_elements(db)
+            return [self.confrontation_result(db, r, actor, states) for r in sorted(records,
                     key=lambda r: r['created_at'], reverse=True) if archived or not r.get('archived')]
 
     def save_confrontation(self, db, record, actor, action, **details):
@@ -127,10 +135,10 @@ class Confrontations:
                 fail('Selecione tropas distintas dos partidos na situação oficial.')
             ids.add(identity)
             if type(unit.get('expected_revision')) is not int or unit['expected_revision'] != state['revision']:
-                fail('A situação de uma tropa mudou. Confira a seleção novamente.', 409, element=identity)
+                fail(f"A situação de uma tropa mudou. Atualize as tropas do confronto. Tropa: {state['name']}.", 409, element=identity, recovery='refresh_units')
             checked.append({'element_id': identity, 'source': state['source'], 'name': state['name'],
                             'expected_revision': state['revision'], 'initial_damage': state['damage'],
-                            'anchor': state['anchor'], 'conditions': state.get('conditions', []),
+                            'anchor': state['anchor'], 'conditions': conditions_of(state),
                             **{k: text(unit.get(k, ''), 120, k) for k in ('echelon', 'nature', 'type')},
                             'identity_confirmed': unit.get('identity_confirmed') is True,
                             'position_confirmed': unit.get('position_confirmed') is True})
@@ -155,6 +163,8 @@ class Confrontations:
                 fail('Há alterações repetidas para a mesma tropa.')
             seen.add(key)
             op = {'element_id': unit['element_id'], 'expected_revision': unit['expected_revision'], 'action': action}
+            if action == 'confirmar' and operation.get('automatic') is True:
+                op['automatic'] = True
             if action == 'mover':
                 op['destination'] = coordinates(operation.get('destination'))
                 if operation.get('visual') is not None:
@@ -165,7 +175,16 @@ class Confrontations:
                     fail('Informe uma alteração de 0,1 a 100,0 p.p., com uma casa decimal.')
                 op['amount'] = amount
             checked.append(op)
-        return checked
+        degraded = {op['element_id'] for op in checked if op['action'] == 'degradar' and op['amount'] > 0}
+        checked = [op for op in checked if not (op.get('automatic') and op['element_id'] not in degraded)]
+        confirmed = {op['element_id'] for op in checked if op['action'] == 'confirmar'}
+        checked += [{'element_id': identity, 'expected_revision': selected[identity]['expected_revision'],
+                     'action': 'confirmar', 'automatic': True} for identity in selected if identity in degraded - confirmed]
+        if len(checked) > 200:
+            fail('O resultado ultrapassa 200 alterações, incluindo Cfm automático.')
+        order = {'mover': 0, 'degradar': 1, 'restaurar': 2, 'recuperar': 3,
+                 'neutralizar': 4, 'bloquear': 4, 'confirmar': 5, 'destruir': 6}
+        return sorted(checked, key=lambda op: order[op['action']])
 
     def confrontation_update(self, user, identity, body):
         with self.transaction() as db:
@@ -173,6 +192,16 @@ class Confrontations:
             if not self.confrontation_rights(actor)['manage'] or record['status'] not in EDITABLE or record.get('archived'):
                 fail('Somente Movimento e Manobra edita um rascunho ou devolvido.', 403)
             previous = deepcopy(record)
+            if 'observations' in body:
+                record['observations'] = text(body['observations'], 2000, 'Observações')
+            if 'simulation' in body:
+                value = body['simulation']
+                try:
+                    if value is not None and (not isinstance(value, dict) or len(json.dumps(value, allow_nan=False)) > 256000):
+                        raise ValueError()
+                except (ValueError, TypeError, OverflowError, RecursionError):
+                    fail('Simulação salva inválida.')
+                record['simulation'] = deepcopy(value)
             for key, limit in (('name', 120), ('description', 2000)):
                 if key in body:
                     record[key] = text(body[key], limit, key)
@@ -195,8 +224,71 @@ class Confrontations:
                 [{k: v for k, v in u.items() if k != 'position_confirmed'} for u in r['units']])
             if context(record) != context(previous):
                 record['responses'] = {}
-            record.update(reviewed=False, approvals=[], revision=record['revision'] + 1)
+                record['simulation'] = None
+            result_ops = lambda r: [{k: v for k, v in op.items() if k != 'automatic'}
+                                    for op in self.check_operations(r['operations'], r['units']) if op['action'] != 'mover']
+            result_changed = (context(record) != context(previous) or result_ops(record) != result_ops(previous)
+                              or record.get('simulation') != previous.get('simulation'))
+            record.update(reviewed=False if result_changed else record['reviewed'], approvals=[], revision=record['revision'] + 1)
             self.save_confrontation(db, record, actor, 'editar_confronto', previous=previous)
+            return self.confrontation_result(db, record, actor)
+
+    def confrontation_clone(self, user, identity, body):
+        with self.transaction() as db:
+            actor, original = self.load_confrontation(db, user, identity, body)
+            if not self.confrontation_rights(actor)['manage']:
+                fail('Somente Movimento e Manobra clona confrontos.', 403)
+            states = self.current_elements(db)
+            units = []
+            for unit in original['units']:
+                state = states.get(unit['element_id'])
+                if not state:
+                    fail(f"Tropa não está mais disponível: {unit['name']}.", 409)
+                units.append({**unit, 'expected_revision': state['revision'], 'position_confirmed': False})
+            units = self.check_units(db, units)
+            changed = [u['name'] for u, old in zip(units, original['units'])
+                       if any(u.get(k) != old.get(k) for k in ('expected_revision', 'initial_damage', 'anchor', 'conditions'))]
+            record = deepcopy(original)
+            for key in ('effect_id', 'effective_at', 'effective_by', 'effect_status', 'archived', 'decision_reason',
+                        'approved_at', 'approved_by', 'reviewed_by', 'history', 'permissions', 'pending', 'stale_units'):
+                record.pop(key, None)
+            day = game_day()
+            number = 1 + sum(json.loads(r[0])['game_day'] == day for r in db.execute('SELECT body FROM confrontations'))
+            record.update(id=uuid.uuid4().hex, name=(original['name'][:110] + ' · cópia'), game_day=day, number=number,
+                          created_at=clock(), author=actor, revision=0, status='rascunho', units=units,
+                          operations=[], approvals=[], reviewed=False, observations='', clone_of=original['id'],
+                          base_changes=changed, event_gdh=datetime.now(timezone(timedelta(hours=-3))).isoformat())
+            record['responses'] = {} if changed else deepcopy(original['responses'])
+            record['copied_responses'] = deepcopy(original['responses'])
+            simulation = deepcopy(original.get('simulation'))
+            if simulation:
+                simulation.pop('run', None)
+                simulation['selected'] = None
+            record['simulation'] = simulation if not changed else None
+            self.save_confrontation(db, record, actor, 'clonar_confronto', original=original['id'], changed=changed)
+            return self.confrontation_result(db, record, actor)
+
+    def confrontation_refresh(self, user, identity, body):
+        with self.transaction() as db:
+            actor, record = self.load_confrontation(db, user, identity, body)
+            if not self.confrontation_rights(actor)['manage'] or record['status'] in TERMINAL:
+                fail('Atualização reservada a Movimento e Manobra em confronto aberto.', 403)
+            states = self.current_elements(db)
+            units = []
+            for unit in record['units']:
+                state = states.get(unit['element_id'])
+                if not state:
+                    fail(f"Tropa não está mais disponível: {unit['name']}.", 409)
+                units.append({**unit, 'expected_revision': state['revision'], 'position_confirmed': False})
+            units = self.check_units(db, units)
+            changed = [u['name'] for u, old in zip(units, record['units'])
+                       if any(u.get(k) != old.get(k) for k in ('expected_revision', 'initial_damage', 'anchor', 'conditions'))]
+            if changed:
+                record['previous_responses'] = deepcopy(record['responses'])
+                record.update(units=units, operations=[], simulation=None, responses={}, reviewed=False,
+                              approvals=[], status='devolvido', base_changes=changed)
+            record['revision'] += 1
+            self.save_confrontation(db, record, actor, 'atualizar_tropas_confronto', changed=changed)
             return self.confrontation_result(db, record, actor)
 
     def confrontation_response(self, user, identity, body):
@@ -254,6 +346,7 @@ class Confrontations:
             if not record['units'] or not (note or values is not None or form is not None) or bypass and not reason:
                 fail('Registre o parecer e, no bypass, sua justificativa.')
             previous = deepcopy(record['responses'].get(key))
+            record['simulation'] = None
             record['responses'][key] = {'note': note, 'bypass': bypass, 'reason': reason,
                                         **({'values': values} if values is not None else {}),
                                         **({'form': form} if form is not None else {}),
@@ -263,13 +356,7 @@ class Confrontations:
             return self.confrontation_result(db, record, actor)
 
     def confrontation_effect(self, db, record, actor):
-        operations = deepcopy(record['operations'])
-        confirmed = {op['element_id'] for op in operations if op['action'] == 'confirmar'}
-        confirmations = [{'element_id': u['element_id'], 'expected_revision': u['expected_revision'],
-                          'action': 'confirmar'} for u in record['units']
-                         if u.get('echelon', '').strip().casefold() in ('bda', 'brigada')
-                         and u['element_id'] not in confirmed]
-        operations = confirmations + operations
+        operations = self.check_operations(record['operations'], record['units'])
         trigger = db.execute('SELECT name FROM triggers WHERE id=?', (record['trigger'],)).fetchone()
         return {'id': record.get('effect_id', record['id']), 'name': record['name'], 'cell': MOVMAN,
                 'confrontation_id': record['id'], 'author': record['author'], 'revision': 0,
@@ -280,7 +367,7 @@ class Confrontations:
                 'operations': operations, 'additions': [], 'employed': [],
                 'categories': [], 'approvals': deepcopy(record['approvals'])}
 
-    def confrontation_ready(self, db, record, actor):
+    def confrontation_ready(self, db, record, actor, allow_empty=False):
         if not self.closed_in(db):
             fail('A situação oficial ainda não foi estabelecida.', 409)
         if not record['description'] or record['initiative'] not in ('azul', 'vermelho'):
@@ -291,7 +378,27 @@ class Confrontations:
             fail('Selecione os dois partidos e confira a identificação de todas as tropas.')
         if set(record['responses']) != set(CELLS):
             fail('Aguarde os pareceres das células ou registre os bypasses justificados.')
-        return self.effect_validate(db, self.confrontation_effect(db, record, actor))
+        effect = self.confrontation_effect(db, record, actor)
+        if not effect['operations']:
+            if allow_empty:
+                return effect
+            fail('Este confronto não altera a situação das tropas. Ajuste os resultados ou o reposicionamento para enviar.')
+        try:
+            checked = self.effect_validate(db, effect)
+        except Exception as error:
+            from situation import SituationError
+            if isinstance(error, SituationError):
+                name = next((u['name'] for u in units if u['element_id'] == error.details.get('element')), None)
+                if name:
+                    raise SituationError(f'{error} Tropa: {name}.', error.status, **error.details) from error
+            raise
+        if not allow_empty:
+            final = {op['element_id']: op['result'] for op in checked['operations']}
+            states = self.current_elements(db)
+            if not any(any(final[i][k] != states[i][k] for k in ('damage', 'anchor')) or
+                       set(conditions_of(final[i])) != set(conditions_of(states[i])) for i in final):
+                fail('Este confronto não altera a situação das tropas. Ajuste os resultados ou o reposicionamento para enviar.')
+        return checked
 
     def confrontation_decide(self, user, identity, body):
         with self.transaction() as db:
@@ -319,10 +426,10 @@ class Confrontations:
                     fail('Após a chefia, a decisão cabe à direção.', 403)
                 record.update(status='devolvido' if action == 'devolver' else 'negado',
                               approvals=[], reviewed=False, decision_reason=reason)
-            elif action == 'conferir':
+            elif action in ('conferir', 'aceitar'):
                 if not rights['manage'] or record['status'] not in EDITABLE:
                     fail('Conferência reservada a Movimento e Manobra.', 403)
-                self.confrontation_ready(db, record, actor)
+                self.confrontation_ready(db, record, actor, allow_empty=action == 'aceitar')
                 record['reviewed'] = True
                 record['reviewed_by'] = actor
             elif action in ('enviar', 'aprovar', 'efetivar_admin'):
@@ -338,8 +445,8 @@ class Confrontations:
                 checked = self.confrontation_ready(db, record, actor)
                 # Administrative effectiveness bypasses final workflow acknowledgements.
                 # Authorization, reason, revisions and data validation still apply above.
-                if not admin and (not record['reviewed'] or not all(u['position_confirmed'] for u in record['units'])):
-                    fail('Confira os resultados e a posição de todas as tropas.')
+                if not admin and not record['reviewed']:
+                    fail('Aceite a simulação antes de enviar para aprovação.')
                 if not admin and any(a['actor']['login'] == actor['login'] for a in record['approvals']):
                     fail('Cada pessoa concede apenas uma aprovação.', 403)
                 if action == 'enviar':
@@ -356,13 +463,6 @@ class Confrontations:
                     record['approvals'].append({'actor': actor, 'at': clock()})
                     record['status'] = 'aguardando_direx'
                 if admin or len(record['approvals']) == 2:
-                    pending = self.effect_pending(db, checked)
-                    ack = body.get('conflict_ack', [])
-                    if not isinstance(ack, list) or any(not isinstance(x, dict) for x in ack):
-                        fail('Conferência de efeitos pendentes inválida.')
-                    if pending and (sorted((p['effect_id'], p['revision']) for p in pending) !=
-                                    sorted((p.get('effect_id'), p.get('revision')) for p in ack) or not reason):
-                        fail('Confira os efeitos pendentes e fundamente a aplicação.', 409, pending=pending)
                     checked.update(approvals=deepcopy(record['approvals']), approved_at=clock(), approved_by=actor)
                     if admin:
                         checked.update(admin_override=True, admin_reason=reason)

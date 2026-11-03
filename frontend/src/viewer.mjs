@@ -1,3 +1,4 @@
+import {showError} from './feedback.mjs';
 import {installMapImport} from './map-import.mjs';
 import {installConfrontations} from './confrontations.mjs';
 import {installPanTransition} from './pan-transition.mjs';
@@ -54,7 +55,7 @@ $('logout').onclick = async () => {
     const response = await fetch('/api/logout', {method:'POST', headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrf}, body:'{}'});
     if (!response.ok) throw Error('Não foi possível encerrar a sessão.');
     await mapCache.clear();location.replace('/');
-  } catch (error) { notify(error.message); }
+  } catch (error) { showError(error); }
 };
 // Restored pages must revalidate the session, including browser back/forward cache.
 addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
@@ -191,7 +192,7 @@ $('download-image').onclick=async()=>{
     controller.signal.throwIfAborted();
     const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=`atlanticador-${activeParty}-${new Date().toISOString().replace(/[:.]/g,'-')}.${format==='geotiff'?'tif':format}`;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
     $('image-export-dialog').close();notify('Arquivo exportado.');
-  }catch(error){if(!controller.signal.aborted){progress(error.message||'Não foi possível exportar. Tente uma resolução menor.');}}
+  }catch(error){if(!controller.signal.aborted){showError(error);}}
   finally{if(imageExportController===controller)imageExportController=null;updateImageExport();}
 };
 $('export-viewport').onchange=updateExportCount;
@@ -258,7 +259,7 @@ function mutate(action) {
   closeSpider();
   const previous = structuredClone(scene);
   try { action(scene); undoStack.push(previous); if(undoStack.length>12)undoStack.shift();remember();renderTree();schedule(); }
-  catch(error) {scene=previous;notify(error.message);}
+  catch(error) {scene=previous;showError(error);}
 }
 function assemble() {
   closeSpider();
@@ -426,7 +427,7 @@ function fitNode(id) {
 }
 function fitFeatures(features) {
   const points=features.flatMap(f=>verticesOf(f).map(v=>[v.coord[1],v.coord[0]]));
-  const work=document.getElementById('effects-workspace'),left=innerWidth>800?(!work?.hidden?Math.min(work.getBoundingClientRect().right+18,innerWidth-180):$('layers-panel').offsetWidth+32):24;
+  const work=[document.querySelector('#confrontation-workspace .confrontation-panel'),document.querySelector('#effects-workspace .effects-panel')].find(n=>n&&n.getBoundingClientRect().width&&n.getBoundingClientRect().height),left=innerWidth>800?(work?Math.min(work.getBoundingClientRect().right+18,innerWidth-180):$('layers-panel').offsetWidth+32):24;
   if(points.length)map.fitBounds(L.latLngBounds(points),{paddingTopLeft:[left,65],paddingBottomRight:[30,120],maxZoom:12});
 }
 function fitStartup() {

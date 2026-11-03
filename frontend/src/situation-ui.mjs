@@ -1,3 +1,4 @@
+import {showError} from './feedback.mjs';
 import {installEffectsPanel} from './effects-panel.mjs';
 // Event proposals never mutate the map directly. Only effective server snapshots do.
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
@@ -22,7 +23,7 @@ export function installSituationUI({session,refreshSources,focusElement,onActor=
     if(response.status===401){location.replace('/');throw Error('Sessão encerrada.');}
     const data=await response.json();if(!response.ok){const error=Error(data.error||'Não foi possível concluir.');error.details=data;throw error;}return data;
   }
-  function error(err){message.textContent=err.message;message.classList.add('is-error');}
+  function error(err){showError(err);message.textContent='';message.classList.remove('is-error');}
   async function run(action){if(busy)return;busy=true;message.textContent='Processando…';message.classList.remove('is-error');try{await action();}catch(e){error(e);}finally{busy=false;}}
   function heading(title){dialog.replaceChildren();append(dialog,append(el('div',null,'situation-heading'),el('h2',title),button('×',()=>dialog.close())),message);message.textContent='';message.classList.remove('is-error');return dialog;}
   function closeMenu(){menu.hidden=true;trigger.setAttribute('aria-expanded','false');}

@@ -340,3 +340,5 @@ dialog.situation-dialog.metal::before{inset:0;padding:4px}dialog.situation-dialo
 
 /* Overscan is clipped by the map container, not by the retained SVG viewport. */
 #vector-scene,.edit-overlay{overflow:visible}
+
+@media(prefers-reduced-motion:reduce){.effect-edit-blink{animation:none!important}}

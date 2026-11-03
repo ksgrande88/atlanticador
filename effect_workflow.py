@@ -62,10 +62,14 @@ class EffectWorkflow(PartyProposals):
         return effect['status'] == 'efetivado' or (actor.get('cell') and actor['cell'] == effect['cell'])
 
     def effect_pending(self, db, effect):
+        if effect.get('confrontation_id'):
+            return []
         ids = {x['element_id'] for x in effect.get('operations', []) + effect.get('employed', [])}
         pending = []
         for row in db.execute('SELECT body FROM effect_records WHERE id<>?', (effect['id'],)):
             other = json.loads(row[0])
+            if other.get('confrontation_id'):
+                continue
             if other['status'] in ('em_aprovacao','agendado','conflito') and ids.intersection(x['element_id'] for x in other.get('operations',[]) + other.get('employed',[])):
                 pending.append({'effect_id':other['id'],'revision':other['revision'],'name':other['name']})
         for row in db.execute('SELECT body FROM events'):
@@ -95,6 +99,7 @@ class EffectWorkflow(PartyProposals):
             actor = self.actor(db,user); result=[]
             for row in db.execute('SELECT body FROM effect_records'):
                 effect=json.loads(row[0])
+                if effect.get('confrontation_id'): continue
                 if effect.get('archived') and not include_archived: continue
                 if not self.effect_visible(actor,effect): continue
                 item=self.effect_result(db,effect,actor)

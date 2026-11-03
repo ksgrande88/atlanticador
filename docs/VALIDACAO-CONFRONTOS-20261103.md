@@ -1,0 +1,18 @@
+# Validação do fluxo de Confrontos — 3 NOV 2026
+
+Base: `83167a9`. Entrega: persistência da simulação, salvar/aceitar separados, reposicionamento opcional, Cfm somente para degradação positiva, clonagem independente, bloqueio de resultado inócuo, isolamento de Efeitos/Confrontos e caixa comum de erros por cinco segundos acima da escala.
+
+Validação em cópia isolada, com contas, KMZ e bancos descartáveis. Nenhum confronto operacional foi criado, aprovado ou efetivado para testar.
+
+- Python: 210 casos, sem falhas; três casos opcionais pulados pelas condições existentes da suíte. Após os últimos ajustes, repetidos os testes dirigidos de Confrontos.
+- JavaScript: 82 testes aprovados.
+- Navegador: 30 roteiros aplicáveis aprovados, incluindo a nova sequência completa de Confrontos. O roteiro opcional `official-snapshot-browser-check.mjs` exige cópias oficiais indicadas por variável de ambiente e não foi executado.
+- Conferência visual de Simulação em 1440 × 1000 e 390 × 844; tabela com rolagem própria em tela estreita.
+- Erros induzidos com popup aberto: mensagem acima da escala, substituição da anterior e desaparecimento após cinco segundos. Falha de salvamento conserva a janela e permite repetir a ação.
+- Salvar e recarregar recupera rodada, parâmetros e ajustes; voltar descarta somente edições não salvas. Zerar degradação remove Cfm automático mesmo após reabertura. Aceitar não exige conferir posições. Resultado inócuo não envia.
+- Clone usa base vigente, não reaplica as perdas do original e não copia aceitação/aprovações. Atualização de tropas devolve à preparação e conserva pareceres anteriores no histórico.
+- Bateria de regressão inclui efeitos, aprovação, propostas dos partidos, acesso por perfil, editor, importação, exportação, camadas, mapa estruturado, cartografia e desempenho/cache.
+
+Expectativas antigas dos roteiros foram alinhadas à interface já presente na base: importação dentro do mapa, renderização assíncrona das molduras, destaque de efeito em vigor e representação atual da marca D. As verificações de erro passaram a localizar a caixa comum em vez de textos antigos nos painéis.
+
+Publicação: commit/push somente após os resultados acima e conferência do diff. Implantação no Raspberry com backup consistente e verificação do serviço; preservar integralmente o script local não versionado de redefinição de senha e não publicar dados operacionais.

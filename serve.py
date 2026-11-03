@@ -366,7 +366,8 @@ class Handler(SimpleHTTPRequestHandler):
                 if path=='/api/control/confrontations':return self.reply(200,self.situation.confrontation_create(user))
                 confrontation_parts=path.strip('/').split('/')
                 if len(confrontation_parts)==5 and confrontation_parts[:3]==['api','control','confrontations']:
-                    method={'revise':self.situation.confrontation_update,'response':self.situation.confrontation_response,'decision':self.situation.confrontation_decide}.get(confrontation_parts[4])
+                    method={'revise':self.situation.confrontation_update,'response':self.situation.confrontation_response,'decision':self.situation.confrontation_decide,
+                            'clone':self.situation.confrontation_clone,'refresh':self.situation.confrontation_refresh}.get(confrontation_parts[4])
                     if method:return self.reply(200,method(user,confrontation_parts[3],data))
                 effect_parts=path.strip('/').split('/')
                 if len(effect_parts)==5 and effect_parts[:3]==['api','control','effects']:

@@ -1,3 +1,23 @@
+# Fluxo de Confrontos — atualização de 3 NOV 2026
+
+O fluxo vigente exige identificação das tropas e os seis cálculos/pareceres, admitindo os bypasses autorizados com justificativa. Esses pré-requisitos liberam a simulação.
+
+A janela usa **Simular novamente | Salvar simulação atual | Aceitar simulação**. Salvar guarda a rodada, parâmetros e ajustes no servidor e fecha sem aceitar. Reabrir recupera a experiência salva. Voltar para confronto, X e Esc descartam alterações posteriores ao último salvamento. Aceitar salva, registra aceitação e abre o reposicionamento opcional. Não há Conferir resultados nem checks individuais de posição. As duas aprovações por pessoas competentes distintas continuam obrigatórias.
+
+Cfm automático acompanha somente degradação positiva proposta neste confronto; zerar a perda remove apenas esse Cfm automático. O Cfm oficial anterior permanece. As operações são preparadas na ordem movimento, degradação, restauração, recuperação, estados, confirmação e destruição. A regra também vale para confrontos antigos ao validar. Não libera movimento de quem já estava bloqueado nem alteração de quem já estava destruído.
+
+Observações são sempre opcionais no fluxo normal. Bypass, devolução, negação, Mão Divina e anulação conservam justificativas específicas. Confronto sem mudança real não pode avançar; recebe aviso e continua disponível para ajuste. Movimentos ao mesmo ponto e estados já presentes não simulam uma mudança.
+
+Confrontos e Efeitos não compartilham filas, listas nem reconhecimento de pendências. A situação oficial é comum: revisões desatualizadas continuam impedindo sobrescrita. Atualizar tropas compara a base, conserva os pareceres antigos no histórico e devolve o confronto à preparação quando há mudanças.
+
+Clonar cria um novo rascunho com tropas vigentes, identificação e cálculos copiados, sem reaplicar perdas nem copiar aceitação ou aprovações. Mudanças na base são avisadas e exigem reconfirmação dos cálculos. O original permanece intacto.
+
+Clicar em um confronto enquadra as tropas e destaca o conjunto com caixas tracejadas piscantes. A seleção acompanha o trabalho e é limpa ao fechar ou trocar de confronto. Movimento reduzido usa destaque estático. Erros usam uma caixa comum à direita, acima da escala, visível sobre diálogos, por cinco segundos. Cada novo erro substitui o anterior.
+
+Os registros históricos abaixo descrevem versões anteriores e não substituem este fluxo.
+
+---
+
 # Confronto — versão 2.0
 
 Confrontos agrupam alterações arbitradas pelas pessoas. A versão 2.0 oferece

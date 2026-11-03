@@ -1,3 +1,4 @@
+import {showError} from './feedback.mjs';
 import {effectHistoryRows} from './effect-history.mjs';
 import {applyConditionChange} from './unit-conditions.mjs';
 import {controlResponse} from './control-response.mjs';
@@ -33,7 +34,7 @@ export function installEffectsPanel({session,map,onMapMode,onWorkspace=()=>{},on
  const cancellable=()=>draft&&draft.author?.login===actor()?.login&&!draft.effective_at&&!['efetivado','agendado','anulado','revertido'].includes(draft.status);
  const editable=()=>proposalEditable()||draft&&!draft.proposal_id&&cellAuthor()&&draft.cell===actor().cell&&['rascunho','devolvido'].includes(draft.status);
  async function request(path,body){const response=await fetch('/api/control/'+path+(viewParty?((path.includes('?')?'&':'?')+'view_party='+viewParty):''),body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrf},body:JSON.stringify(body)});if(response.status===401){location.replace('/');throw Error('Entre novamente.');}return controlResponse(response);}
- function error(e){message.textContent=e.message||e;message.classList.add('is-error');if(e.status===409&&current)message.append(button('Recarregar efeito',()=>run(async()=>{dirty=false;await refresh();draft=structuredClone(records.find(item=>item.id===current));renderDetail();})));}
+ function error(e){showError(e);message.textContent='';message.classList.remove('is-error');}
  async function run(action){message.textContent='';message.classList.remove('is-error');try{await action();}catch(e){error(e);}}
  function emitEditing(focus=false){
   const reviewing=!!draft&&!editable()&&!workspace.hidden&&['em_aprovacao','agendado','conflito'].includes(draft.status)&&(['chefe_celula','sch_direx','ch_direx','party_chief','party_final'].includes(actor()?.function)||actor()?.admin_demo);
