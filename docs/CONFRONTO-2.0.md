@@ -181,3 +181,5 @@ intervir com Mão Divina ou reconhecer conflito com efeitos pendentes.
 Carta Situação pode abrir a lista e consultar confrontos. Sua permissão é somente `view`; `manage`, `chief`, `final`, `divine` e `respond` permanecem indisponíveis. A simulação fica desabilitada nessa consulta. O botão superior fica visível para todos, habilitado apenas quando autorizado; a API recusa consultas dos partidos e qualquer escrita sem função competente.
 
 A lista mostra um check âmbar enquanto aguarda aprovação da célula, um check verde após a primeira aprovação e dois verdes quando efetivado. O check âmbar indica pendência, sem registrar uma aprovação inexistente.
+
+Durante aprovação da célula ou decisão da DIREx, o cancelamento fica restrito à administração, chefia de Movimento e Manobra e direção. Adjuntos mantêm cancelamento apenas na preparação. Confrontos efetivados continuam exclusivos da anulação pela Mão Divina.

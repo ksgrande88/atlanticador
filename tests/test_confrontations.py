@@ -392,14 +392,16 @@ class ConfrontationTests(unittest.TestCase):
         for who in ('fogos', 'other', 'party', 'tutor'):
             r = self.s.confrontation_create(self.people['adj'])
             with self.assertRaises(SituationError): self.decide(r, 'cancelar', who)
-        for who in ('admin', 'adj', 'chief', 'ch', 'sch'):
+        for who in ('admin', 'chief', 'ch', 'sch'):
             r = self.decide(self.prepared(), 'enviar')
             self.assertEqual(self.decide(r, 'cancelar', who)['status'], 'cancelado')
             r = self.decide(self.prepared(), 'enviar')
             r = self.decide(r, 'aprovar', 'chief')
             self.assertEqual(self.decide(r, 'cancelar', who)['status'], 'cancelado')
         r = self.decide(self.prepared(), 'enviar')
+        with self.assertRaises(SituationError): self.decide(r, 'cancelar', 'adj')
         r = self.decide(r, 'aprovar', 'chief')
+        with self.assertRaises(SituationError): self.decide(r, 'cancelar', 'adj')
         r = self.decide(r, 'aprovar', 'sch')
         for who in ('admin', 'adj', 'chief', 'ch', 'sch'):
             with self.assertRaises(SituationError): self.decide(r, 'cancelar', who)

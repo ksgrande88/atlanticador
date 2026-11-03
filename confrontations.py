@@ -419,6 +419,8 @@ class Confrontations:
             elif action == 'cancelar':
                 if not rights['cancel'] or record['status'] not in (*EDITABLE, 'negado', 'em_aprovacao', 'aguardando_direx'):
                     fail('Cancelamento antes da efetivação reservado à administração, Movimento e Manobra e direção da DIREx.', 403)
+                if record['status'] in ('em_aprovacao', 'aguardando_direx') and not (rights['divine'] or rights['chief'] or rights['final']):
+                    fail('Durante a aprovação, somente administração, chefia de Movimento e Manobra ou direção pode cancelar.', 403)
                 record.update(status='cancelado', archived=True)
             elif action in ('devolver', 'negar'):
                 if not (rights['chief'] or rights['final'] or rights['divine']) or record['status'] not in ('em_aprovacao', 'aguardando_direx') or not reason:
