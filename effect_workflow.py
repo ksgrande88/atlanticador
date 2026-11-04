@@ -6,6 +6,7 @@ import json
 import math
 import re
 import uuid
+import time
 from unit_conditions import has_condition
 from profiles import party_of
 from calunga import normalize_calunga
@@ -45,6 +46,45 @@ class EffectWorkflow(PartyProposals):
 
     def init_effects(self, db):
         db.execute('CREATE TABLE IF NOT EXISTS effect_records(id TEXT PRIMARY KEY,body TEXT NOT NULL)')
+        db.execute('CREATE TABLE IF NOT EXISTS effect_editors(effect_id TEXT PRIMARY KEY,login TEXT NOT NULL,token TEXT NOT NULL,name TEXT NOT NULL,expires REAL NOT NULL)')
+
+    def effect_editor(self, db, identity):
+        row=db.execute('SELECT login,name,token,expires FROM effect_editors WHERE effect_id=? AND expires>?',(identity,time.time())).fetchone()
+        return dict(row) if row else None
+
+    def check_effect_editor(self, db, effect, actor, body):
+        editor=self.effect_editor(db,effect['id'])
+        if editor and (editor['login']!=actor['login'] or editor['token']!=body.get('edit_token')):
+            fail(f"Este efeito está sendo editado por {editor['name']}. Você pode consultá-lo e editar quando essa pessoa sair.",409,editing_by={k:editor[k] for k in ('login','name','expires')})
+        if body.get('edit_token') and not editor:
+            fail('Sua reserva de edição expirou. Suas alterações não foram salvas. Retome a edição antes de continuar.',409,edit_expired=True)
+
+    def effect_edit(self, user, identity, body):
+        with self.transaction() as db:
+            row=db.execute('SELECT body FROM effect_records WHERE id=?',(identity,)).fetchone()
+            if not row:fail('Efeito não encontrado.',404)
+            effect=json.loads(row[0]);actor=self.actor(db,user)
+            if not self.effect_visible(actor,effect):fail('Sem acesso a este efeito.',403)
+            token=body.get('edit_token');action=body.get('action')
+            if not isinstance(token,str) or not 16<=len(token)<=100:fail('Reserva de edição inválida.')
+            editor=self.effect_editor(db,identity)
+            owns=editor and editor['login']==actor['login'] and editor['token']==token
+            if action=='release':
+                db.execute('DELETE FROM effect_editors WHERE effect_id=? AND login=? AND token=?',(identity,actor['login'],token))
+                return {'released':True}
+            if effect.get('proposal'):
+                self.proposal_authorize(actor,effect,editing=True)
+            else:
+                self.effect_permission(db,user,effect,True)
+                if actor['function'] not in ('adjunto','chefe_celula') or actor['cell']!=effect['cell'] or effect.get('proposal_id') or effect.get('confrontation_id'):
+                    fail('Somente a própria célula pode editar o rascunho.',403)
+            if effect.get('archived') or effect['status'] not in ('rascunho','devolvido'):fail('Este efeito não está disponível para edição.',409)
+            if action not in ('acquire','renew'):fail('Ação de edição inválida.')
+            if editor and not owns or action=='renew' and not owns:
+                return {'acquired':False,'editor':{k:editor[k] for k in ('login','name','expires')} if editor else None}
+            expires=time.time()+60;name=' '.join(filter(None,(actor.get('rank'),actor.get('name')))) or actor['login']
+            db.execute('INSERT OR REPLACE INTO effect_editors VALUES(?,?,?,?,?)',(identity,actor['login'],token,name,expires))
+            return {'acquired':True,'expires':expires,**({'effect':self.effect_result(db,effect,actor)} if action=='acquire' else {})}
 
     def effect_permission(self, db, user, effect=None, write=False):
         actor = self.actor(db, user)
@@ -68,6 +108,7 @@ class EffectWorkflow(PartyProposals):
     def effect_result(self, db, effect, actor):
         if effect.get('proposal'):
             result=deepcopy(effect);result['recipients']=grouped_recipients(effect.get('recipients',[]));result['remaining_blocks']=self.proposal_remaining(effect)
+            editor=self.effect_editor(db,effect['id']);result['editing_by']={k:editor[k] for k in ('login','name','expires')} if editor else None
             result['history']=[json.loads(row[0]) for row in db.execute('SELECT body FROM audit WHERE event_id=? ORDER BY seq',(effect['id'],))]
             return result
         if party_of(actor) in ('azul','vermelho'):
@@ -77,6 +118,7 @@ class EffectWorkflow(PartyProposals):
             if not operations and not additions: return None
             return {key:effect.get(key) for key in ('id','name','trigger_name','event_gdh','effective_at','status')} | {'description':effect.get('public_description',''),'operations':operations,'additions':additions}
         result = deepcopy(effect)
+        editor=self.effect_editor(db,effect['id']);result['editing_by']={k:editor[k] for k in ('login','name','expires')} if editor else None
         result['pending'] = self.effect_pending(db, effect)
         result['history'] = [json.loads(row[0]) for row in db.execute('SELECT body FROM audit WHERE event_id=? ORDER BY seq',(effect['id'],))]
         return result
@@ -96,6 +138,7 @@ class EffectWorkflow(PartyProposals):
     def save_effect(self, db, actor, effect, action, **details):
         db.execute('INSERT OR REPLACE INTO effect_records VALUES(?,?)',(effect['id'],encode(effect)))
         self.log(db,actor,action,effect['id'],**details)
+        if effect['status'] not in ('rascunho','devolvido') or effect.get('archived'):db.execute('DELETE FROM effect_editors WHERE effect_id=?',(effect['id'],))
         if effect.get('proposal_id') and action!='acolher_blocos_partido': self.proposal_sync(db,effect['proposal_id'],actor)
 
     def effect_create(self, user):
@@ -176,7 +219,8 @@ class EffectWorkflow(PartyProposals):
                 actor=self.effect_permission(db,user,effect,True)
                 if effect.get('proposal_id'): fail('Os blocos do partido só podem ser aceitos ou rejeitados integralmente.',403)
             if (not effect.get('proposal') and actor['function'] not in ('adjunto','chefe_celula')) or effect['status'] not in ('rascunho','devolvido'): fail('Somente a célula pode editar um rascunho ou efeito devolvido.',403)
-            if body.get('expected_revision')!=effect['revision']: fail('Outra pessoa alterou o efeito. Atualize a lista antes de salvar.',409)
+            self.check_effect_editor(db,effect,actor,body)
+            if body.get('expected_revision')!=effect['revision']: fail('Outra pessoa salvou alterações neste efeito. Suas mudanças não foram salvas; consulte a versão salva antes de continuar.',409)
             previous=deepcopy(effect)
             for key in ('name','trigger','event_gdh','effective_from','description','public_description','operations','additions','employed','categories','recipients'):
                 if key in body: effect[key]=body[key]
@@ -227,6 +271,8 @@ class EffectWorkflow(PartyProposals):
             row=db.execute('SELECT body FROM effect_records WHERE id=?',(identity,)).fetchone()
             if not row: fail('Efeito não encontrado.',404)
             effect=json.loads(row[0]);actor=self.actor(db,user)
+            if effect['status'] in ('rascunho','devolvido') and body.get('action') in ('enviar','cancelar'):
+                self.check_effect_editor(db,effect,actor,body)
             if effect.get('confrontation_id'): fail('Decida sobre este registro pela aba Confronto.',409)
             if body.get('action')=='cancelar' and effect.get('author',{}).get('login')==actor['login'] and party_of(actor)==party_of(effect['author']):
                 if body.get('expected_revision')!=effect['revision']: fail('O efeito mudou. Atualize antes de cancelar.',409)

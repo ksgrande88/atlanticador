@@ -334,14 +334,14 @@ class Handler(SimpleHTTPRequestHandler):
                 user=session['user']
                 view=parse_qs(urlsplit(self.path).query).get('view_party',[None])[0]
                 if view:
-                    if not (path=='/api/control/effects' or re.fullmatch(r'/api/control/effects/[a-f0-9]{32}/(?:revise|decision)',path)):
+                    if not (path=='/api/control/effects' or re.fullmatch(r'/api/control/effects/[a-f0-9]{32}/(?:revise|decision|edit)',path)):
                         raise SituationError('Perfil de teste limitado às propostas do partido.',403)
                     with self.situation.transaction() as db:
                         actor=self.situation.actor(db,user)
                         if actor.get('admin_demo') is not True or view not in ('azul','vermelho'):
                             raise SituationError('Perfil de teste reservado ao administrador.',403)
                     user={**user,'party':view,'role':'chefe','structure':'EM_Cj_'+view,'section':'Teste TO','title':'Ch Seção','_effects_view_party':view}
-                if party_of(user)!='direx' and not (party_of(user) in ('azul','vermelho') and (path=='/api/control/effects' or re.fullmatch(r'/api/control/effects/[a-f0-9]{32}/(?:revise|decision)',path))):return self.reply(403,{'error':'Alterações operacionais reservadas às funções da DIREx.'})
+                if party_of(user)!='direx' and not (party_of(user) in ('azul','vermelho') and (path=='/api/control/effects' or re.fullmatch(r'/api/control/effects/[a-f0-9]{32}/(?:revise|decision|edit)',path))):return self.reply(403,{'error':'Alterações operacionais reservadas às funções da DIREx.'})
                 if path=='/api/control/freeze':
                     with self.sources.lock:
                         if {s['id'] for s in self.sources.status() if s.get('status')=='ok'}!=set(SOURCE_IDS):return self.reply(409,{'error':'Aguarde as três fontes sem erros de sincronização.'})
@@ -371,6 +371,7 @@ class Handler(SimpleHTTPRequestHandler):
                     if method:return self.reply(200,method(user,confrontation_parts[3],data))
                 effect_parts=path.strip('/').split('/')
                 if len(effect_parts)==5 and effect_parts[:3]==['api','control','effects']:
+                    if effect_parts[4]=='edit':return self.reply(200,self.situation.effect_edit(user,effect_parts[3],data))
                     if effect_parts[4]=='revise':return self.reply(200,self.situation.effect_update(user,effect_parts[3],data))
                     if effect_parts[4]=='decision':
                         if data.get('action')=='enviar' and party_of(user)=='direx' and not self.situation.closed:
