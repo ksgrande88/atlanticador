@@ -122,7 +122,7 @@ class Confrontations:
             fail('Outra pessoa alterou o confronto. Recarregue antes de continuar.', 409)
         return actor, record
 
-    def check_units(self, db, units):
+    def check_units(self, db, units, allow_changed=False):
         if not isinstance(units, list) or len(units) > 100:
             fail('Selecione até 100 tropas.')
         states = self.current_elements(db)
@@ -135,7 +135,9 @@ class Confrontations:
             if not state or state['source'] not in ('azul', 'vermelho') or state['kind'] != 'point' or identity in ids:
                 fail('Selecione tropas distintas dos partidos na situação oficial.')
             ids.add(identity)
-            if type(unit.get('expected_revision')) is not int or unit['expected_revision'] != state['revision']:
+            if type(unit.get('expected_revision')) is not int or unit['expected_revision']<0:
+                fail('Revisão da tropa inválida.')
+            if not allow_changed and unit['expected_revision'] != state['revision']:
                 fail(f"A situação de uma tropa mudou. Atualize as tropas do confronto. Tropa: {state['name']}.", 409, element=identity, recovery='refresh_units')
             checked.append({'element_id': identity, 'source': state['source'], 'name': state['name'],
                             'expected_revision': state['revision'], 'initial_damage': state['damage'],
@@ -373,7 +375,7 @@ class Confrontations:
             fail('A situação oficial ainda não foi estabelecida.', 409)
         if not record['description'] or record['initiative'] not in ('azul', 'vermelho'):
             fail('Preencha a descrição e a iniciativa.')
-        units = self.check_units(db, record['units'])
+        units = self.check_units(db, record['units'], allow_changed=True)
         if {u['source'] for u in units} != {'azul', 'vermelho'} or not all(
                 u['identity_confirmed'] and u['echelon'] and u['nature'] for u in units):
             fail('Selecione os dois partidos e confira a identificação de todas as tropas.')

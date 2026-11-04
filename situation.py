@@ -201,7 +201,10 @@ class Situation(Confrontations, EffectWorkflow, StructuredMap):
             element=elements.get(identity)
             if not element or identity in seen:raise SituationError('Elemento desconhecido ou repetido no evento.')
             seen.add(identity)
-            if effect.get('expected_revision')!=element['revision']:raise SituationError('A condição do elemento mudou. Revise a proposta.',409,element=identity)
+            planned=effect.get('expected_revision')
+            if type(planned) is not int or planned<0:raise SituationError('Revisão do elemento inválida.')
+            if planned!=element['revision']:
+                effect={**effect,'planned_revision':effect.get('planned_revision',planned),'expected_revision':element['revision']}
             action=effect.get('action')
             if action not in ('mover','degradar','destruir','neutralizar','bloquear','recuperar','restaurar','confirmar'):raise SituationError('Ação inválida.')
             if has_condition(element,'destruido'):raise SituationError('Elemento destruído não pode ser recuperado ou alterado.',409,element=identity)
@@ -237,17 +240,14 @@ class Situation(Confrontations, EffectWorkflow, StructuredMap):
             identity=item['element_id'];element=elements.get(identity)
             if not element or identity in seen:raise SituationError('Meio empregado desconhecido ou repetido.')
             seen.add(identity)
-            if item.get('expected_revision')!=element['revision']:raise SituationError('A condição de um meio empregado mudou. Revise a proposta.',409,element=identity)
+            if type(item.get('expected_revision')) is not int or item['expected_revision']<0:raise SituationError('Revisão do meio empregado inválida.')
             if has_condition(element,'neutralizado') or has_condition(element,'destruido'):raise SituationError('Elemento neutralizado ou destruído não pode empregar meios.',409,element=identity)
-            means.append({'element_id':identity,'expected_revision':element['revision'],'name':element['name'],'source':element['source'],'condition':element['condition']})
+            means.append({'element_id':identity,'expected_revision':element['revision'],'name':element['name'],'source':element['source'],'condition':element['condition'],
+                          **({'planned_revision':item.get('planned_revision',item['expected_revision'])} if item['expected_revision']!=element['revision'] else {})})
         return {'employed':means,'trigger':trigger,'trigger_name':db.execute('SELECT name FROM triggers WHERE id=?',(trigger,)).fetchone()[0],'description':description.strip(),'public_description':public.strip(),'event_gdh':parsed.isoformat(),'effects':validated}
 
     def pending(self,db,event):
-        targets={e['element_id'] for e in event['effects']+event.get('employed',[])};result=[]
-        for row in db.execute('SELECT body FROM events WHERE id<>?',(event['id'],)):
-            other=json.loads(row['body'])
-            if other['status'] in ('proposto','em_aprovacao') and targets.intersection(e['element_id'] for e in other['effects']+other.get('employed',[])):result.append({'event_id':other['id'],'revision':other['revision'],'description':other['description'],'status':other['status']})
-        return result
+        return []
 
     def events(self,user,element_id=None):
         with self.transaction() as db:
@@ -292,7 +292,7 @@ class Situation(Confrontations, EffectWorkflow, StructuredMap):
             cell=actor['function']=='chefe_celula' and actor['cell']==event['author']['cell']
             if action=='enviar':
                 if not author or event['status']!='proposto':raise SituationError('Somente o autor envia sua proposta.',403)
-                self.validate_event(db,event,self.current_elements(db))
+                event.update(self.validate_event(db,event,self.current_elements(db)))
                 event.update(status='em_aprovacao',stage='celula' if event['author']['function']=='adjunto' else 'direx',submitted_at=now())
             else:
                 if author or actor['function']=='leitor':raise SituationError('O proponente não aprova a própria proposta.',403)
@@ -303,7 +303,7 @@ class Situation(Confrontations, EffectWorkflow, StructuredMap):
                     if not isinstance(reason,str) or not reason.strip() or len(reason)>2000:raise SituationError('Registre o motivo da decisão.')
                     event.update(status='proposto' if action=='devolver' else 'rejeitado',stage='proposta',return_reason=reason.strip());event.pop('approved_at',None);event.pop('approved_by',None)
                 elif action=='aprovar':
-                    self.validate_event(db,event,self.current_elements(db))
+                    event.update(self.validate_event(db,event,self.current_elements(db)))
                     if event['stage']=='celula':event.update(stage='direx',cell_reviewer=actor,cell_reviewed_at=now())
                     elif event['stage']=='direx':
                         if event.get('cell_reviewer',{}).get('login')==actor['login']:raise SituationError('A aprovação final exige outra pessoa após a revisão da célula.',403)
@@ -311,12 +311,7 @@ class Situation(Confrontations, EffectWorkflow, StructuredMap):
                     else:raise SituationError('O evento já está aprovado.',409)
                 elif action=='efetivar':
                     if event['stage']!='efetivacao' or not event.get('approved_at'):raise SituationError('Aprovação final pendente.',409)
-                    self.validate_event(db,event,self.current_elements(db))
-                    pending=self.pending(db,event);expected=sorted((p['event_id'],p['revision']) for p in pending)
-                    ack=body.get('conflict_ack',[])
-                    if not isinstance(ack,list) or any(not isinstance(p,dict) for p in ack):raise SituationError('Conferência de conflitos inválida.')
-                    actual=sorted((p.get('event_id'),p.get('revision')) for p in ack)
-                    if pending and (actual!=expected or not isinstance(reason,str) or not reason.strip()):raise SituationError('Confira as propostas pendentes e registre a decisão antes de efetivar.',409,pending=pending)
+                    event.update(self.validate_event(db,event,self.current_elements(db)))
                     states=self.current_elements(db)
                     for effect in event['effects']:
                         element=states[effect['element_id']];element.update(effect['result']);element['revision']+=1;db.execute('UPDATE elements SET body=? WHERE id=?',(dump(element),element['id']));effect['result']={**effect['result'],'revision':element['revision']}

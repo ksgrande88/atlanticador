@@ -107,7 +107,7 @@ export function installEffectsPanel({session,map,onMapMode,onWorkspace=()=>{},on
   }
   detail.append(actions);
   if(actor()?.can_divine&&!draft.proposal&&!draft.confrontation_id){
-   if(!reason.isConnected)detail.append(field('Fundamento da Mão Divina · obrigatório se houver conflito',reason));
+   if(!reason.isConnected)detail.append(field('Fundamento da Mão Divina · opcional',reason));
    const divine=el('div',null,'effect-divine-actions');divine.setAttribute('aria-label','Mão Divina');
    const immediate=button('Mão Divina - Efeito Imediato',event=>decide('efetivar_admin',event.currentTarget),'control effect-divine-immediate');
    const annul=button('Mão Divina - Anular Efeito',event=>decide('anular_admin',event.currentTarget),'control effect-divine-annul');

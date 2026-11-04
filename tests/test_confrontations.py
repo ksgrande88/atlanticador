@@ -187,7 +187,7 @@ class ConfrontationTests(unittest.TestCase):
         self.assertEqual(r['operations'], operations)
         self.assertEqual(r['history'][-1]['values'], {'azul': 0, 'vermelho': 1.2})
 
-    def test_stale_revision_and_stale_troop_leave_everything_unchanged(self):
+    def test_event_revision_stays_strict_but_other_troop_events_do_not_block(self):
         r = self.prepared()
         with self.assertRaises(SituationError): self.update({**r, 'revision': r['revision'] - 1}, name='Concorrente')
         r = self.decide(r, 'enviar')
@@ -198,8 +198,9 @@ class ConfrontationTests(unittest.TestCase):
             target['revision'] += 1
             import json
             db.execute('UPDATE elements SET body=? WHERE id=?', (json.dumps(target), target['id']))
-        with self.assertRaises(SituationError): self.decide(r, 'aprovar', 'sch')
-        self.assertEqual(self.target()['damage'], 0)
+        r = self.decide(r, 'aprovar', 'sch')
+        self.assertEqual(r['status'], 'efetivado')
+        self.assertEqual(self.target()['damage'], 12.3)
         self.assertEqual(self.s.effect_list(self.people['ch']), [])
 
     def test_direct_admin_effect_and_reversal_reuse_existing_engine(self):
@@ -366,7 +367,7 @@ class ConfrontationTests(unittest.TestCase):
             self.assertEqual(self.s.effect_pending(db, {**pending, 'id': 'a', 'confrontation_id': 'c'}), [])
             other = {**pending, 'id': 'internal-confrontation', 'confrontation_id': 'other-confrontation'}
             db.execute('INSERT INTO effect_records VALUES(?,?)', (other['id'], json.dumps(other)))
-            self.assertEqual([p['effect_id'] for p in self.s.effect_pending(db, {**pending, 'id': 'normal-effect'})], ['independent'])
+            self.assertEqual(self.s.effect_pending(db, {**pending, 'id': 'normal-effect'}), [])
         r = self.decide(r, 'enviar')
         r = self.decide(r, 'aprovar', 'chief')
         r = self.decide(r, 'aprovar', 'sch')

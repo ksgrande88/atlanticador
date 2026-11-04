@@ -13,7 +13,7 @@ CHECKS = (
     ('Movimento, degradação e estado aplicados em conjunto', 'test_effect_workflow.EffectTests.test_move_damage_and_state_can_be_combined_atomically'),
     ('Degradação e recuperação quantitativa', 'test_mvp_contract.MVPContract.test_quantitative_recovery_annotation_survives_other_states'),
     ('Destruição e bloqueio de operações posteriores', 'test_mvp_contract.MVPContract.test_destroyed_remains_irreversible_without_forcing_damage_100'),
-    ('Conflito de revisão impede aplicação parcial', 'test_effect_workflow.EffectTests.test_scheduled_stale_multitarget_effect_changes_nothing'),
+    ('Eventos agendados usam a situação vigente', 'test_effect_workflow.EffectTests.test_scheduled_multitarget_effect_uses_current_revisions'),
     ('Adições e camadas persistem nas fontes corretas', 'test_effect_workflow.EffectTests.test_additions_and_effect_layers_persist_in_correct_sources'),
     ('Falha na atualização mantém o último KMZ válido', 'test_server.ServerTests.test_failed_kmz_refresh_retains_valid_snapshot'),
 )

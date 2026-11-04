@@ -126,7 +126,7 @@ class EffectTests(unittest.TestCase):
         for key in ('author','approvals','cell','history','employed'):self.assertNotIn(key,item)
         self.assertEqual(item['description'],'Resumo público');self.assertTrue(all(o['source']=='azul' for o in item['operations']))
 
-    def test_scheduled_stale_multitarget_effect_changes_nothing(self):
+    def test_scheduled_multitarget_effect_uses_current_revisions(self):
         first=self.target();second=next(e for e in self.s.catalog(self.people['ch']) if e['source']=='azul' and e['name'].startswith('Reserva'))
         ops=[{'element_id':t['id'],'expected_revision':t['revision'],'action':'degradar','amount':20} for t in (first,second)]
         future=datetime.now(timezone(timedelta(hours=-3)))+timedelta(hours=2)
@@ -134,7 +134,8 @@ class EffectTests(unittest.TestCase):
         with self.s.transaction() as db:
             record=self.s.current_elements(db)[second['id']];record['revision']+=1;db.execute('UPDATE elements SET body=? WHERE id=?',(json.dumps(record),record['id']))
         self.s.effects_due(future+timedelta(seconds=1))
-        self.assertEqual(self.target()['damage'],0);self.assertEqual(self.s.effect_list(self.people['ch'])[0]['status'],'conflito')
+        self.assertEqual(self.target()['damage'],20);self.assertEqual(self.s.effect_list(self.people['ch'])[0]['status'],'efetivado')
+        with self.s.transaction() as db:self.assertEqual(self.s.current_elements(db)[second['id']]['damage'],20)
 
     def test_simultaneous_final_approvals_apply_once(self):
         e=self.decision(self.decision(self.create(),'enviar','adj'),'aprovar','chief');barrier=threading.Barrier(2);results=[]
@@ -168,3 +169,45 @@ class EffectTests(unittest.TestCase):
         _,_,root=unpack(self.s.snapshot('azul')[0]);pm=next(pm for pm in root.iter(K+'Placemark') if read_data(pm).get('atl_id')==item['id'])
         visual=list(map(float,read_data(pm)['atl_visual'].split(',')))
         self.assertAlmostEqual(visual[0],-42.9);self.assertAlmostEqual(visual[1],-20.9)
+
+    def test_confirmation_after_other_cell_damage_preserves_damage_and_approvals(self):
+        t=self.target()
+        cfm=self.decision(self.decision(self.create(operations=[{'element_id':t['id'],'expected_revision':0,'action':'confirmar'}]),'enviar','adj'),'aprovar','chief')
+        with self.s.transaction() as db: db.execute("UPDATE roles SET cell='movimento e manobra' WHERE login='adj2'")
+        self.approve(self.create(author='adj2',operations=[{'element_id':t['id'],'expected_revision':0,'action':'degradar','amount':10}]),author='adj2',first='sch',last='ch')
+        cfm=self.decision(cfm,'aprovar','ch')
+        self.assertEqual(cfm['status'],'efetivado');self.assertEqual(len(cfm['approvals']),2)
+        self.assertEqual(self.target()['damage'],10);self.assertTrue(self.target()['confirmed'])
+        self.assertEqual(cfm['operations'][0]['before']['damage'],10)
+        self.assertEqual(cfm['operations'][0]['expected_revision'],1)
+        self.assertEqual(cfm['operations'][0]['planned_revision'],0)
+
+    def test_distinct_pending_effects_accumulate_on_same_troop(self):
+        t=self.target();base={'element_id':t['id'],'expected_revision':0,'action':'degradar'}
+        one=self.decision(self.decision(self.create(operations=[{**base,'amount':20}]),'enviar','adj'),'aprovar','chief')
+        two=self.decision(self.decision(self.create(operations=[{**base,'amount':15}]),'enviar','adj'),'aprovar','chief')
+        self.assertEqual(one['pending'],[]);self.assertEqual(two['pending'],[])
+        self.decision(one,'aprovar','ch');self.decision(two,'aprovar','ch')
+        self.assertEqual(self.target()['damage'],35);self.assertEqual(self.target()['revision'],2)
+
+    def test_schedule_ignores_old_ack_and_adds_to_current_damage(self):
+        future=datetime.now(timezone(timedelta(hours=-3)))+timedelta(hours=2)
+        scheduled=self.approve(self.create(scheduled=future.isoformat()))
+        with self.s.transaction() as db:
+            scheduled['conflict_ack']=[{'effect_id':'old-other-event','revision':0}]
+            db.execute('UPDATE effect_records SET body=? WHERE id=?',(json.dumps(scheduled),scheduled['id']))
+        t=self.target();self.approve(self.create(operations=[{'element_id':t['id'],'expected_revision':0,'action':'degradar','amount':10}]))
+        self.s.effects_due(future+timedelta(seconds=1));self.assertEqual(self.target()['damage'],30)
+        current=next(e for e in self.s.effect_list(self.people['ch']) if e['id']==scheduled['id'])
+        self.assertEqual(current['status'],'efetivado');self.assertEqual(current['operations'][0]['before']['damage'],10)
+
+    def test_new_block_still_prevents_planned_movement_atomically(self):
+        t=self.target();move=self.decision(self.decision(self.create(operations=[{'element_id':t['id'],'expected_revision':0,'action':'mover','destination':[-44,-22]}]),'enviar','adj'),'aprovar','chief')
+        self.approve(self.create(operations=[{'element_id':t['id'],'expected_revision':0,'action':'bloquear'}]))
+        with self.assertRaisesRegex(SituationError,'bloqueado'):self.decision(move,'aprovar','ch')
+        self.assertEqual(self.target()['anchor'],[-45,-23]);self.assertEqual(self.target()['revision'],1)
+
+    def test_independent_confirmation_in_structured_mode(self):
+        self.s=Situation(self.root,self.s.assets,lambda:self.people,structured_map=True)
+        self.test_confirmation_after_other_cell_damage_preserves_damage_and_approvals()
+        self.assertEqual(len(self.s.map_exports(self.people['ch'])['jobs']),2)

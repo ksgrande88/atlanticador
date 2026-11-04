@@ -34,9 +34,8 @@ class DivineActions(unittest.TestCase):
    self.assertEqual(e['status'],'efetivado');self.assertIsNone(e['effective_from']);self.assertTrue(e['admin_override']);self.assertEqual(e['approved_by']['login'],login)
   pending=self.f.decision(self.f.create(),'enviar','adj');e=self.f.create()
   before=self.state()
-  with self.assertRaises(SituationError):self.decide(e,'efetivar_admin')
-  self.assertEqual(self.state(),before)
-  e=self.decide(e,'efetivar_admin',reason='Conflito conferido',conflict_ack=[{'effect_id':pending['id'],'revision':pending['revision']}])
+  e=self.decide(e,'efetivar_admin')
+  self.assertEqual(self.f.target()['damage'],min(100,next(v for v in before.values() if v['id']==self.f.target()['id'])['damage']+20))
   self.assertEqual(e['status'],'efetivado')
   # The ordinary path still needs a second distinct approval.
   pending=self.decide(pending,'anular_admin')

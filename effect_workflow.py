@@ -62,21 +62,8 @@ class EffectWorkflow(PartyProposals):
         return effect['status'] == 'efetivado' or (actor.get('cell') and actor['cell'] == effect['cell'])
 
     def effect_pending(self, db, effect):
-        if effect.get('confrontation_id'):
-            return []
-        ids = {x['element_id'] for x in effect.get('operations', []) + effect.get('employed', [])}
-        pending = []
-        for row in db.execute('SELECT body FROM effect_records WHERE id<>?', (effect['id'],)):
-            other = json.loads(row[0])
-            if other.get('confrontation_id'):
-                continue
-            if other['status'] in ('em_aprovacao','agendado','conflito') and ids.intersection(x['element_id'] for x in other.get('operations',[]) + other.get('employed',[])):
-                pending.append({'effect_id':other['id'],'revision':other['revision'],'name':other['name']})
-        for row in db.execute('SELECT body FROM events'):
-            old=json.loads(row[0])
-            if old['status'] in ('proposto','em_aprovacao') and ids.intersection(x['element_id'] for x in old.get('effects',[])+old.get('employed',[])):
-                pending.append({'effect_id':'legacy:'+old['id'],'revision':old['revision'],'name':old['description']})
-        return pending
+        # Independent events never require acknowledgement of other events.
+        return []
 
     def effect_result(self, db, effect, actor):
         if effect.get('proposal'):
@@ -270,11 +257,6 @@ class EffectWorkflow(PartyProposals):
                 effect['divine_previous_schedule']=effect.get('effective_from')
                 effect['effective_from']=None
                 effect=self.effect_validate(db,effect)
-                pending=self.effect_pending(db,effect)
-                ack=body.get('conflict_ack',[])
-                if not isinstance(ack,list) or any(not isinstance(x,dict) for x in ack):fail('Conferência de conflitos inválida.')
-                if pending and (sorted((p['effect_id'],p['revision']) for p in pending)!=sorted((x.get('effect_id'),x.get('revision')) for x in ack) or not reason.strip()):
-                    fail('Confira os efeitos pendentes e fundamente a intervenção Mão Divina.',409,pending=pending)
                 reason=reason.strip() or 'Mão Divina - Efeito Imediato.'
                 effect.setdefault('approvals',[]).append({'actor':actor,'at':clock(),'implicit':False,'admin_override':True})
                 effect.update(approved_at=clock(),approved_by=actor,admin_override=True,admin_reason=reason)
@@ -304,12 +286,7 @@ class EffectWorkflow(PartyProposals):
                     elif not final: fail('A palavra final pertence ao Ch ou SCh DIREx.',403)
                     effect=self.effect_validate(db,effect)
                     if len(effect['approvals'])==1:
-                        pending=self.effect_pending(db,effect)
-                        expected=sorted((p['effect_id'],p['revision']) for p in pending)
-                        ack=body.get('conflict_ack',[])
-                        if not isinstance(ack,list) or any(not isinstance(x,dict) for x in ack): fail('Conferência de conflitos inválida.')
-                        if pending and (sorted((x.get('effect_id'),x.get('revision')) for x in ack)!=expected or not reason.strip()): fail('Confira os outros efeitos pendentes e fundamente a decisão.',409,pending=pending)
-                        effect['conflict_ack']=ack
+                        effect['conflict_ack']=[]
                     effect['approvals'].append({'actor':actor,'at':clock(),'implicit':False})
                     if len(effect['approvals'])==2:
                         effect.update(approved_at=clock(),approved_by=actor)
@@ -329,9 +306,6 @@ class EffectWorkflow(PartyProposals):
                 if effect['status']!='agendado' or datetime.fromisoformat(effect['effective_from'])>at: continue
                 actor=effect['approved_by'];db.execute('SAVEPOINT due_effect')
                 try:
-                    pending=self.effect_pending(db,effect);expected=sorted((x['effect_id'],x['revision']) for x in pending)
-                    saved=sorted((x.get('effect_id'),x.get('revision')) for x in effect.get('conflict_ack',[]))
-                    if expected!=saved: fail('Os efeitos relacionados mudaram antes do GDH.',409)
                     self.effect_apply(db,effect,actor);effect['revision']+=1;self.save_effect(db,actor,effect,'executar_agendamento');db.execute('RELEASE due_effect')
                 except (SituationError,ValueError,OSError) as error:
                     db.execute('ROLLBACK TO due_effect');db.execute('RELEASE due_effect');effect.update(status='conflito',conflict_reason=str(error),revision=effect['revision']+1)

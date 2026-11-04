@@ -86,12 +86,10 @@ class SituationTests(unittest.TestCase):
         self.apply(self.approved(self.body(action='destruir')))
         with self.assertRaises(SituationError):self.s.propose(self.people['chief'],self.body(action='degradar'))
         with self.assertRaises(SituationError):self.s.propose(self.people['chief'],self.body(action='recuperar',remaining_damage=30))
-    def test_pending_must_be_explicitly_reconciled_and_other_proposal_becomes_stale(self):
+    def test_independent_events_preserve_damage_and_movement(self):
         self.freeze();one=self.approved(self.body());two=self.approved(self.body(action='mover',destination=[-44,-23]))
-        with self.assertRaises(SituationError) as error:self.change(one,'efetivar')
-        self.assertTrue(error.exception.details['pending']);self.apply(one)
-        with self.assertRaises(SituationError):self.apply(two)
-        self.assertEqual(self.element()['anchor'],[-45,-23]);self.assertEqual(self.element()['damage'],20)
+        self.apply(one);self.apply(two)
+        self.assertEqual(self.element()['anchor'],[-44,-23]);self.assertEqual(self.element()['damage'],20)
     def test_multitarget_event_is_atomic_on_conflict(self):
         self.freeze();first=self.element();second=self.element(prefix='Reserva');body=self.body(first);body['effects']+=self.body(second)['effects'];event=self.approved(body)
         self.apply(self.approved(self.body(second,action='destruir')))
@@ -124,12 +122,11 @@ class SituationTests(unittest.TestCase):
         threads=[threading.Thread(target=run,args=(e,)) for e in events]
         for t in threads:t.start()
         for t in threads:t.join()
-        self.assertCountEqual(results,['ok','conflict']);self.assertEqual(self.element()['damage'],20)
+        self.assertCountEqual(results,['ok','ok']);self.assertEqual(self.element()['damage'],40)
     def test_employed_means_conditions_revisions_and_pending_conflicts(self):
         self.freeze();mean=self.element(prefix='Reserva');body=self.body();body['employed']=[{'element_id':mean['id'],'expected_revision':mean['revision']}]
         event=self.approved(body)
         neutral=self.approved(self.body(mean,action='neutralizar'))
-        with self.assertRaises(SituationError):self.change(neutral,'efetivar')
         self.apply(neutral)
         with self.assertRaises(SituationError):self.apply(event)
         mean=self.element(prefix='Reserva');body['employed'][0]['expected_revision']=mean['revision']

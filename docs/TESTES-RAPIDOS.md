@@ -24,7 +24,7 @@ São dez métodos reais existentes, não dez arquivos/suítes que executem dezen
 | 5 | Movimento, degradação e estado aplicados juntos | `test_effect_workflow.EffectTests.test_move_damage_and_state_can_be_combined_atomically` |
 | 6 | Degradação e recuperação quantitativa | `test_mvp_contract.MVPContract.test_quantitative_recovery_retains_rcp_until_another_state` |
 | 7 | Destruição e restrições posteriores | `test_mvp_contract.MVPContract.test_destroyed_remains_irreversible_without_forcing_damage_100` |
-| 8 | Revisão desatualizada impede efeitos parciais | `test_effect_workflow.EffectTests.test_scheduled_stale_multitarget_effect_changes_nothing` |
+| 8 | Eventos agendados usam a situação vigente | `test_effect_workflow.EffectTests.test_scheduled_multitarget_effect_uses_current_revisions` |
 | 9 | Persistência de adições/camadas nas fontes corretas | `test_effect_workflow.EffectTests.test_additions_and_effect_layers_persist_in_correct_sources` |
 | 10 | Atualização falha conserva o último KMZ válido | `test_server.ServerTests.test_failed_kmz_refresh_retains_valid_snapshot` |
 

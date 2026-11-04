@@ -34,10 +34,12 @@ class AdminDemoTests(unittest.TestCase):
  def test_05_revocation_immediate(self):
   self.admin();e=self.create();self.people['adj']['admin_demo']=False
   with self.assertRaises(SituationError):self.decision(e,'efetivar_admin','adj')
- def test_06_pending_conflict_requires_ack_and_reason(self):
+ def test_06_other_pending_event_does_not_block(self):
   self.admin();other=self.decision(self.create('adj2'),'enviar','adj2');e=self.create()
-  with self.assertRaises(SituationError):self.decision(e,'efetivar_admin','adj')
-  result=self.decision(e,'efetivar_admin','adj',reason='Efeito relacionado conferido para demonstração',conflict_ack=[{'effect_id':other['id'],'revision':other['revision']}])
+  result=self.decision(e,'efetivar_admin','adj')
+  self.assertEqual(self.target()['damage'],20)
+  current=next(item for item in self.s.effect_list(self.people['ch']) if item['id']==other['id'])
+  self.assertEqual(current['status'],'em_aprovacao')
   self.assertEqual(result['status'],'efetivado')
  def test_07_immediate_overrides_future_gdh_but_cannot_repeat(self):
   self.admin();e=self.create(scheduled=(datetime.now(timezone(timedelta(hours=-3)))+timedelta(hours=1)).isoformat())
