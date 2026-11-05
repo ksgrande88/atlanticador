@@ -2,6 +2,7 @@
 import hashlib
 import json
 import threading
+import export_deltas
 from datetime import datetime, timezone
 from profiles import allowed_sources, party_of
 from map_templates import templates
@@ -15,6 +16,7 @@ def encode(value):
 class StructuredMap:
     def _init_map_exports(self, db):
         self._export_lock = threading.Lock()
+        export_deltas.init(db)
         db.execute('CREATE TABLE IF NOT EXISTS map_exports(revision INTEGER PRIMARY KEY,states TEXT NOT NULL,effects TEXT NOT NULL,created_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT "pending",direx_version TEXT)')
 
     def _structured_supported(self, db):
@@ -30,18 +32,21 @@ class StructuredMap:
         revision = self._map_revision(db) + 1
         db.execute("INSERT OR REPLACE INTO meta VALUES('map_revision',?)", (str(revision),))
         if self.structured_map:
-            effects = [json.loads(r[0]) for r in db.execute('SELECT body FROM effect_records')]
-            db.execute('INSERT INTO map_exports(revision,states,effects,created_at) VALUES(?,?,?,?)', (revision, encode(states), encode(effects), datetime.now(timezone.utc).isoformat()))
+            effects = [json.loads(r[0]) for r in db.execute("SELECT json_object('id',id,'name',json_extract(body,'$.name'),'status',json_extract(body,'$.status'),'trigger_name',json_extract(body,'$.trigger_name'),'description',json_extract(body,'$.description'),'public_description',json_extract(body,'$.public_description'),'operations',json_extract(body,'$.operations'),'additions',json_extract(body,'$.additions')) FROM effect_records WHERE status='efetivado'")]
+            state_delta,effect_delta=export_deltas.capture(db,states,effects)
+            db.execute('INSERT INTO map_exports(revision,states,effects,created_at) VALUES(?,?,?,?)', (revision,state_delta,effect_delta,datetime.now(timezone.utc).isoformat()))
         else:
             self._publish(db, {r['source']: bytes(r['data']) for r in db.execute('SELECT * FROM baselines')}, states)
             db.execute("INSERT OR REPLACE INTO meta VALUES('kmz_revision',?)", (str(revision),))
 
     def _ensure_kmz(self, db):
         baselines = None
+        cache={}
         for job in db.execute("SELECT * FROM map_exports WHERE status='pending' ORDER BY revision").fetchall():
             if baselines is None:
                 baselines = {r['source']: bytes(r['data']) for r in db.execute('SELECT * FROM baselines')}
-            self._publish(db, baselines, json.loads(job['states']), json.loads(job['effects']))
+            states,effects=export_deltas.restore(db,job,cache)
+            self._publish(db,baselines,states,effects)
             version = db.execute("SELECT version FROM current WHERE source='direx'").fetchone()[0]
             db.execute("UPDATE map_exports SET status='done',direx_version=? WHERE revision=?", (version, job['revision']))
             db.execute("INSERT OR REPLACE INTO meta VALUES('kmz_revision',?)", (str(job['revision']),))
@@ -59,14 +64,15 @@ class StructuredMap:
         """
         from official_kmz import build_snapshots
         with self._export_lock:
-            with self.transaction() as db:
+            cache={}
+            with self.transaction(write=False) as db:
                 limit = self._map_revision(db)
             while True:
-                with self.transaction() as db:
+                with self.transaction(write=False) as db:
                     job = db.execute("SELECT * FROM map_exports WHERE status='pending' AND revision<=? ORDER BY revision LIMIT 1", (limit,)).fetchone()
                     if job is None:return
                     baselines = {r['source']:bytes(r['data']) for r in db.execute('SELECT * FROM baselines')}
-                    states, effects = json.loads(job['states']), json.loads(job['effects'])
+                    states,effects=export_deltas.restore(db,job,cache)
                 prepared = build_snapshots(baselines, states, self.assets, effects)
                 with self.transaction() as db:
                     status = db.execute('SELECT status FROM map_exports WHERE revision=?', (job['revision'],)).fetchone()
@@ -80,15 +86,15 @@ class StructuredMap:
         from situation import SituationError
         if party_of(user) not in ('direx', 'tutor'):
             raise SituationError('Fila reservada à DIREx.', 403)
-        with self.transaction() as db:
+        with self.transaction(write=False) as db:
             if materialize:
                 self.require_final(self.actor(db, user))
         if materialize:self.materialize_exports()
-        with self.transaction() as db:
+        with self.transaction(write=False) as db:
             return {'jobs': [dict(r) for r in db.execute('SELECT revision,created_at,status,direx_version FROM map_exports ORDER BY revision')]}
 
     def baseline_snapshot(self, source):
-        with self.transaction() as db:
+        with self.transaction(write=False) as db:
             row = db.execute('SELECT data FROM baselines WHERE source=?', (source,)).fetchone()
             if not row:
                 return None
@@ -106,8 +112,8 @@ class StructuredMap:
 
     def map_symbol(self, user, identity):
         from situation import SituationError
-        with self.transaction() as db:
-            row = self.current_elements(db).get(identity)
+        with self.transaction(write=False) as db:
+            row = self.current_elements(db,[identity]).get(identity)
             party = party_of(user)
             if not row or not (row['source'] in allowed_sources(user) or (party in ('azul','vermelho') and row['source'] in ('azul','vermelho') and row.get('confirmed'))):
                 raise SituationError('Símbolo não autorizado.', 404)
@@ -163,7 +169,7 @@ class StructuredMap:
 
     def baseline_index(self, source, identities=None, expected=None):
         from situation import SituationError
-        with self.transaction() as db:
+        with self.transaction(write=False) as db:
             row=db.execute('SELECT data FROM baselines WHERE source=?',(source,)).fetchone()
             if not row:raise SituationError('Base oficial indisponível.',409)
             version=hashlib.sha256(bytes(row[0])).hexdigest()
@@ -178,6 +184,6 @@ class StructuredMap:
         from situation import SituationError
         if not self.structured_map:
             raise SituationError('Transporte estruturado não ativado.',404)
-        with self.transaction() as db:
+        with self.transaction(write=False) as db:
             if not self.closed_in(db):raise SituationError('Situação ainda aberta.',409)
             return {'schema':2,'transport':'structured-v2','sources':self._map_sources(db,allowed_sources(user))}

@@ -70,7 +70,7 @@ class Confrontations:
         result['history'] = [json.loads(r[0]) for r in db.execute(
             'SELECT body FROM audit WHERE event_id=? ORDER BY seq', (record['id'],))]
         result['pending'] = []  # Confrontos do not participate in the independent effects queue.
-        states = self.current_elements(db) if states is None else states
+        states = self.current_elements(db,(u['element_id'] for u in record['units'])) if states is None else states
         result['stale_units'] = [u['name'] for u in record['units']
                                 if not states.get(u['element_id']) or states[u['element_id']]['revision'] != u['expected_revision']]
         if record.get('effect_id'):
@@ -79,13 +79,18 @@ class Confrontations:
                 result['effect_status'] = json.loads(effect[0])['status']
         return result
 
-    def confrontation_list(self, user, archived=False):
-        with self.transaction() as db:
-            actor = self.confrontation_actor(db, user)
-            records = [json.loads(r[0]) for r in db.execute('SELECT body FROM confrontations')]
-            states = self.current_elements(db)
-            return [self.confrontation_result(db, r, actor, states) for r in sorted(records,
-                    key=lambda r: r['created_at'], reverse=True) if archived or not r.get('archived')]
+    def confrontation_list(self, user, archived=False, *, limit=100, offset=0, status=None, cell=None):
+        from record_queries import list_records
+        with self.transaction(write=False) as db:
+            actor=self.confrontation_actor(db,user)
+            return list_records(db,'confrontations',actor,self,archived,limit,offset,status,cell)
+
+    def confrontation_detail(self, user, identity):
+        with self.transaction(write=False) as db:
+            actor=self.confrontation_actor(db,user)
+            row=db.execute('SELECT body FROM confrontations WHERE id=?',(identity,)).fetchone()
+            if not row:fail('Confronto não encontrado.',404)
+            return self.confrontation_result(db,json.loads(row[0]),actor)
 
     def save_confrontation(self, db, record, actor, action, **details):
         record['updated_at'] = clock()
@@ -100,7 +105,7 @@ class Confrontations:
             if not self.closed_in(db):
                 fail('Estabeleça a situação oficial antes de selecionar tropas para confronto.', 409)
             day = game_day()
-            number = 1 + sum(json.loads(r[0])['game_day'] == day for r in db.execute('SELECT body FROM confrontations'))
+            number = 1 + db.execute("SELECT count(*) FROM confrontations WHERE json_extract(body,'$.game_day')=?",(day,)).fetchone()[0]
             trigger = db.execute("SELECT id,name FROM triggers WHERE name='Confronto do dia X'").fetchone()
             if not trigger:
                 trigger = db.execute('SELECT id,name FROM triggers ORDER BY name LIMIT 1').fetchone()
@@ -125,7 +130,7 @@ class Confrontations:
     def check_units(self, db, units, allow_changed=False):
         if not isinstance(units, list) or len(units) > 100:
             fail('Selecione até 100 tropas.')
-        states = self.current_elements(db)
+        states = self.current_elements(db,(u['element_id'] for u in units if isinstance(u,dict) and isinstance(u.get('element_id'),str)))
         checked, ids = [], set()
         for unit in units:
             if not isinstance(unit, dict) or not isinstance(unit.get('element_id'), str):
@@ -256,7 +261,7 @@ class Confrontations:
                         'approved_at', 'approved_by', 'reviewed_by', 'history', 'permissions', 'pending', 'stale_units'):
                 record.pop(key, None)
             day = game_day()
-            number = 1 + sum(json.loads(r[0])['game_day'] == day for r in db.execute('SELECT body FROM confrontations'))
+            number = 1 + db.execute("SELECT count(*) FROM confrontations WHERE json_extract(body,'$.game_day')=?",(day,)).fetchone()[0]
             record.update(id=uuid.uuid4().hex, name=(original['name'][:110] + ' · cópia'), game_day=day, number=number,
                           created_at=clock(), author=actor, revision=0, status='rascunho', units=units,
                           operations=[], approvals=[], reviewed=False, observations='', clone_of=original['id'],

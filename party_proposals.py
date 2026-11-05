@@ -79,7 +79,7 @@ class PartyProposals:
         from effect_workflow import fail, clock
         if actor['function'] not in ('party_adjunto', 'party_chief', 'party_final'): fail('Sem função para criar propostas.', 403)
         trigger = db.execute('SELECT id,name FROM triggers ORDER BY name LIMIT 1').fetchone()
-        count = 1 + sum(json.loads(r[0]).get('origin_party') == party_of(actor) and json.loads(r[0]).get('proposal') is True for r in db.execute('SELECT body FROM effect_records'))
+        count = 1 + db.execute('SELECT count(*) FROM effect_records WHERE proposal=1 AND origin_party=?',(party_of(actor),)).fetchone()[0]
         effect = {'id': uuid.uuid4().hex, 'proposal': True, 'origin_party': party_of(actor), 'origin_command': actor['command'],
                   'name': f'Proposta {count} - {actor["command"]}', 'cell': actor['cell'], 'author': actor, 'revision': 0,
                   'created_at': clock(), 'status': 'rascunho', 'approvals': [], 'trigger': trigger['id'], 'trigger_name': trigger['name'],
@@ -197,13 +197,13 @@ class PartyProposals:
         db.execute('UPDATE effect_records SET body=? WHERE id=?', (encode(proposal), identity))
         self.log(db, actor, 'atualizar_andamento_proposta', identity, status=proposal['status'], terminal=proposal['terminal'])
 
-    def proposal_rebase(self, db, effect):
+    def proposal_rebase(self, db, effect, states=None):
         """Only sibling implementations may advance a proposal's original revisions."""
         effect = deepcopy(effect)
         parent = json.loads(db.execute('SELECT body FROM effect_records WHERE id=?', (effect['proposal_id'],)).fetchone()[0])
         siblings = [json.loads(r[0]) for r in db.execute('SELECT body FROM effect_records WHERE id<>?', (effect['id'],))]
         siblings = [s for s in siblings if s.get('proposal_id') == effect['proposal_id'] and s['status'] == 'efetivado']
-        states = self.current_elements(db)
+        states = self.current_elements(db) if states is None else states
         for key in ('operations', 'employed'):
             for op in effect[key]:
                 original = next((o for o in parent[key] if o['element_id'] == op['element_id'] and o.get('action') == op.get('action')), None)

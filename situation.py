@@ -1,5 +1,5 @@
 """Transactional official situation and nominal event workflow. Private SQLite state."""
-from contextlib import contextmanager
+from contextlib import contextmanager, closing
 from datetime import datetime, timezone
 from pathlib import Path
 import hashlib
@@ -7,6 +7,7 @@ import json
 import math
 import sqlite3
 import threading
+from record_queries import init_record_indexes
 import uuid
 from unit_conditions import conditions_of, has_condition, accumulate
 from effect_workflow import EffectWorkflow
@@ -29,6 +30,8 @@ class Situation(Confrontations, EffectWorkflow, StructuredMap):
         self.structured_map=structured_map
         self.directory=Path(directory);self.directory.mkdir(parents=True,exist_ok=True)
         self.path=self.directory/'situation.sqlite3';self.assets=Path(asset_directory);self.accounts=accounts;self.lock=threading.RLock()
+        with closing(sqlite3.connect(self.path,timeout=30)) as setup:
+            setup.execute('PRAGMA journal_mode=WAL')
         with self.transaction() as db:
             db.executescript('''CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS roles(login TEXT PRIMARY KEY,function TEXT NOT NULL,cell TEXT NOT NULL);
@@ -44,6 +47,7 @@ class Situation(Confrontations, EffectWorkflow, StructuredMap):
              CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON audit BEGIN SELECT RAISE(ABORT,'Histórico imutável'); END;''')
             self.init_effects(db)
             self.init_confrontations(db)
+            init_record_indexes(db)
             self._init_map_exports(db)
             for account in self.accounts().values():
                 assignment=initial_assignment(account);db.execute('INSERT OR IGNORE INTO roles VALUES(?,?,?)',(account['login'],assignment['function'],assignment['cell']))
@@ -51,12 +55,20 @@ class Situation(Confrontations, EffectWorkflow, StructuredMap):
                 db.execute('INSERT OR IGNORE INTO triggers VALUES(?,?)',(hashlib.sha256(name.encode()).hexdigest()[:16],name))
 
     @contextmanager
-    def transaction(self):
-        with self.lock:
-            db=sqlite3.connect(self.path,timeout=30);db.row_factory=sqlite3.Row;db.execute('PRAGMA foreign_keys=ON');db.execute('BEGIN IMMEDIATE')
-            try:yield db;db.commit()
-            except Exception:db.rollback();raise
-            finally:db.close()
+    def transaction(self, write=True):
+        # SQLite serializes writers, including other processes; WAL readers use
+        # independent snapshots without waiting on the application's writer lock.
+        db=sqlite3.connect(self.path,timeout=30);db.row_factory=sqlite3.Row
+        try:
+            db.execute('PRAGMA foreign_keys=ON')
+            if not write:db.execute('PRAGMA query_only=ON')
+            db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
+            yield db
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        finally:db.close()
 
     @staticmethod
     def closed_in(db):return db.execute("SELECT value FROM meta WHERE key='closed'").fetchone() is not None
@@ -90,14 +102,14 @@ class Situation(Confrontations, EffectWorkflow, StructuredMap):
         if actor['function'] not in FINAL:raise SituationError('Ação reservada ao SCh/Ch DIREx.',403)
 
     def status(self,user):
-        with self.transaction() as db:
+        with self.transaction(write=False) as db:
             actor=self.actor(db,user);closed=self.closed_in(db)
             return {'closed':closed,'map_revision':self._map_revision(db),'actor':actor,'confrontation_permissions':self.confrontation_rights(actor),'functions':{**FUNCTIONS,'party_adjunto':'Adjunto de Seção','party_chief':'Chefe de Seção','party_final':'ChEM / Cmt'},'can_propose':actor['function']!='leitor','recipient_cells':recipient_cells(db) if actor['function']!='leitor' else [],'can_direct':actor['function'] in FINAL,'can_import':party_of(user)=='direx' and (actor['function'] in FINAL or self.accounts().get(user['login'],{}).get('admin_demo') is True),
                 'triggers':[dict(r) for r in db.execute('SELECT * FROM triggers ORDER BY name')] if actor['function']!='leitor' or party_of(user) in ('direx','tutor') or actor.get('effects_readonly') else [],
                 'publications':[dict(r) for r in db.execute('SELECT * FROM publications ORDER BY id DESC LIMIT 20')] if party_of(user) in ('direx','tutor') else []}
 
     def roles(self,user,body=None):
-        with self.transaction() as db:
+        with self.transaction(write=body is not None) as db:
             actor=self.actor(db,user);self.require_final(actor)
             if body is not None:
                 login=body.get('login');function=body.get('function');cell=body.get('cell','')
@@ -161,13 +173,13 @@ class Situation(Confrontations, EffectWorkflow, StructuredMap):
     def snapshot(self,source):
         if self.structured_map:
             self.materialize_exports()
-        with self.transaction() as db:
+        with self.transaction(write=not self.structured_map) as db:
             if not self.structured_map:self._ensure_kmz(db)
             row=db.execute('SELECT s.data,s.version FROM snapshots s JOIN current c ON c.version=s.version WHERE c.source=?',(source,)).fetchone()
             return (bytes(row['data']),row['version']) if row else None
 
     def sources_status(self):
-        with self.transaction() as db:
+        with self.transaction(write=not self.structured_map) as db:
             if self.structured_map and self._structured_supported(db):
                 states=self._map_sources(db,('azul','vermelho','direx'))
                 return [{**{k:s[k] for k in ('id','version','baseline_version')},'transport':'structured-v2','name':s['id'],'status':'ok','time_kind':'official','official':True,'updated_at':s['updated_at'],'checked_at':now()} for s in states]
@@ -175,13 +187,21 @@ class Situation(Confrontations, EffectWorkflow, StructuredMap):
             return [{'id':r['source'],'name':{'azul':'Azul','vermelho':'Vermelho','direx':'DIREx'}[r['source']],'version':r['version'],'updated_at':r['created_at'],'checked_at':now(),'status':'ok','time_kind':'official','official':True} for r in db.execute('SELECT s.* FROM snapshots s JOIN current c ON c.version=s.version')]
 
     def catalog(self,user):
-        with self.transaction() as db:
+        with self.transaction(write=False) as db:
             rows=[json.loads(r['body']) for r in db.execute('SELECT body FROM elements')]
             if party_of(user) in ('azul','vermelho'):rows=[r for r in rows if r['source']==party_of(user)]
             return [{**{k:r[k] for k in ('id','source','name','path','kind','anchor','revision','damage','condition')},'conditions':conditions_of(r),'confirmed':has_condition(r,'confirmado')} for r in rows]
 
     @staticmethod
-    def current_elements(db):return {r['id']:json.loads(r['body']) for r in db.execute('SELECT * FROM elements')}
+    def current_elements(db, identities=None):
+        if identities is None:
+            return {r['id']:json.loads(r['body']) for r in db.execute('SELECT id,body FROM elements')}
+        identities=list(dict.fromkeys(identities));result={}
+        for start in range(0,len(identities),400):
+            batch=identities[start:start+400]
+            result.update((r['id'],json.loads(r['body'])) for r in db.execute(
+                'SELECT id,body FROM elements WHERE id IN ('+','.join('?' for _ in batch)+')',batch))
+        return result
 
     @staticmethod
     def validate_event(db,body,elements):
@@ -250,7 +270,7 @@ class Situation(Confrontations, EffectWorkflow, StructuredMap):
         return []
 
     def events(self,user,element_id=None):
-        with self.transaction() as db:
+        with self.transaction(write=False) as db:
             result=[]
             for row in db.execute('SELECT body FROM events'):
                 event=json.loads(row['body'])

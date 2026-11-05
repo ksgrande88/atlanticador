@@ -33,6 +33,17 @@ class Handler(SimpleHTTPRequestHandler):
         self.situation = situation
         super().__init__(*args, directory=str(ROOT / 'frontend'), **kwargs)
 
+    def record_page(self,user,kind):
+        query=parse_qs(urlsplit(self.path).query)
+        try:
+            limit=int(query.get('limit',['100'])[0]);offset=int(query.get('offset',['0'])[0])
+        except ValueError:raise SituationError('Paginação inválida.')
+        if not 1<=limit<=200 or offset<0:raise SituationError('Paginação inválida.')
+        method=self.situation.effect_list if kind=='effects' else self.situation.confrontation_list
+        rows=method(user,query.get('archived',['0'])[0]=='1',limit=limit+1,offset=offset,
+                    status=query.get('status',[None])[0],cell=query.get('cell',[None])[0])
+        return self.reply(200,{kind:rows[:limit],'next_offset':offset+limit if len(rows)>limit else None})
+
     def end_headers(self):
         self.send_header('Server-Timing', 'app;dur=%.3f' % ((perf_counter()-getattr(self,'request_started',perf_counter()))*1000))
         self.send_header('Cache-Control', getattr(self,'resource_cache','no-store, private'))
@@ -104,7 +115,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not session:return self.reply(401, {'error': 'Entre para acessar.'})
             rights={}
             if self.situation:
-                with self.situation.transaction() as db:
+                with self.situation.transaction(write=False) as db:
                     rights=self.situation.confrontation_rights(self.situation.actor(db,session['user']))
             return self.reply(200, {'user': session['user'], 'csrf': session['csrf'], 'password_change_required': session.get('password_change_required', False),'confrontation_permissions':rights})
         if session and session.get('password_change_required') and path not in ('/', '/index.html', '/login', '/login.html', '/azul', '/vermelho', '/azul.html', '/vermelho.html', '/tutores', '/tutores.html', '/src/tutor-entry.mjs', '/src/login.mjs', '/src/login.css', '/src/party-entry.mjs', '/src/party-entry.css', '/src/access-card.css') and not path.startswith('/assets/login/'):
@@ -154,14 +165,16 @@ class Handler(SimpleHTTPRequestHandler):
                 try:
                     user=session['user']
                     view=parse_qs(urlsplit(self.path).query).get('view_party',[None])[0]
-                    if view and path in ('/api/control/status','/api/control/effects','/api/control/elements'):
-                        with self.situation.transaction() as db:
+                    if view and (path in ('/api/control/status','/api/control/effects','/api/control/elements') or path.startswith('/api/control/effects/')):
+                        with self.situation.transaction(write=False) as db:
                             actor=self.situation.actor(db,user)
                             if actor.get('admin_demo') is not True or view not in ('azul','vermelho'):
                                 raise SituationError('Consulta de partido reservada ao administrador.',403)
                         user={**user,'party':view,'role':'chefe','structure':'EM_Cj_'+view,'section':'Teste TO','title':'Ch Seção','_effects_view_party':view}
                     if path=='/api/control/status':return self.reply(200,self.situation.status(user))
-                    if path=='/api/control/confrontations':return self.reply(200,{'confrontations':self.situation.confrontation_list(user,parse_qs(urlsplit(self.path).query).get('archived',['0'])[0]=='1')})
+                    if path=='/api/control/confrontations':return self.record_page(user,'confrontations')
+                    if path.startswith('/api/control/confrontations/'):
+                        return self.reply(200,self.situation.confrontation_detail(user,path.rsplit('/',1)[-1]))
                     if path=='/api/control/map-exports':return self.reply(200,self.situation.map_exports(user))
                     if path=='/api/control/elements':
                         if self.situation.closed:return self.reply(200,{'elements':self.situation.catalog(user)})
@@ -170,14 +183,16 @@ class Handler(SimpleHTTPRequestHandler):
                             with self.sources.lock:
                                 if self.sources.snapshot(key):rows.extend(self.sources.preview_indexes.get(key,(None,None,[]))[2])
                         return self.reply(200,{'elements':rows})
-                    if path=='/api/control/effects':return self.reply(200,{'effects':self.situation.effect_list(user,parse_qs(urlsplit(self.path).query).get('archived',['0'])[0]=='1')})
+                    if path=='/api/control/effects':return self.record_page(user,'effects')
+                    if path.startswith('/api/control/effects/'):
+                        return self.reply(200,self.situation.effect_detail(user,path.rsplit('/',1)[-1]))
                     if path=='/api/control/events':return self.reply(200,{'events':self.situation.events(user,parse_qs(urlsplit(self.path).query).get('element',[None])[0])})
                     if path=='/api/control/access-blocks':
-                        with self.situation.transaction() as db:
+                        with self.situation.transaction(write=False) as db:
                             self.situation.require_final(self.situation.actor(db,user))
                         return self.reply(200,self.auth.blocks.report())
                     if path=='/api/control/profiles':
-                        with self.situation.transaction() as db:
+                        with self.situation.transaction(write=False) as db:
                             self.situation.require_final(self.situation.actor(db,user))
                         return self.reply(200,{'profiles':directory(self.auth.path.with_name('situation.sqlite3'))})
                     if path=='/api/control/roles':return self.reply(200,{'roles':self.situation.roles(user)})
@@ -185,7 +200,7 @@ class Handler(SimpleHTTPRequestHandler):
                         if party_of(user) not in ('direx','tutor'):return self.reply(403,{'error':'Publicação reservada à DIREx.'})
                         try:identity=int(path.rsplit('/',1)[-1])
                         except ValueError:return self.reply(404,{'error':'Publicação desconhecida.'})
-                        with self.situation.transaction() as db:
+                        with self.situation.transaction(write=False) as db:
                             row=db.execute('SELECT s.data,p.version FROM publications p JOIN snapshots s ON s.version=p.version WHERE p.id=?',(identity,)).fetchone()
                             if not row:return self.reply(404,{'error':'Publicação desconhecida.'})
                             payload=bytes(row['data'])

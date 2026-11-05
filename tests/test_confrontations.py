@@ -60,7 +60,7 @@ class ConfrontationTests(unittest.TestCase):
         form = {side: {'fogo': []} for side in ('azul', 'vermelho')}
         args = {'expected_revision': r['revision'], 'cell': 'fogos', 'form': form}
         r = self.s.confrontation_response(self.people['fogos'], r['id'], args)
-        saved = self.s.confrontation_list(self.people['adj'])[0]
+        saved = self.s.confrontation_detail(self.people['adj'],r['id'])
         self.assertEqual(saved['responses']['fogos']['form'], form)
         self.assertEqual(saved['operations'], operations)
         with self.assertRaises(SituationError):
@@ -271,7 +271,7 @@ class ConfrontationTests(unittest.TestCase):
         simulation = {'seed': {'dice': 42, 'dist': 7}, 'selected': 2, 'params': {'example': 1}}
         r = self.update(r, simulation=simulation, observations='')
         self.assertFalse(r['reviewed'])
-        self.assertEqual(self.s.confrontation_list(self.people['adj'])[0]['simulation'], simulation)
+        self.assertEqual(self.s.confrontation_detail(self.people['adj'],r['id'])['simulation'], simulation)
         r = self.decide(r, 'aceitar')
         u = r['units'][0]
         r = self.update(r, operations=r['operations'] + [{'element_id': u['element_id'], 'expected_revision': u['expected_revision'],
@@ -350,7 +350,7 @@ class ConfrontationTests(unittest.TestCase):
             e['revision'] += 1
             e['damage'] = 22
             db.execute('UPDATE elements SET body=? WHERE id=?', (json.dumps(e), e['id']))
-        self.assertTrue(self.s.confrontation_list(self.people['adj'])[0]['stale_units'])
+        self.assertTrue(self.s.confrontation_detail(self.people['adj'],r['id'])['stale_units'])
         r = self.s.confrontation_refresh(self.people['adj'], r['id'], {'expected_revision': r['revision']})
         self.assertEqual(r['status'], 'devolvido')
         self.assertFalse(r['stale_units'])
@@ -380,7 +380,7 @@ class ConfrontationTests(unittest.TestCase):
         clone = self.s.confrontation_clone(self.people['adj'], r['id'], {'expected_revision': r['revision']})
         self.assertEqual(len(clone['responses']), 6)
         self.update(clone, description='Only the clone')
-        original = next(x for x in self.s.confrontation_list(self.people['adj']) if x['id'] == r['id'])
+        original = self.s.confrontation_detail(self.people['adj'],r['id'])
         self.assertEqual(original['description'], r['description'])
 
     def test_cancel_open_permission_matrix_and_effective_guard(self):

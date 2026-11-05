@@ -100,7 +100,7 @@ class EffectTests(unittest.TestCase):
         self.assertEqual(e['status'],'negado')
         with self.assertRaises(SituationError):self.decision(e,'enviar','adj')
         self.decision(e,'cancelar','adj2');self.assertEqual(self.s.effect_list(self.people['adj']),[])
-        archived=self.s.effect_list(self.people['ch'],True)[0];self.assertTrue(archived['history']);self.assertEqual(archived['status'],'negado')
+        archived=self.s.effect_detail(self.people['ch'],e['id']);self.assertTrue(archived['history']);self.assertEqual(archived['status'],'negado')
     def test_schedule_survives_reload_and_activates_only_at_due_time(self):
         future=datetime.now(timezone(timedelta(hours=-3)))+timedelta(hours=2)
         e=self.approve(self.create(scheduled=future.isoformat()));self.assertEqual(e['status'],'agendado');self.assertEqual(self.target()['damage'],0)

@@ -11,6 +11,7 @@ from unit_conditions import has_condition
 from profiles import party_of
 from calunga import normalize_calunga
 from party_proposals import PartyProposals, grouped_recipients
+from record_queries import list_records
 
 
 def fail(message, status=400, **details):
@@ -123,17 +124,21 @@ class EffectWorkflow(PartyProposals):
         result['history'] = [json.loads(row[0]) for row in db.execute('SELECT body FROM audit WHERE event_id=? ORDER BY seq',(effect['id'],))]
         return result
 
-    def effect_list(self, user, include_archived=False):
-        with self.transaction() as db:
-            actor = self.actor(db,user); result=[]
-            for row in db.execute('SELECT body FROM effect_records'):
-                effect=json.loads(row[0])
-                if effect.get('confrontation_id'): continue
-                if effect.get('archived') and not include_archived: continue
-                if not self.effect_visible(actor,effect): continue
-                item=self.effect_result(db,effect,actor)
-                if item is not None: result.append(item)
-            return sorted(result,key=lambda e:e.get('created_at',''),reverse=True)
+    def effect_list(self, user, include_archived=False, *, limit=100, offset=0, status=None, cell=None):
+        with self.transaction(write=False) as db:
+            actor=self.actor(db,user)
+            return list_records(db,'effect_records',actor,self,include_archived,limit,offset,status,cell)
+
+    def effect_detail(self, user, identity):
+        with self.transaction(write=False) as db:
+            actor=self.actor(db,user)
+            row=db.execute('SELECT body FROM effect_records WHERE id=?',(identity,)).fetchone()
+            if not row:fail('Efeito não encontrado.',404)
+            effect=json.loads(row[0])
+            if effect.get('confrontation_id') or not self.effect_visible(actor,effect):fail('Sem acesso a este efeito.',403)
+            result=self.effect_result(db,effect,actor)
+            if result is None:fail('Sem acesso a este efeito.',403)
+            return result
 
     def save_effect(self, db, actor, effect, action, **details):
         db.execute('INSERT OR REPLACE INTO effect_records VALUES(?,?)',(effect['id'],encode(effect)))
@@ -148,7 +153,7 @@ class EffectWorkflow(PartyProposals):
             actor=self.effect_permission(db,user,write=True)
             if actor['function'] not in ('adjunto','chefe_celula') or not actor['cell']: fail('A criação pertence aos adjuntos e chefes de célula.',403)
             trigger=db.execute('SELECT id,name FROM triggers ORDER BY name LIMIT 1').fetchone()
-            number=1+sum(json.loads(row[0]).get('cell')==actor['cell'] for row in db.execute('SELECT body FROM effect_records'))
+            number=1+db.execute('SELECT count(*) FROM effect_records WHERE cell=?',(actor['cell'],)).fetchone()[0]
             cell_name={'fogos':'Fogos','movimento e manobra':'Mov Man'}.get(actor['cell'],actor['cell'][0].upper()+actor['cell'][1:])
             effect={'id':uuid.uuid4().hex,'name':f'Efeito {number} - {cell_name}','cell':actor['cell'],'author':actor,'revision':0,'created_at':clock(),
                     'status':'rascunho','approvals':[],'trigger':trigger['id'],'trigger_name':trigger['name'],'event_gdh':datetime.now(timezone(timedelta(hours=-3))).isoformat(),
@@ -156,8 +161,8 @@ class EffectWorkflow(PartyProposals):
             self.save_effect(db,actor,effect,'criar_efeito')
             return self.effect_result(db,effect,actor)
 
-    def effect_validate(self, db, effect):
-        if effect.get('proposal_id'): effect=self.proposal_rebase(db,effect)
+    def effect_validate(self, db, effect, states=None):
+        if effect.get('proposal_id'): effect=self.proposal_rebase(db,effect,states)
         if not isinstance(effect.get('name'),str) or not effect['name'].strip() or len(effect['name'])>120: fail('Dê um nome ao efeito (até 120 caracteres).')
         if not isinstance(effect.get('description'),str) or not effect['description'].strip() or len(effect['description'])>2000: fail('Preencha a descrição sumária (até 2.000 caracteres).')
         if not isinstance(effect.get('public_description',''),str) or len(effect.get('public_description',''))>1000: fail('Resumo público inválido.')
@@ -166,7 +171,9 @@ class EffectWorkflow(PartyProposals):
         effect['trigger_name']=trigger[0];effect['event_gdh']=gdh(effect.get('event_gdh'));effect['effective_from']=gdh(effect.get('effective_from'),True)
         ops=effect.get('operations',[]); additions=effect.get('additions',[])
         if not isinstance(ops,list) or not isinstance(additions,list) or not 1<=len(ops)+len(additions)<=200: fail('Inclua de 1 a 200 alterações no efeito.')
-        working=deepcopy(self.current_elements(db)); checked=[]; seen=set()
+        states=self.current_elements(db) if states is None else states
+        involved={op.get('element_id') for op in ops+effect.get('employed',[])}
+        working={identity:deepcopy(states[identity]) for identity in involved if identity in states}; checked=[]; seen=set()
         for op in ops:
             category='estado' if op.get('action') in ('neutralizar','bloquear','destruir','recuperar','confirmar') else 'quantitativo' if op.get('action') in ('degradar','restaurar') else op.get('action')
             key=(op.get('element_id'),op.get('action') if category=='estado' else category)
@@ -175,7 +182,7 @@ class EffectWorkflow(PartyProposals):
             body={**effect,'effects':[op],'employed':[]}
             valid=self.validate_event(db,body,working)['effects'][0]
             working[op['element_id']].update(valid['result']);checked.append(valid)
-        employed=self.validate_event(db,{**effect,'effects':[ops[0]],'employed':effect.get('employed',[])},self.current_elements(db))['employed'] if ops else []
+        employed=self.validate_event(db,{**effect,'effects':[ops[0]],'employed':effect.get('employed',[])},states)['employed'] if ops else []
         if not isinstance(effect.get('employed',[]),list) or len(effect.get('employed',[]))>200: fail('Meios empregados inválidos.')
         if not ops and effect.get('employed'):
             for mean in effect['employed']:
@@ -248,8 +255,8 @@ class EffectWorkflow(PartyProposals):
             self.save_effect(db,actor,effect,'editar_efeito',previous=previous)
             return self.effect_result(db,effect,actor)
 
-    def effect_apply(self,db,effect,actor):
-        checked=self.effect_validate(db,effect);states=self.current_elements(db);changed={}
+    def effect_apply(self,db,effect,actor,states=None,checked=None):
+        states=self.current_elements(db) if states is None else states;checked=self.effect_validate(db,effect,states) if checked is None else checked;changed={}
         for op in checked['operations']:
             state=states[op['element_id']];state.update(op['result']);changed[state['id']]=state
         for state in changed.values():
@@ -302,11 +309,11 @@ class EffectWorkflow(PartyProposals):
                     fail('A situação deve estar fechada e o efeito não pode estar efetivado ou anulado.',409)
                 effect['divine_previous_schedule']=effect.get('effective_from')
                 effect['effective_from']=None
-                effect=self.effect_validate(db,effect)
+                states=self.current_elements(db);effect=self.effect_validate(db,effect,states)
                 reason=reason.strip() or 'Mão Divina - Efeito Imediato.'
                 effect.setdefault('approvals',[]).append({'actor':actor,'at':clock(),'implicit':False,'admin_override':True})
                 effect.update(approved_at=clock(),approved_by=actor,admin_override=True,admin_reason=reason)
-                self.effect_apply(db,effect,actor)
+                self.effect_apply(db,effect,actor,states,effect)
             elif action=='anular_admin':
                 if not self.divine_authorized(actor):fail('Mão Divina não autorizada para este perfil.',403)
                 from effect_annul import annul
@@ -330,14 +337,14 @@ class EffectWorkflow(PartyProposals):
                     if not effect['approvals']:
                         if not chief and actor['function']!='sch_direx': fail('Sem chefia da célula, a primeira aprovação cabe ao SCh DIREx.',403)
                     elif not final: fail('A palavra final pertence ao Ch ou SCh DIREx.',403)
-                    effect=self.effect_validate(db,effect)
+                    states=self.current_elements(db);effect=self.effect_validate(db,effect,states)
                     if len(effect['approvals'])==1:
                         effect['conflict_ack']=[]
                     effect['approvals'].append({'actor':actor,'at':clock(),'implicit':False})
                     if len(effect['approvals'])==2:
                         effect.update(approved_at=clock(),approved_by=actor)
                         if effect.get('effective_from') and datetime.fromisoformat(effect['effective_from'])>datetime.now(timezone.utc): effect['status']='agendado'
-                        else: self.effect_apply(db,effect,actor)
+                        else: self.effect_apply(db,effect,actor,states,effect)
                 else: fail('Decisão desconhecida.')
             effect['revision']+=1;self.save_effect(db,actor,effect,action+'_efeito',reason=reason)
             return self.effect_result(db,effect,actor)
@@ -345,9 +352,12 @@ class EffectWorkflow(PartyProposals):
     def effects_due(self,at=None):
         from situation import SituationError
         at=at or datetime.now(timezone.utc)
+        with self.transaction(write=False) as db:
+            if not self.closed_in(db):return
+            if not any(datetime.fromisoformat(row[0])<=at for row in db.execute("SELECT json_extract(body,'$.effective_from') FROM effect_records WHERE status='agendado'")):return
         with self.transaction() as db:
-            if not self.closed_in(db): return
-            for row in db.execute('SELECT body FROM effect_records').fetchall():
+            if not self.closed_in(db):return
+            for row in db.execute("SELECT body FROM effect_records WHERE status='agendado'").fetchall():
                 effect=json.loads(row[0])
                 if effect['status']!='agendado' or datetime.fromisoformat(effect['effective_from'])>at: continue
                 actor=effect['approved_by'];db.execute('SAVEPOINT due_effect')

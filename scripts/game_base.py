@@ -96,7 +96,7 @@ def establish(directory, assets=ROOT/'frontend/assets/status'):
             db.execute('DROP TRIGGER audit_no_delete')
             db.execute('DELETE FROM audit WHERE event_id IS NOT NULL')
             db.execute("CREATE TRIGGER audit_no_delete BEFORE DELETE ON audit BEGIN SELECT RAISE(ABORT,'Histórico imutável'); END")
-            for table in ('effect_records','events','map_exports','publications','current','snapshots'):db.execute('DELETE FROM '+table)
+            for table in ('effect_records','events','map_exports','map_export_heads','publications','current','snapshots'):db.execute('DELETE FROM '+table)
             for source,data in baselines.items():db.execute('UPDATE baselines SET data=? WHERE source=?',(data,source))
             for identity,state in states.items():db.execute('UPDATE elements SET body=? WHERE id=?',(dump(state),identity))
             revision=work._map_revision(db)+1
