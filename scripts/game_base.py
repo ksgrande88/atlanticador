@@ -106,8 +106,23 @@ def establish(directory, assets=ROOT/'frontend/assets/status'):
             work._publish(db,baselines,states,effects=[])
             Situation.log(db,{'name':'Operador do servidor'},'estabelecer_base_jogo',elements=len(states))
         with closing(sqlite3.connect(temp)) as db:
+            # The replacement must be a standalone file, even when its backup
+            # inherited WAL mode from the running application.
+            db.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+            if db.execute('PRAGMA journal_mode=DELETE').fetchone()[0]!='delete':
+                raise ValueError('Não foi possível finalizar o journal da nova base.')
             if db.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise ValueError('Falha de integridade da nova base.')
             db.execute('VACUUM')
+        # Read-only connections can leave empty WAL/SHM files after closing.
+        # Let SQLite checkpoint/remove them; changing journal mode requires an
+        # exclusive lock and fails if the caller has not stopped other users.
+        try:
+            with closing(sqlite3.connect(path,timeout=1)) as original:
+                checkpoint=original.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()
+                if checkpoint[0] or original.execute('PRAGMA journal_mode=DELETE').fetchone()[0]!='delete':
+                    raise ValueError('SQLite em uso; mantenha todos os escritores parados.')
+        except sqlite3.OperationalError as error:
+            raise ValueError('SQLite em uso; mantenha todos os escritores parados.') from error
         if any(Path(str(path)+suffix).exists() for suffix in ('-wal','-shm','-journal')):
             raise ValueError('SQLite em uso ou journal pendente; mantenha todos os escritores parados.')
         os.chmod(temp,0o600)
