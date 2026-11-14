@@ -8,6 +8,6 @@ export function effectSymbolPreview({name,designation,subordination,nature,echel
  const marks={Infantaria:'M38 36L90 68M90 36L38 68',Cavalaria:'M38 68L90 36',Engenharia:'M40 64V40H88V64M52 40V64M76 40V64','Comunicações':'M46 36L74 48L56 55L82 69'};
  if(marks[nature])node('path',{d:marks[nature],fill:'none',stroke:color,'stroke-width':3});else node('circle',{cx:64,cy:52,r:nature==='Artilharia'?7:13,stroke:color,fill:nature==='Artilharia'?color:'none','stroke-width':3});
  const title=designation||name||'',font=Math.max(7,Math.min(13,110/(Math.max(1,title.length)*.6)));
- for(const[text,y,size]of [[echelon,16,13],[title,118,font],[subordination,134,11]])node('text',{x:64,y,'text-anchor':'middle',fill:'#111','font-size':size,'font-family':'Arial','paint-order':'stroke',stroke:'#fff','stroke-width':1.5},text||'');
+ for(const[text,y,size]of [[echelon,16,13],[title,118,font],[subordination,134,11]])node('text',{x:64,y,'text-anchor':'middle',fill:'#111','font-size':size,'font-family':'Arial'},text||'');
  return root;
 }

@@ -1,6 +1,8 @@
 import './button-feedback.mjs';
 import {showError} from './feedback.mjs';
-import {installMapImport} from './map-import.mjs';
+import {installMapImport,militaryBatchName} from './map-import.mjs';
+import {effectMapTools} from './effect-map-tools.mjs';
+import {editScenarioVertices} from './scenario-vertex-editor.mjs';
 import {installConfrontations} from './confrontations.mjs';
 import {installPanTransition} from './pan-transition.mjs';
 import {createMapCache} from './map-cache.mjs';
@@ -18,6 +20,8 @@ import {exportDimensions,exportSubset} from './map-export-core.mjs';
 import {captureMap,rasterExport,kmzExport} from './map-export.mjs';
 import {visiblePoints,pointsCSV} from './point-export.mjs';
 import {SOURCE_ORDER,SOURCE_LABELS,partyReference,sourceVisible,startupVisibility} from './source-view.mjs';
+import {installScenarioSetup} from './scenario-setup.mjs';
+import {installScenarioUsers} from './scenario-users.mjs';
 import {installZoomTransition} from './zoom-transition.mjs';
 import {gameCalendar} from './game-calendar.mjs';
 import {overlappingPoints,spiderLayout} from './spiderfy.mjs';
@@ -46,6 +50,20 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) upda
 const sessionResponse = await fetch('/api/session');
 if (!sessionResponse.ok) { location.replace('/'); throw Error('Sessão encerrada'); }
 const session = await sessionResponse.json();
+const sourceNames = {...session.source_names};
+const sourceName = key => sourceNames[key] || SOURCE_LABELS[key];
+function updatePartyTabs() {
+  for (const tab of document.querySelectorAll('#party-tabs [data-party]')) {
+    tab.textContent = sourceName(tab.dataset.party);
+  }
+}
+if (session.scenario_name) {
+  document.title = `ATLANTICADOR · ${session.scenario_name}`;
+  document.querySelector('.edition').textContent = session.scenario_name;
+  document.querySelector('.brand-copy p').textContent = 'Carta de situação do exercício';
+  $('map').setAttribute('aria-label', 'Carta de situação do exercício');
+  updatePartyTabs();
+}
 const mapCache=createMapCache(session.user);
 const allowedSources = new Set(session.user.allowed_sources || []);
 $('user-name').textContent = `${session.user.rank} ${session.user.name}`;
@@ -76,8 +94,22 @@ const renderer = new Renderer(map, root, overlay,{onAssetReady:()=>{assetRevisio
 let scene = {version:2,nodes:[],features:[]}, activeParty = ['azul','vermelho'].includes(session.user.party)?session.user.party:'direx', selected = new Set(), tree;
 const structuredBaselines = new Map(),baselineJobs=new Map();
 const localImports=[];
+const scenarioAreas=new Map();
+let areaPreview=null;
+
+function appendScenarioArea(target, area, style, party, preview=false) {
+ const id=preview?'scenario-area-preview':'scenario-area-'+party+'-'+area.id;
+ target.nodes.push({id,parent:'branch-'+party,type:'area',name:area.name,visible:true,scenarioAreaParty:party,
+  style:{color:style.color,fill:style.color,fillOpacity:style.fillOpacity,opacity:1,width:2,custom:true}});
+ area.features.forEach((feature,index)=>{
+  const fid=id+'-'+index;
+  const rings=feature.rings.map((ring,r)=>ring.map((vertex,v)=>({id:fid+'-'+r+'-'+v,coord:vertex.coord})));
+  target.features.push({id:fid,layerId:id,name:area.name,rings,badges:{}});
+ });
+}
+let localImportSequence = 0;
 let sources = new Map(), remoteStatus = [], sourceErrors = new Map(), expanded = new Map();
-let frame, baseLayer, noticeTimer, fitted = false, menuTarget = null, menuTimer;
+let frame, baseLayer, noticeTimer, fitted = false, menuTimer;
 let spiderPositions=new Map();
 let effectsAdmin=false;
 let panTransition=null,zoomTransition=null,situationUI=null,pollTimer,effectMapMode=false,effectWorkspace=[],effectWorkspaceKey='[]',liveEditKey='',liveEdit={ids:[],movements:[]};
@@ -118,7 +150,7 @@ function displayScene() {
     matches.set(node.id, result); return result;
   }
   const previewNodes=new Set();if(liveEdit.additionEffect){const lookup=new Map(scene.nodes.map(n=>[n.id,n]));for(const addition of scene.nodes.filter(n=>n.id.startsWith('draft-effect-'+liveEdit.additionEffect+'-add-'))){let n=addition;while(n&&!previewNodes.has(n.id)){previewNodes.add(n.id);n=lookup.get(n.parent);}}}
-  const view=liveEditingScene({...scene,nodes:scene.nodes.map(node => ({...node,style:displayStyle(node,{party:['direx','tutor'].includes(session.user.party)?'direx':activeParty}),
+  const view=liveEditingScene({...scene,nodes:scene.nodes.map(node => ({...node,style:displayStyle(node,{party:activeParty}),
     visible:(previewNodes.has(node.id)||node.visible && sourceVisible(node,activeParty,node.kmzParty||node.branch||branch(node.id)))
       && (!query || node.type === 'group' || match(node))}))},liveEdit);
   displayCache={scene,party:activeParty,query,editKey,view};return view;
@@ -133,7 +165,7 @@ function exportRows() {
 }
 function updateExportCount() {
   const count=exportRows().length;
-  $('export-count').textContent=`${count} ${count===1?'ponto disponível':'pontos disponíveis'} · visão ${SOURCE_LABELS[activeParty]}`;
+  $('export-count').textContent=`${count} ${count===1?'ponto disponível':'pontos disponíveis'} · visão ${sourceName(activeParty)}`;
   $('download-points').disabled=count===0;
 }
 function closeExportTools(){ $('export-tools').hidden=true;$('export-points').setAttribute('aria-expanded','false'); }
@@ -163,7 +195,7 @@ function updateImageExport(){
   $('image-export-resolution-label').hidden=vector;$('image-export-decoration-label').hidden=vector;$('image-export-scope-label').hidden=!vector;$('image-export-crop-actions').hidden=vector;
   $('draw-export-area').textContent=imageCrop?'Redesenhar porção do mapa':'Desenhar porção do mapa';$('clear-export-area').hidden=!imageCrop;$('draw-export-area').disabled=busy;$('clear-export-area').disabled=busy;
   if(vector){
-    const count=imageExportSubset().features.length;$('image-export-summary').textContent=`${count} feições nas camadas escolhidas · visão ${SOURCE_LABELS[activeParty]}`;
+    const count=imageExportSubset().features.length;$('image-export-summary').textContent=`${count} feições nas camadas escolhidas · visão ${sourceName(activeParty)}`;
     $('image-export-detail').textContent='Pastas, símbolos incorporados e coordenadas originais. Inclui linhas e áreas; não inclui mapa-base, grade ou dispersão em estrela. Traços e setas podem variar no Google Earth.';
     $('download-image').disabled=busy||!count;
   }else{
@@ -204,8 +236,31 @@ $('download-points').onclick=()=>{
   document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
   $('export-dialog').close();notify(`${rows.length} pontos exportados com coordenadas GEO e UTM.`);
 };
+let warningView;
+function updateSymbolLoadWarning(view) {
+  if (warningView === view) return;
+  warningView = view;
+  const layers = new Map(view.nodes.map(node => [node.id, node]));
+  const visibility = new Map();
+  function visible(layer) {
+    if (!layer) return false;
+    if (!visibility.has(layer.id)) {
+      visibility.set(layer.id, layer.visible && (!layer.parent || visible(layers.get(layer.parent))));
+    }
+    return visibility.get(layer.id);
+  }
+  let symbols = 0;
+  for (const feature of view.features) {
+    const layer = layers.get(feature.layerId);
+    if (layer?.type === 'point' && visible(layer)) symbols += feature.vertices.length;
+    if (symbols > 5000) break;
+  }
+  $('symbol-load-warning').hidden = symbols <= 5000;
+}
+
 function render() {
   const view = displayScene();
+  updateSymbolLoadWarning(view);
   const center=map.getCenter(),key=[center.lat,center.lng,map.getZoom(),map.getBearing(),map.getSize().x,map.getSize().y,featureScale,featureOpacity,assetRevision,spiderPositions.size].join('|');
   if(renderedView!==view||renderedKey!==key){renderer.render(view, {observer:'direx',selection:new Map(),editId:null,vertexMode:null,cullOffscreen:true,featureScale,featureOpacity,editingIds:new Set(liveEdit.ids),spiderPositions,assetRevision});renderedView=view;renderedKey=key;}
   else overlay.replaceChildren();
@@ -242,6 +297,7 @@ function renderTree() {
   const options = {scene:()=>scene,selected:()=>selected,expanded,scope:'viewer',fixedRoots:true,
     query:$('search').value.trim(),include:n=>allowed.get(n.id),
     select:next=>{selected=next;},visibility:(id,value)=>mutate(s=>setLayerVisibility(s,id,value)),
+    rename:(id,name)=>mutate(s=>{const node=s.nodes.find(n=>n.id===id);if(node&&!node.branch)node.name=safeName(name);}),
     activate:id=>fitNode(id),context:(id,event)=>showMenu(id,event.clientX,event.clientY),
     move:(ids,parent,before)=>mutate(s=>{
       if (ids.some(id=>s.nodes.find(n=>n.id===id)?.branch)) throw Error('Os grupos dos partidos são fixos.');
@@ -267,13 +323,43 @@ function assemble() {
   const sessionVisibility=new Map(scene.nodes.map(n=>[n.id,n.visible]));
   scene={version:2,nodes:[],features:[]};
   for (const party of SOURCE_ORDER) {
-    const entry=sources.get(party);if(!entry||!allowedSources.has(party))continue;
-    scene.nodes.push({id:'branch-'+party,type:'group',name:party==='direx'?'DIREx':'País '+SOURCE_LABELS[party],parent:null,visible:true,branch:party});
-    scene.nodes.push(...cloneSceneNodes(entry.scene.nodes));scene.features.push(...entry.scene.features);
+    const entry=sources.get(party);if(!allowedSources.has(party)||(!entry&&!session.scenario_name))continue;
+    scene.nodes.push({id:'branch-'+party,type:'group',name:sourceNames[party] || (party==='direx'?'DIREx':'País '+SOURCE_LABELS[party]),parent:null,visible:true,branch:party});
+    if(entry){
+      const sourceNodes=cloneSceneNodes(entry.scene.nodes);
+      const batches=new Set(sourceNodes.filter(node=>node.militaryBatch).map(node=>node.id));
+      const envelopes=new Set(sourceNodes.filter(node=>node.type==='group'&&node.parent==='branch-'+party&&node.name===party&&
+        sourceNodes.some(child=>child.parent===node.id&&batches.has(child.id))&&
+        sourceNodes.every(child=>child.parent!==node.id||batches.has(child.id))).map(node=>node.id));
+      const troopNames=new Map();
+      for(const node of sourceNodes){
+        if(batches.has(node.id)||envelopes.has(node.id))continue;
+        if(batches.has(node.parent)){
+          node.parent='troops-'+party;
+          const name=node.name.replace(/^(\d+)[º°]? B Art AAAe Busca de Alvos$/u,'$1º GBA');
+          if(name!==node.name)troopNames.set(node.id,name);
+          node.name=name;
+        }
+        scene.nodes.push(node);
+      }
+      scene.features.push(...entry.scene.features.map(feature=>troopNames.has(feature.layerId)
+        ?{...feature,name:troopNames.get(feature.layerId)}:feature));
+    }
   }
+  for(const {id,name} of draftInstitutions)scene.nodes.push({id:'branch-'+id,type:'group',name,parent:null,visible:true,branch:id});
   if(allowedSources.has('direx'))appendEffectWorkspace(scene,effectWorkspace);
   else if(['azul','vermelho'].includes(session.user.party))appendEffectWorkspace(scene,effectWorkspace.filter(e=>e.proposal),{party:session.user.party});
   for(const entry of localImports){scene.nodes.push(...entry.nodes);scene.features.push(...entry.features);}
+  for(const {branch} of scene.nodes.filter(node=>node.branch)){
+    const id='troops-'+branch;
+    if(scene.nodes.some(node=>node.parent===id)){
+      scene.nodes.push({id,type:'group',name:'Tropas',parent:'branch-'+branch,visible:true,kmzParty:branch});
+    }
+  }
+  for(const {area,style} of scenarioAreas.values()){
+    for(const party of [...allowedSources,...draftInstitutions.map(item=>item.id)])appendScenarioArea(scene,area,style,party);
+  }
+  if(areaPreview)appendScenarioArea(scene,areaPreview.area,areaPreview.style,activeParty,true);
   const known = new Set(scene.nodes.map(n=>n.id));
   for (const [id,value] of Object.entries(local)) if(value.localGroup) {scene.nodes.push({id,...value});known.add(id);}
   for (const node of scene.nodes) {
@@ -376,7 +462,7 @@ function syncLabel() {
   const relevant=remoteStatus.filter(s=>activeParty==='direx'||s.id===activeParty);
   $('sync-status').classList.toggle('is-error',relevant.some(s=>s.status==='error'||sourceErrors.has(s.id)));
   $('sync-status').textContent=relevant.map(s=>{
-    const label=SOURCE_LABELS[s.id]||s.name, loaded=sources.get(s.id), failed=s.status==='error'||sourceErrors.has(s.id);
+    const label=sourceName(s.id)||s.name, loaded=sources.get(s.id), failed=s.status==='error'||sourceErrors.has(s.id);
     if(!loaded)return `${label}: ${sourceErrors.has(s.id)?'falha na leitura':'aguardando KMZ'}`;
     if(loaded.version!==s.version)return `${label}: atualização pendente · última versão válida mantida`;
     return `${label}: ${failed?'falha · última válida':'✓'} ${gdh(s.updated_at)}`;
@@ -397,10 +483,16 @@ async function poll({initial=false}={}) {
     if(!current.ok){endSession();return;}
     const identity=await current.json();
     if(identity.csrf!==session.csrf||identity.user.party!==session.user.party||identity.user.login!==session.user.login){endSession();return;}
+    $('configure-scenario').hidden = !identity.can_configure_scenario;
     const response=await sourceRequest;
     if(response.status===401){endSession();return;}
     if(!response.ok)throw Error('Servidor indisponível');
     remoteStatus=(await response.json()).sources.filter(s=>allowedSources.has(s.id));
+    const renamed = session.scenario_name && remoteStatus.some(s => sourceNames[s.id] !== s.name);
+    if (renamed) {
+      for (const source of remoteStatus) sourceNames[source.id] = source.name;
+      updatePartyTabs();
+    }
     for(const key of sources.keys())if(!allowedSources.has(key))sources.delete(key);
     const before=[...sources.values()].map(s=>s.version).join();
     let structured=null;
@@ -414,7 +506,7 @@ async function poll({initial=false}={}) {
     await Promise.all(remoteStatus.map(state=>loadSource(state,structured,nextSources)));
     if(structured&&remoteStatus.some(s=>s.transport==='structured-v2'&&nextSources.get(s.id)?.version!==s.version))throw Error('Conjunto oficial incompleto; última visualização preservada.');
     sources=nextSources;
-    if(before!==[...sources.values()].map(s=>s.version).join()){
+    if(renamed || before!==[...sources.values()].map(s=>s.version).join()){
       assemble();if(!fitted&&scene.features.length){fitStartup();fitted=true;}
     }
     syncLabel();await situationUI?.refresh();
@@ -439,19 +531,23 @@ function fitStartup() {
   if(points.length){const bounds=L.latLngBounds(points);try{localStorage.setItem(startupViewKey,JSON.stringify([[bounds.getSouth(),bounds.getWest()],[bounds.getNorth(),bounds.getEast()]]));}catch{}}
 }
 function fitAll() {const view=displayScene();fitFeatures(view.features.filter(f=>visibleNode(view,view.nodes.find(n=>n.id===f.layerId))));}
-function setPanel(open) {closeSpider();$('layers-panel').classList.toggle('is-open',open);$('toggle-layers').setAttribute('aria-expanded',String(open));$('layers-panel').classList.toggle('is-collapsed',!open);$('layers-panel').querySelector('.panel-body').inert=!open;}
+function setPanel(open) {open=open&&!document.querySelector('main').classList.contains('import-box-open');closeSpider();$('layers-panel').classList.toggle('is-open',open);$('toggle-layers').setAttribute('aria-expanded',String(open));$('layers-panel').classList.toggle('is-collapsed',!open);$('layers-panel').querySelector('.panel-body').inert=!open;}
 $('toggle-layers').onclick=()=>setPanel(!$('layers-panel').classList.contains('is-open'));
 $('close-layers').onclick=()=>setPanel(false);
 dockBox($('layers-panel'),{kind:'layers',title:'Camadas',icon:$('toggle-layers'),close:$('close-layers'),onCollapse:value=>setPanel(!value),onClose:()=>setPanel(false)});
 document.addEventListener('atl-layers',event=>setPanel(event.detail));
 document.addEventListener('atl-confrontations-open',()=>{closeSpider();closeMenu();closeExportTools();});
 $('search').oninput=()=>{closeSpider();renderTree();schedule();};
-document.querySelectorAll('[data-party]').forEach(tab=>tab.onclick=()=>{
-  if(!allowedSources.has(tab.dataset.party))return;
+function selectPartyTab(tab){
+  if(!allowedSources.has(tab.dataset.party)&&!draftInstitutions.some(item=>item.id===tab.dataset.party))return;
   closeSpider();activeParty=tab.dataset.party;selected.clear();
   if(effectsAdmin)document.dispatchEvent(new CustomEvent('atl-effects-party-view',{detail:activeParty==='direx'?null:activeParty}));
   document.querySelectorAll('[data-party]').forEach(t=>t.setAttribute('aria-selected',String(t===tab)));
-  renderTree();schedule();syncLabel();
+  if(areaPreview)assemble();else{renderTree();schedule();}
+  syncLabel();
+}
+document.getElementById('party-tabs').addEventListener('click',event=>{
+ const tab=event.target.closest('[data-party]');if(tab)selectPartyTab(tab);
 });
 function selectionIds() {return [...selected].filter(id=>!scene.nodes.find(n=>n.id===id)?.branch);}
 function stepSelection(direction) {
@@ -470,11 +566,11 @@ $('ungroup').onclick=()=>mutate(s=>ungroupLayers(s,selectionIds()));
 $('layer-up').onclick=()=>stepSelection(-1);$('layer-down').onclick=()=>stepSelection(1);
 function closeMenu(){const menu=$('context-menu');if(menu.hidden)return;menu.classList.remove('is-open');menu.classList.add('is-closing');clearTimeout(menuTimer);menuTimer=setTimeout(()=>{menu.hidden=true;menu.classList.remove('is-closing');},190);}
 function showMenu(id,x,y) {
-  clearTimeout(menuTimer);menuTarget=id;
+  clearTimeout(menuTimer);
   const menu=$('context-menu');menu.replaceChildren();menu.hidden=false;menu.classList.remove('is-closing');menu.classList.add('is-open');
   const node=scene.nodes.find(n=>n.id===id),fixed=!node||!!node.branch;
   const actions=[['Subir seleção',()=>stepSelection(-1),fixed],['Descer seleção',()=>stepSelection(1),fixed],
-    ['Alterar / renomear',()=>{if(!node)return;$('layer-name').value=node.name;$('rename-dialog').showModal();},fixed],
+    ['Renomear (F2)',()=>tree.rename(id),fixed],
     ['Agrupar',()=>{sceneBeforeIds=new Set(scene.nodes.map(n=>n.id));groupSelection();},fixed],
     ['Desagrupar',()=>mutate(s=>ungroupLayers(s,selectionIds())),fixed||node?.type!=='group'],
     ['Ocultar camada/grupo',()=>mutate(s=>{for(const id of selectionIds())setLayerVisibility(s,id,false);}),fixed],
@@ -487,8 +583,7 @@ function showMenu(id,x,y) {
 }
 $('layer-settings').onclick=()=>{const rect=$('layer-settings').getBoundingClientRect();showMenu([...selected][0],rect.left,rect.bottom+6);};
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#context-menu')&&!e.target.closest('#layer-settings'))closeMenu();});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeSpider();closeMenu();if($('rename-dialog').open)$('rename-dialog').close();}});
-$('rename-dialog').addEventListener('close',()=>{if($('rename-dialog').returnValue==='save')mutate(s=>{const n=s.nodes.find(n=>n.id===menuTarget);if(n&&!n.branch)n.name=safeName($('layer-name').value);});});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeSpider();closeMenu();}});
 let resizeStart;
 function applyWidth(width,save=true) {
   width=Math.max(250,Math.min(560,innerWidth-20,width));
@@ -644,11 +739,115 @@ map.getContainer().addEventListener('dblclick',event=>{
  if(identity)situationUI.openHistory(identity);
 },true);
 root.addEventListener('keydown',event=>{const badge=event.target.closest('[data-official-history]');if(badge&&event.key==='Enter'){event.preventDefault();event.stopImmediatePropagation();situationUI.openHistory(badge.dataset.officialHistory);}},true);
-installMapImport({trigger:$('import-scenario'),sources:[...allowedSources],onImport:(incoming,name,party)=>{
- const prefix='local-import-'+crypto.randomUUID(),ids=new Map(incoming.nodes.map(n=>[n.id,prefix+'-'+n.id])),nodes=incoming.nodes.map(n=>{const node={...n,id:ids.get(n.id),parent:n.parent?ids.get(n.parent):prefix,visible:n.visible!==false};for(const key of ['officialId','kmzParty','kmzPath','confirmedEnemy','partyReference','effectPreview','branch','effectLayer'])delete node[key];return node;});
- nodes.unshift({id:prefix,type:'group',name:name+' · local',parent:'branch-'+party,visible:true});localImports.push({nodes,features:incoming.features.map(f=>({...f,id:prefix+'-'+f.id,layerId:ids.get(f.layerId)}))});assemble();fitFeatures(localImports.at(-1).features);notify('Importação local adicionada.');
+installScenarioSetup({session, trigger:$('configure-scenario'), dialog:$('scenario-setup-dialog'), refresh:poll});
+installScenarioUsers(session);
+const draftInstitutions=session.scenario_name&&session.user.party==='direx'
+ ? readPreference('draft-institutions',[]) : [];
+for(const {id,name} of draftInstitutions)sourceNames[id]=name;
+function addDraftTab(id,name){
+ const tab=document.createElement('button');
+ tab.type='button';tab.dataset.party=id;tab.setAttribute('role','tab');tab.setAttribute('aria-selected','false');
+ tab.textContent=name;document.getElementById('party-tabs').append(tab);
+}
+for(const {id,name} of draftInstitutions)addDraftTab(id,name);
+let layersWasOpen=false;
+const areaDrawing=effectMapTools(map,{onMode:value=>{effectMapMode=value;closeSpider();}});
+let stopVertexEdit=()=>{};
+function stopAreaTools(){areaDrawing.stop();stopVertexEdit();stopVertexEdit=()=>{};}
+installMapImport({trigger:$('import-scenario'),sources:[...allowedSources],sourceName,
+ militaryEnabled:!!session.scenario_name,csrf:session.csrf,
+ onMixedPreview:features=>{
+  document.querySelector('#party-tabs [data-party="direx"]')?.click();
+  fitFeatures(features);
+ },
+ institutions:()=>draftInstitutions,
+ addInstitution:value=>{
+  const name=value.trim();
+  if(!name)throw Error('Informe o nome da instituição.');
+  if([...allowedSources,...draftInstitutions.map(item=>item.id)].some(id=>
+   sourceName(id)?.toLocaleLowerCase('pt-BR')===name.toLocaleLowerCase('pt-BR')))throw Error('Essa instituição já existe.');
+  const id='local-'+[...crypto.getRandomValues(new Uint32Array(4))].map(value=>value.toString(16).padStart(8,'0')).join('');
+  draftInstitutions.push({id,name});sourceNames[id]=name;
+  addDraftTab(id,name);
+  writePreference('draft-institutions',draftInstitutions);assemble();
+  return id;
+ },
+ removeInstitution:id=>{
+  const index=draftInstitutions.findIndex(item=>item.id===id);
+  if(index<0)return;
+  if(localImports.some(entry=>entry.party===id)&&!confirm('Remover a instituição e os lotes locais que pertencem a ela?'))return false;
+  draftInstitutions.splice(index,1);
+  for(let i=localImports.length-1;i>=0;i--)if(localImports[i].party===id)localImports.splice(i,1);
+  document.querySelector(`#party-tabs [data-party="${id}"]`)?.remove();
+  delete sourceNames[id];
+  if(activeParty===id){
+   activeParty='direx';
+   document.querySelector('#party-tabs [data-party="direx"]').setAttribute('aria-selected','true');
+  }
+  writePreference('draft-institutions',draftInstitutions);assemble();
+  return true;
+ },
+ areaTools:{
+ current:()=>scenarioAreas,
+ stop:stopAreaTools,
+ draw:(style,onDone)=>{stopAreaTools();areaDrawing.begin('area',{drawStyle:style,onDone});},
+ edit:(area,style,onDone)=>{
+  stopAreaTools();
+  stopVertexEdit=editScenarioVertices(map,area,style,onDone);
+ },
+ preview:(area,style,focus)=>{
+  if(!area&&!areaPreview)return;
+  areaPreview=area?{area,style}:null;assemble();
+  if(focus)fitFeatures(scene.features.filter(feature=>feature.layerId==='scenario-area-preview'));
+ },
+ add:(area,style,replace=[])=>{
+  areaPreview=null;
+  for(const id of replace)scenarioAreas.delete(id);
+  scenarioAreas.set(area.id,{area,style});assemble();
+ },
+ remove:ids=>{stopAreaTools();for(const id of ids)scenarioAreas.delete(id);assemble();},
+ },
+ onPanelChange:open=>{
+  document.querySelector('main').classList.toggle('import-box-open',open);
+  if(open){layersWasOpen=$('layers-panel').classList.contains('is-open');setPanel(false);}
+  else setPanel(layersWasOpen);
+  $('import-scenario').setAttribute('aria-expanded',String(open));
+ },
+ onTroopsSaved:async(name,party)=>{
+  const index=localImports.findIndex(entry=>entry.draftKey===party+'/'+name.toLowerCase());
+  if(index>=0){localImports.splice(index,1);assemble();}
+  document.querySelector(`#party-tabs [data-party="${party}"]`)?.click();
+  await poll();
+ },
+ onImport:(incoming,name,party,preset)=>{
+ if(preset&&localImports.some(entry=>entry.preset===preset))throw Error('Esta base já está na montagem.');
+ const military = !!session.scenario_name && incoming.features.every(feature =>
+  typeof feature.militaryId === 'string' && /^[a-z0-9][a-z0-9_.-]{0,49}$/.test(feature.militaryId));
+ const draftKey = military ? party + '/' + militaryBatchName(name).toLowerCase() : null;
+ const previous = draftKey ? localImports.findIndex(entry => entry.draftKey === draftKey) : -1;
+ if (military) {
+  const existing = new Set(localImports.flatMap((entry, index) =>
+   entry.party === party && index !== previous && entry.draftKey ? entry.features.map(feature => feature.militaryId) : []));
+  for (const feature of incoming.features) {
+   if (existing.has(feature.militaryId)) throw Error(`ID militar já presente neste partido: ${feature.militaryId}.`);
+   existing.add(feature.militaryId);
+  }
+ }
+ const prefix = previous >= 0 ? localImports[previous].prefix : 'local-import-' + (++localImportSequence);
+ const ids=new Map(incoming.nodes.map(n=>[n.id,prefix+'-'+n.id])),nodes=incoming.nodes.map(n=>{const node={...n,id:ids.get(n.id),parent:n.parent?ids.get(n.parent):military?'troops-'+party:prefix,visible:n.visible!==false};for(const key of ['officialId','kmzParty','kmzPath','confirmedEnemy','partyReference','effectPreview','branch','effectLayer'])delete node[key];if(military)node.kmzParty=party;return node;});
+ if(!military)nodes.unshift({id:prefix,type:'group',name:name+' · local',parent:'branch-'+party,visible:true});
+ const entry = {party, draftKey, preset, prefix, nodes, features:incoming.features.map(f=>({...f,id:prefix+'-'+f.id,layerId:ids.get(f.layerId)}))};
+ if (previous >= 0) localImports[previous] = entry;
+ else localImports.push(entry);
+ assemble();
+ if (military||preset||!SOURCE_ORDER.includes(party)) {
+  document.querySelector(`#party-tabs [data-party="${party}"]`)?.click();
+ }
+ fitFeatures(entry.features);
+ notify(previous >= 0 ? 'Rascunho militar substituído.' : 'Importação local adicionada.');
 }});
-renderTree();schedule();poll({initial:true});
+if(session.scenario_name)assemble();else{renderTree();schedule();}
+poll({initial:true});
 // Support diagnostics never include credentials, cookies or hashes.
 window.atlanticador={getState:()=>structuredClone(scene),getFeatureScale:()=>featureScale,getFeatureOpacity:()=>featureOpacity,getSpiderCount:()=>spiderPositions.size,getZoom:()=>map.getZoom(),getBearing:()=>map.getBearing(),getGrid:()=>gridMode,getGridVisibility:()=>gridVisibility,
   getSources:()=>remoteStatus.map(s=>({...s})),getUser:()=>({...session.user}),refreshSources:poll,setView:(center,zoom)=>map.setView(center,zoom)};

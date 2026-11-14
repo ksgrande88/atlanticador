@@ -30,5 +30,6 @@ def directory(database):
             return []
         return [{**public_profile(current.get(json.loads(body)['login'], json.loads(body))), 'enabled': json.loads(body).get('enabled', True),
                  'credential_ready': bool(json.loads(body).get('password_hash')),
+                **({'email': json.loads(body)['email']} if json.loads(body).get('email') else {}),
                  'assignments': json.loads(memberships)}
                 for body, memberships in db.execute('SELECT body,assignments FROM user_accounts ORDER BY login')]

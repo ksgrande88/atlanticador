@@ -18,7 +18,12 @@ from auth import Auth, COOKIE, SESSION_SECONDS
 from profiles import party_of, allowed_sources
 from profile_store import directory
 from situation import Situation, SituationError
-from sources import SourceStore, SOURCE_IDS, initialize_source_config
+from sources import MAX_BYTES, SourceStore, SOURCE_IDS, initialize_source_config
+from scenario import create_scenario, page as scenario_page, prepare_directory, scenario_name
+from scenario_sources import ScenarioSources
+from scenario_users import import_users
+from military_initial import MAX_MILITARY_BODY
+from geographic_import import MAX_ARCHIVE, shapefile_preview
 
 ROOT = Path(__file__).resolve().parent
 
@@ -28,9 +33,10 @@ class Handler(SimpleHTTPRequestHandler):
         self.request_started = perf_counter()
         return super().handle_one_request()
 
-    def __init__(self, *args, auth, sources, secure_cookie=False, situation=None, **kwargs):
+    def __init__(self, *args, auth, sources, secure_cookie=False, situation=None, scenario_mode=False, **kwargs):
         self.auth, self.sources, self.secure_cookie = auth, sources, secure_cookie
         self.situation = situation
+        self.scenario_mode = scenario_mode
         super().__init__(*args, directory=str(ROOT / 'frontend'), **kwargs)
 
     def record_page(self,user,kind):
@@ -104,20 +110,102 @@ class Handler(SimpleHTTPRequestHandler):
     def cookie(self, token, age):
         return f'{COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={age}' + ('; Secure' if self.secure_cookie else '')
 
+    def scenario_home(self):
+        data = scenario_page(scenario_name(self.situation)).encode('utf-8')
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/html; charset=utf-8')
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        if self.command != 'HEAD':
+            self.wfile.write(data)
+
+    def upload_scenario_source(self, source):
+        session = self.auth.session(self.headers)
+        if not session:
+            return self.reply(401, {'error': 'Entre para acessar.'})
+        if session.get('password_change_required') or not hmac.compare_digest(
+            self.headers.get('X-CSRF-Token', ''), session['csrf']
+        ):
+            return self.reply(403, {'error': 'Sessão inválida. Atualize a página.'})
+        if self.headers.get('Content-Type') != 'application/vnd.google-earth.kmz':
+            return self.reply(415, {'error': 'Selecione um arquivo KMZ.'})
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+            if length <= 0:
+                raise ValueError()
+        except ValueError:
+            return self.reply(400, {'error': 'Arquivo vazio ou inválido.'})
+        if length > MAX_BYTES:
+            return self.reply(413, {'error': 'O KMZ pode ter até 20 MB.'})
+        try:
+            with self.situation.transaction(write=False) as db:
+                self.sources.require_setup(db, session['user'])
+            data = self.rfile.read(length)
+            if len(data) != length:
+                return self.reply(400, {'error': 'Envio incompleto.'})
+            return self.reply(200, self.sources.import_kmz(session['user'], source, data))
+        except SituationError as error:
+            return self.reply(error.status, {'error': str(error)})
+
+    def preview_shapefile(self):
+        session = self.auth.session(self.headers)
+        if not session:
+            return self.reply(401, {'error': 'Entre para acessar.'})
+        if (session.get('password_change_required') or not hmac.compare_digest(
+                self.headers.get('X-CSRF-Token', ''), session['csrf'])
+                or not self.situation.status(session['user']).get('can_import')):
+            return self.reply(403, {'error': 'Importação reservada às funções autorizadas.'})
+        if self.headers.get('Content-Type') != 'application/zip':
+            return self.reply(415, {'error': 'Envie os componentes do Shapefile em um ZIP.'})
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+            if length <= 0:
+                raise ValueError()
+        except ValueError:
+            return self.reply(400, {'error': 'Arquivo vazio ou inválido.'})
+        if length > MAX_ARCHIVE:
+            return self.reply(413, {'error': 'O ZIP pode ter até 24 MB.'})
+        data = self.rfile.read(length)
+        if len(data) != length:
+            return self.reply(400, {'error': 'Envio incompleto.'})
+        try:
+            kmz, info = shapefile_preview(data)
+        except SituationError as error:
+            return self.reply(error.status, {'error': str(error)})
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/vnd.google-earth.kmz')
+        self.send_header('Content-Length', str(len(kmz)))
+        self.send_header('X-Shapefile-Preview', json.dumps(info, ensure_ascii=True))
+        self.end_headers()
+        self.wfile.write(kmz)
+
     def do_HEAD(self):
         self.do_GET()
 
     def do_GET(self):
         self.resource_cache = 'no-store, private'
         path = posixpath.normpath(unquote(urlsplit(self.path).path))
+        if self.scenario_mode and path in ('/', '/index.html', '/login', '/login.html'):
+            return self.scenario_home()
         session = self.auth.session(self.headers)
         if path == '/api/session':
             if not session:return self.reply(401, {'error': 'Entre para acessar.'})
             rights={}
+            actor = None
             if self.situation:
                 with self.situation.transaction(write=False) as db:
-                    rights=self.situation.confrontation_rights(self.situation.actor(db,session['user']))
-            return self.reply(200, {'user': session['user'], 'csrf': session['csrf'], 'password_change_required': session.get('password_change_required', False),'confrontation_permissions':rights})
+                    actor = self.situation.actor(db, session['user'])
+                    rights = self.situation.confrontation_rights(actor)
+            payload = {'user': session['user'], 'csrf': session['csrf'],
+                       'password_change_required': session.get('password_change_required', False),
+                       'confrontation_permissions': rights}
+            if self.scenario_mode:
+                payload['scenario_name'] = scenario_name(self.situation)
+                payload['can_configure_scenario'] = actor['function'] == 'ch_direx' and not self.situation.closed
+                payload['can_import_users'] = actor['function'] == 'ch_direx'
+                payload['source_names'] = {key: value for key, value in self.sources.names().items()
+                                           if key in allowed_sources(session['user'])}
+            return self.reply(200, payload)
         if session and session.get('password_change_required') and path not in ('/', '/index.html', '/login', '/login.html', '/azul', '/vermelho', '/azul.html', '/vermelho.html', '/tutores', '/tutores.html', '/src/tutor-entry.mjs', '/src/login.mjs', '/src/login.css', '/src/party-entry.mjs', '/src/party-entry.css', '/src/access-card.css') and not path.startswith('/assets/login/'):
             if path.startswith('/api/'):
                 return self.reply(403, {'error': 'TROCA DE SENHA OBRIGATÓRIA', 'password_change_required': True})
@@ -290,17 +378,37 @@ class Handler(SimpleHTTPRequestHandler):
         parsed = urlsplit(origin)
         if not origin or parsed.netloc != self.headers.get('Host') or parsed.scheme not in ('http', 'https'):
             return self.reply(403, {'error': 'Origem não autorizada.'})
+        source = re.fullmatch(r'/api/control/scenario/source/(azul|vermelho|direx)', path)
+        if self.scenario_mode and source:
+            return self.upload_scenario_source(source[1])
+        if self.scenario_mode and path == '/api/control/scenario/shapefile/preview':
+            return self.preview_shapefile()
+        troops = re.fullmatch(r'/api/control/scenario/troops/(azul|vermelho|direx)', path) if self.scenario_mode else None
         if self.headers.get('Content-Type', '').split(';')[0] != 'application/json':
             return self.reply(415, {'error': 'Esperado JSON.'})
         try:
             length = int(self.headers.get('Content-Length', '0'))
-            if length < 0 or length > (262144 if path.startswith('/api/control/') else 4096):
+            limit = MAX_MILITARY_BODY if troops else (262144 if path.startswith('/api/control/') else 4096)
+            if length < 0 or length > limit:
                 raise ValueError()
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict):
                 raise ValueError()
         except (ValueError, TypeError):
             return self.reply(400, {'error': 'Requisição inválida.'})
+        if path == '/api/scenario/setup' and self.scenario_mode:
+            port = self.server.server_port
+            if self.server.server_address[0] != '127.0.0.1' or origin not in (
+                f'http://127.0.0.1:{port}', f'http://localhost:{port}'
+            ):
+                return self.reply(403, {'error': 'Configure o cenário no próprio servidor.'})
+            try:
+                create_scenario(self.situation, data)
+            except SituationError as error:
+                return self.reply(error.status, {'error': str(error)})
+            except sqlite3.Error:
+                return self.reply(503, {'error': 'Não foi possível gravar o cenário.'})
+            return self.reply(201, {'ok': True})
         if path == '/api/entry/start':
             try: token = self.auth.begin_entry(data.get('party'))
             except ValueError as error: return self.reply(400, {'error': str(error)})
@@ -343,6 +451,22 @@ class Handler(SimpleHTTPRequestHandler):
             return self.reply(200, {'user': changed['user'], 'csrf': changed['csrf'], 'password_change_required': False}, {'Set-Cookie': self.cookie(token, SESSION_SECONDS)})
         if session.get('password_change_required') and path != '/api/logout':
             return self.reply(403, {'error': 'TROCA DE SENHA OBRIGATÓRIA', 'password_change_required': True})
+        if troops:
+            try:
+                return self.reply(200, self.sources.import_troops(session['user'], troops[1], data))
+            except SituationError as error:
+                return self.reply(error.status, {'error': str(error)})
+        if self.scenario_mode and path == '/api/control/scenario/countries':
+            try:
+                return self.reply(200, {'names': self.sources.set_names(session['user'], data)})
+            except SituationError as error:
+                return self.reply(error.status, {'error': str(error)})
+        if self.scenario_mode and path in ('/api/control/scenario/users/preview', '/api/control/scenario/users/import'):
+            try:
+                return self.reply(200, import_users(self.situation, session['user'], data.get('csv'),
+                                                    apply=path.endswith('/import')))
+            except SituationError as error:
+                return self.reply(error.status, {'error': str(error), **error.details})
         if path.startswith('/api/control/'):
             if not self.situation:return self.reply(503,{'error':'Controle não configurado.'})
             try:
@@ -409,28 +533,40 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='ATLANTICADOR — DIREx AZUVER 2026')
+    parser = argparse.ArgumentParser(description='ATLANTICADOR')
     parser.add_argument('--host', default='127.0.0.1')
     parser.add_argument('--port', type=int, default=8787)
-    parser.add_argument('--data-dir', type=Path, default=ROOT / 'data')
+    parser.add_argument('--data-dir', type=Path)
+    parser.add_argument('--scenario', action='store_true', help='Instância independente para um exercício')
     parser.add_argument('--secure-cookie', action='store_true', help='Ativar quando servido por HTTPS')
     parser.add_argument('--sync-interval', type=int, default=60)
     parser.add_argument('--no-sync', action='store_true', help='Somente usar o cache validado')
     parser.add_argument('--allow-party-preview', action='store_true', help='Teste local: consulta segregada dos partidos antes do fechamento')
     parser.add_argument('--structured-map', action='store_true', help='Laboratório: estado por JSON e KMZ sob demanda')
     args = parser.parse_args()
+    args.data_dir = args.data_dir or ROOT / ('scenario-data' if args.scenario else 'data')
     if args.structured_map and args.host not in ('127.0.0.1','localhost','::1'):
         parser.error('Transporte estruturado experimental restrito a loopback.')
     if args.allow_party_preview and args.host not in ('127.0.0.1', 'localhost', '::1'):
         parser.error('A prévia de partidos só pode ser servida em loopback.')
-    args.data_dir.mkdir(parents=True, exist_ok=True)
-    initialize_source_config(args.data_dir, ROOT / 'config/sources.example.json')
+    if args.scenario:
+        try:
+            prepare_directory(args.data_dir)
+        except ValueError as error:
+            parser.error(str(error))
+    else:
+        args.data_dir.mkdir(parents=True, exist_ok=True)
+        initialize_source_config(args.data_dir, ROOT / 'config/sources.example.json')
     auth = Auth(args.data_dir / 'accounts.json')
-    sources = SourceStore(args.data_dir, args.sync_interval)
     situation = Situation(args.data_dir, ROOT / 'frontend/assets/status', auth.accounts, structured_map=args.structured_map)
+    if args.scenario and not scenario_name(situation) and (
+        args.host not in ('127.0.0.1', 'localhost') or args.secure_cookie
+    ):
+        parser.error('Crie o cenário no próprio servidor em http://127.0.0.1 antes de habilitar o acesso pela rede.')
+    sources = ScenarioSources(situation) if args.scenario else SourceStore(args.data_dir, args.sync_interval)
     auth.party_enabled = lambda: args.allow_party_preview or situation.closed
     sources.official = situation
-    if not args.no_sync:
+    if not args.no_sync and not args.scenario:
         sources.start()
     def scheduled_effects():
         while not sources.stop.wait(1):
@@ -439,7 +575,8 @@ def main():
                 situation.effects_due()
             except Exception as error: print('Agendamento: não foi possível verificar efeitos ('+type(error).__name__+').',flush=True)
     threading.Thread(target=scheduled_effects,daemon=True).start()
-    handler = partial(Handler, auth=auth, sources=sources, situation=situation, secure_cookie=args.secure_cookie)
+    handler = partial(Handler, auth=auth, sources=sources, situation=situation,
+                      secure_cookie=args.secure_cookie, scenario_mode=args.scenario)
     with ThreadingHTTPServer((args.host, args.port), handler) as server:
         print(f'ATLANTICADOR: http://{args.host}:{args.port}', flush=True)
         print('Login obrigatório. Ctrl+C para encerrar.', flush=True)

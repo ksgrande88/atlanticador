@@ -86,8 +86,11 @@ export class Renderer {
             const pointTarget=spider?svg('g',{class:'spider-expanded',opacity:1}):group;if(spider)raised.push(pointTarget);
             const imageAsset=s.symbol==='image'&&s.image?this.displayImage(s.image,s.symbolAffiliation):null;
             const naturalWidth=s.sizeMode==='screen'?(s.screenSize??32)*s.size/6000:pixelSize(v.coord,s.size,this.map);
-            const redFrame=imageAsset&&(layer.kmzParty==='vermelho'||s.symbolAffiliation==='vermelho')&&this.isCalungaStyle(s)?this.frameBox(imageAsset):null;
-            const normalizedWidth=redFrame?standardRedFrame/Math.max(.05,redFrame.right-redFrame.left)*(s.size/6000):naturalWidth;
+            const redCalunga=(layer.kmzParty==='vermelho'||s.symbolAffiliation==='vermelho')&&this.isCalungaStyle(s);
+            // Normalize the colored frame, since designation and echelon change the SVG bounds.
+            const sizeFrame=imageAsset&&(s.groundFrame||redCalunga)?this.frameBox(imageAsset):null;
+            const frameWidth=s.groundFrame?naturalWidth:standardRedFrame*(s.size/6000);
+            const normalizedWidth=sizeFrame?frameWidth/Math.max(.05,sizeFrame.right-sizeFrame.left):naturalWidth;
             const baseWidth=(layer.kml&&!(s.symbol==='image'&&s.image)?Math.min(normalizedWidth,12):normalizedWidth)*featureScale,w=baseWidth*(spider?.scale??1),h=w/(s.symbol==='image'&&s.image?imageAsset.ratio:s.symbol==='circle'?1:72/70);
             const margin=Math.max(w,h)/2+32+overscan;if(cullOffscreen&&(w<=0||badge.x < -margin||badge.y < -margin||badge.x > viewport.x+margin||badge.y > viewport.y+margin))continue;
             if(spider&&s.symbol!=='calunga'){
@@ -103,7 +106,8 @@ export class Renderer {
               pointTarget.append(svg('circle',{cx:anchor.x,cy:anchor.y,r:12,fill:'transparent',...common,'data-hit':'whole','data-vid':v.id}));
               pointTarget.append(svg('circle',{cx:anchor.x,cy:anchor.y,r:4,fill:s.color,opacity:s.opacity,stroke:'#fff','stroke-width':1.5,...common,'data-hit':'whole','data-vid':v.id}));
             }
-            const holder=svg('g',{class:'point-symbol','data-calunga':this.isCalungaStyle(s)?'true':'false','data-point-key':pointKey,'data-origin-x':naturalBadge.x,'data-origin-y':naturalBadge.y,'data-point-width':baseWidth,'data-point-height':baseWidth/(s.symbol==='image'&&s.image?imageAsset.ratio:1),'data-point-opacity':s.opacity,opacity:s.opacity,transform:`translate(${badge.x} ${badge.y}) rotate(${Number(s.rotation)+this.map.getBearing()})`,...common,'data-hit':s.symbol==='calunga'||s.calunga?'symbol':'feature','data-vid':v.id});
+            const calunga=this.isCalungaStyle(s);
+            const holder=svg('g',{class:'point-symbol','data-calunga':calunga?'true':'false','data-point-key':pointKey,'data-origin-x':naturalBadge.x,'data-origin-y':naturalBadge.y,'data-point-width':baseWidth,'data-point-height':baseWidth/(s.symbol==='image'&&s.image?imageAsset.ratio:1),'data-point-opacity':s.opacity,opacity:s.opacity,transform:`translate(${badge.x} ${badge.y}) rotate(${Number(s.rotation)+this.map.getBearing()})`,...common,'data-hit':s.symbol==='calunga'||s.calunga?'symbol':'feature','data-vid':v.id});
             holder.append(title());
             if(s.symbol==='image'&&s.image){
               const image=svg('image',{'data-affiliation-frame':imageAsset.affiliation,href:this.imageURL(imageAsset,s.color),x:-w/2,y:-h/2,width:w,height:h,'pointer-events':'visiblePainted'});
@@ -117,7 +121,7 @@ export class Renderer {
               icon.innerHTML=symbolSVG(source,observer,{color:s.color,fill:base?.estimated?'#f3f3ee':s.fill});holder.append(icon);
             }
             pointTarget.append(holder);const frame=layer.officialState?.direxChanged||layer.officialState?.revision>0||layer.officialState?.damage||conditionLabels(layer.officialState||'')?this.frameBox(imageAsset):null;const fw=frame?w*(frame.right-frame.left):w,fh=frame?h*(frame.bottom-frame.top):h,fx=frame?badge.x-w/2+w*frame.right:badge.x+w/2,fy=frame?badge.y-h/2+h*frame.top:badge.y-h/2;if(!imageAsset||this.frameCache.get(imageAsset)!==null)this.conditionBadge(pointTarget,layer,fx+2,fy,featureScale,fw,fh,imageAsset?.affiliation==='hostile-ground');
-            if(spider||(w>22&&f.vertices.length===1&&s.labelScale!==0))pointTarget.append(svg('text',{x:badge.x,y:badge.y+h/2+12*(spider?1:featureScale),'text-anchor':'middle','data-point-key':pointKey,'data-calunga':this.isCalungaStyle(s)?'true':'false',class:'scene-label'+(spider?' spider-label':''),style:`font-size:${spider?Math.max(11,Math.min(16,10*(s.labelScale??1)*featureScale)):10*(s.labelScale??1)*featureScale}px;fill:${s.labelColor||'#162638'};opacity:${spider?1:s.labelOpacity??1}`},spider&&f.name.length>32?f.name.slice(0,31)+'…':f.name));
+            if(!calunga&&s.labelScale!==0&&(spider||(w>22&&f.vertices.length===1)))pointTarget.append(svg('text',{x:badge.x,y:badge.y+h/2+12*(spider?1:featureScale),'text-anchor':'middle','data-point-key':pointKey,'data-calunga':this.isCalungaStyle(s)?'true':'false',class:'scene-label'+(spider?' spider-label':''),style:`font-size:${spider?Math.max(11,Math.min(16,10*(s.labelScale??1)*featureScale)):10*(s.labelScale??1)*featureScale}px;fill:${s.labelColor||'#162638'};opacity:${spider?1:s.labelOpacity??1}`},spider&&f.name.length>32?f.name.slice(0,31)+'…':f.name));
             if(selected) this.overlay.append(svg('circle',{cx:badge.x,cy:badge.y,r:Math.max(w,h)/2+5,fill:'none',stroke:'#f3c879','stroke-width':1.5,'stroke-dasharray':'3 3','pointer-events':'none'}));
             if(editId===f.id&&vertexMode==='move')this.handle(anchor,f.id,v.id,'vertex');
           }

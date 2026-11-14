@@ -8,6 +8,7 @@ export function partyReference(path) {
   });
 }
 export function sourceVisible(node,activeParty,source=node.kmzParty||node.branch) {
+  if(node.scenarioAreaParty)return node.scenarioAreaParty===activeParty;
   if(activeParty==='direx'&&node.confirmedEnemy)return false;
   if(activeParty!=='direx')return source===activeParty;
   return !(['azul','vermelho'].includes(source)&&(node.partyReference||partyReference(node.kmzPath)));

@@ -7,12 +7,41 @@
 <script type="module" src="./src/viewer.mjs"></script><link rel="stylesheet" href="./src/confrontations.css"><link rel="stylesheet" href="./src/tutorial.css"><script type="module" src="./src/tutorial.mjs"></script><link rel="stylesheet" href="./src/about.css"><script type="module" src="./src/about.mjs"></script></head>
 <body>
 <header class="masthead metal">
- <div class="identity"><img src="./assets/login/direx.png" alt="DIREx"><div class="brand-copy"><h1>ATLANTICADOR</h1><p>Pacificando o Atlântico Sul na AZUVER</p></div><div class="viewer-release"><span>Versão 2.0</span><span>Situação e efeitos</span></div></div>
+ <div class="identity"><img src="./assets/login/direx.png" alt="DIREx"><div class="brand-copy"><h1>ATLANTICADOR</h1><p>Pacificando o Atlântico Sul na AZUVER</p></div><div class="viewer-release"><span>Versão 2.1</span><span>Situação e efeitos</span></div></div>
  <nav class="modes" aria-label="Modos"><button id="import-scenario" disabled title="Importação reservada ao admin, Ch e SCh DIREx">Importar</button><button id="export-points" title="Ferramentas de exportação" aria-haspopup="menu" aria-expanded="false">Exportar</button><button id="edit-situation" aria-haspopup="menu" aria-expanded="false">Editar</button><button id="open-confrontations" type="button" disabled>Confronto</button><button id="open-tutorial" type="button" aria-haspopup="dialog">Tutorial</button><button id="open-about" type="button" aria-haspopup="dialog">Sobre</button></nav>
  <div class="account"><strong id="user-name">Conectando…</strong><span id="user-role"></span></div>
  <div class="game-clock" aria-label="Tempo no jogo"><div><span>Dia no Jogo</span><output id="game-day">—</output></div><div><span>Hora no Jogo</span><output id="game-time">—:—</output></div></div>
  <strong class="edition">DIREx AZUVER 2026</strong><button id="logout" class="control logout" title="Encerrar sessão">Sair</button>
 </header>
+<button id="configure-scenario" class="control" type="button" role="menuitem" aria-haspopup="dialog" hidden>Configurar cenário</button>
+<button id="import-scenario-users" class="control" type="button" role="menuitem" aria-haspopup="dialog" hidden>Importar usuários</button>
+<dialog id="scenario-users-dialog" class="export-dialog metal" aria-labelledby="scenario-users-title">
+ <div class="export-heading"><h2 id="scenario-users-title">Importar usuários</h2><button class="control" type="button" data-close aria-label="Fechar importação">×</button></div>
+ <p>Carregue um CSV UTF-8 com até 100 usuários. Confira a prévia antes de gravar.</p>
+ <button class="control" type="button" data-model>Baixar modelo CSV</button>
+ <label>Arquivo de usuários <input type="file" accept=".csv,text/csv"></label>
+ <div class="export-actions">
+  <button class="control" type="button" data-preview disabled>Conferir arquivo</button>
+  <button class="control" type="button" data-import disabled>Gravar usuários</button>
+ </div>
+ <p role="status" aria-live="polite"></p>
+ <ul data-results></ul>
+ <button class="control" type="button" data-credentials hidden>Baixar senhas iniciais</button>
+</dialog>
+<dialog id="scenario-setup-dialog" class="export-dialog metal" aria-labelledby="scenario-setup-title">
+ <div class="export-heading"><h2 id="scenario-setup-title">Configurar cenário</h2><button class="control" type="button" data-close aria-label="Fechar configuração">×</button></div>
+ <form method="dialog" class="image-export-fields">
+  <label>País do partido Azul<input name="azul" maxlength="60" required></label>
+  <label>País do partido Vermelho<input name="vermelho" maxlength="60" required></label>
+  <button class="control">Salvar nomes</button>
+ </form>
+ <h3>Bases iniciais</h3>
+ <p>Envie um KMZ por destino. Um novo arquivo substitui a base inicial desse destino.</p>
+ <fieldset data-source="azul"><legend>País Azul</legend><input type="file" accept=".kmz" aria-label="KMZ do partido Azul"><button class="control" type="button">Gravar KMZ</button> <output></output></fieldset>
+ <fieldset data-source="vermelho"><legend>País Vermelho</legend><input type="file" accept=".kmz" aria-label="KMZ do partido Vermelho"><button class="control" type="button">Gravar KMZ</button> <output></output></fieldset>
+ <fieldset data-source="direx"><legend>DIREx</legend><input type="file" accept=".kmz" aria-label="KMZ da DIREx"><button class="control" type="button">Gravar KMZ</button> <output></output></fieldset>
+ <p role="status" aria-live="polite"></p>
+</dialog>
 <div id="export-tools" class="export-tools metal" role="menu" aria-label="Exportar" hidden><button id="export-image-tool" role="menuitem">Imagem do mapa</button><button id="export-coordinate-tool" role="menuitem">Lista de coordenadas</button></div>
 <dialog id="image-export-dialog" class="export-dialog metal" aria-labelledby="image-export-title">
  <form method="dialog"><div class="export-heading"><h2 id="image-export-title">Imagem do mapa</h2><button class="control" aria-label="Fechar exportação de imagem" value="cancel">×</button></div>
@@ -59,12 +88,14 @@
 
  </div>
  <div class="map-feedback">
- <div id="notice" role="status" aria-live="polite" hidden></div>
+ <div class="map-messages">
+  <div id="notice" role="status" aria-live="polite" hidden></div>
+  <div id="symbol-load-warning" role="status" hidden>+ de 5 mil símbolos, risco de lentidão</div>
+ </div>
  <div id="graphic-scale" class="graphic-scale" aria-label="Escala gráfica"><div id="scale-track" class="scale-track"><div class="scale-values"><span>0</span><span id="scale-one"></span><span id="scale-two"></span><span id="scale-three"></span></div><div class="scale-checker" aria-hidden="true"><span></span><span></span><span></span></div></div><span id="scale-unit" class="scale-unit">km</span></div>
  </div>
  <div id="context-menu" class="context-menu metal" role="menu" aria-label="Ações da camada" hidden></div>
  <footer class="map-footer metal"><div class="footer-options"><label class="basemap-label">Mapa Base <select id="basemap" aria-label="Mapa-base"><option value="streets">Ruas</option><option value="topo" selected>Topográfica</option><option value="none">Sem base</option></select></label><div class="footer-coordinate-group"><span class="coordinate-label">Coordenadas</span><button id="grid-toggle" class="grid-toggle" role="switch" aria-checked="false" aria-label="Grade geográfica" title="Alternar grade UTM e geográfica"><span>UTM</span><span>GEO</span></button></div><div class="footer-grid-group"><span class="footer-grade-label">Grades</span><div id="grid-visibility" class="grid-modes" role="group" aria-label="Visibilidade da grade"><button data-grid-visibility="on" aria-pressed="false">On</button><button data-grid-visibility="off" aria-pressed="false">Off</button><button data-grid-visibility="auto" aria-pressed="true">Auto</button></div></div></div><span id="coordinates" title="Última posição do cursor sobre o mapa"><span id="geo-coordinate">GEO —°——.———′— —°——.———′—</span><span id="utm-coordinate">UTM —— ——————E ———————N</span></span><span id="visible-count"></span><span id="sync-status" role="status">Aguardando KMZ…</span></footer>
 </main>
-<dialog id="rename-dialog" class="metal"><form method="dialog"><label for="layer-name">Nome da camada</label><input id="layer-name" required maxlength="120"><div><button value="cancel" formnovalidate>Cancelar</button><button value="save">Salvar</button></div></form></dialog>
 <noscript>Ative JavaScript para visualizar o mapa.</noscript>
 </body></html>

@@ -10,14 +10,31 @@ import { readSymbol } from './assets.mjs';
 import {LayerTree,moveLayers,setLayerVisibility,ungroupLayers,topSelection} from './layer-tree.mjs';
 import { Modes } from './modes.mjs';
 import { ensureRoots, branchOf, migrateFixtureIds } from './workflow.mjs';
+import { geographyDraft, installGeographyPanel } from './geography-workspace.mjs';
+import { installZoomTransition } from './zoom-transition.mjs';
 
 const $=id=>document.getElementById(id), KEY='atlanticador.editor.v2.';
+const mounting = new URLSearchParams(location.search).has('montar-cenario');
+let mountingStore, mountingScene;
+if (mounting) {
+ const response = await fetch('/api/session');
+ if (!response.ok) {
+  location.replace('/');
+  throw Error('Sessão encerrada.');
+ }
+ const {user} = await response.json();
+ mountingStore = geographyDraft(user.login);
+ try { mountingScene = await mountingStore.read(); } catch { /* A blank draft still opens. */ }
+ document.title = 'ATLANTICADOR · Montagem do cenário';
+ document.querySelector('.view-control').hidden = true;
+ document.querySelector('.demo-badge span').textContent = 'Montagem de camadas · rascunho local';
+}
 let observer='direx',history,selection=new Map(),selectedNodes=new Set(),activeLayer=null,editId=null,activeVertex=null;
 let tool='hand',vertexMode='move',draw=null,recipe=null,asset=null,pickerContext=null,contextReturn='hand',multiTouch=false;
 let propertyPreview=null,propertyTarget=null,gesture=null,longTimer=null,noticeTimer=null,lastTap=null,draggedNode=null;
 let modes=null,normalWorkspace=null,divineWorkspace=null,targetBranch='direx';
 let layerTree=null;
-const expanded=new Map(); let baseLayer,baseGeneration=0,frame=null;
+const expanded=new Map(); let baseLayer,baseGeneration=0,frame=null,zoomTransition=null;
 const masthead=document.querySelector('.masthead');masthead.insertBefore($('mode-bar'),document.querySelector('.institution'));masthead.insertBefore(document.querySelector('.view-control'),document.querySelector('.institution'));
 const map=L.map('map',{rotate:true,bearing:0,rotateControl:false,touchRotate:false,shiftKeyRotate:false,compassBearing:false,zoomControl:false,boxZoom:false,doubleClickZoom:false,minZoom:3,maxZoom:19,zoomSnap:.25}).setView([-22.65,-43.05],10);
 L.control.scale({imperial:false,position:'bottomright'}).addTo(map);
@@ -25,7 +42,7 @@ const root=svg('svg',{id:'vector-scene',class:'vector-scene','aria-label':'Feiç
 map.getContainer().append(root,handles);
 const renderer=new Renderer(map,root,handles);
 const scene=()=>propertyPreview||history.scene;
-const published=()=>ensureRoots(initialScene(availableFeatures(DEMO_FEATURES,observer),observer),observer);
+const published=()=>ensureRoots(mounting?{version:2,nodes:[],features:[]}:initialScene(availableFeatures(DEMO_FEATURES,observer),observer),observer);
 let baseline=null;
 const feature=id=>scene().features.find(f=>f.id===id);
 const layer=id=>scene().nodes.find(n=>n.id===id);
@@ -36,12 +53,18 @@ function notice(message){$('notice').textContent=message;$('notice').hidden=fals
 function attempt(action){try{return action();}catch(error){showError(error);return null;}}
 function loadScene(){
  const original=()=>initialScene(availableFeatures(DEMO_FEATURES,observer),observer);
- try{const saved=JSON.parse(localStorage.getItem(KEY+observer));history=new History(saved?.version===2&&Array.isArray(saved.nodes)&&Array.isArray(saved.features)?saved:original());}
+ try{const saved=mounting?mountingScene:JSON.parse(localStorage.getItem(KEY+observer));history=new History(saved?.version===2&&Array.isArray(saved.nodes)&&Array.isArray(saved.features)?saved:mounting?published():original());}
  catch{history=new History(original());notice('Não foi possível restaurar o rascunho local. O exemplo foi carregado.');}
  ensureRoots(history.scene,observer);baseline=clone(published());migrateFixtureIds(history.scene,baseline);for(const f of history.scene.features){const b=baseline.features.find(b=>b.id===f.id);if(!b)continue;const vs=verticesOf(f),bs=verticesOf(b);if(vs.length===bs.length){const vm=new Map(vs.map((v,i)=>[v.id,bs[i].id]));for(const v of vs)v.id=vm.get(v.id);f.badges=Object.fromEntries(Object.entries(f.badges||{}).map(([id,c])=>[vm.get(id)||id,c]));if(f.twist)f.twist=f.twist.map(id=>vm.get(id)||id);}}
  selection.clear();selectedNodes.clear();activeLayer=null;editId=null;activeVertex=null;propertyPreview=null;$('properties').hidden=true;
 }
-function save(){if(modes?.divineActive){modes.saveDivine();return;}try{localStorage.setItem(KEY+observer,JSON.stringify(history.scene));$('save-status').textContent='Rascunho salvo neste navegador';}catch{$('save-status').textContent='Sem espaço local · exporte o rascunho';notice('Não foi possível salvar no navegador. Exporte o rascunho para preservar o trabalho.');}}
+function save(){
+ if(modes?.divineActive){modes.saveDivine();return;}
+ const saved=()=>$('save-status').textContent='Rascunho salvo neste navegador';
+ const failed=()=>{$('save-status').textContent='Sem armazenamento local · exporte o rascunho';notice('Não foi possível salvar no navegador. Exporte o rascunho para preservar o trabalho.');};
+ if(mounting){mountingStore.save(history.scene).then(saved,failed);return;}
+ try{localStorage.setItem(KEY+observer,JSON.stringify(history.scene));saved();}catch{failed();}
+}
 function commit(action){if(modes&&!modes.editable())throw Error('Volte ao modo Editar para alterar o rascunho.');history.change(s=>{action(s);ensureRoots(s,observer);for(const n of s.nodes.filter(n=>n.type!=='group'&&!n.source)){const b=branchOf(s,n.id)||targetBranch;n.source={party:b,kind:b==='direx'?'intervention':'position',nature:n.style.nature,echelon:n.style.echelon};}});save();refresh();}
 function canEdit(id){if(modes&&!modes.editable())throw Error('Modo de visualização: edição suspensa.');return writable(scene(),id,observer);}
 function destinationRoot(){const b=modes?.divineActive?targetBranch:observer;return history.scene.nodes.find(n=>n.branch===b)?.id||null;}
@@ -49,9 +72,10 @@ function revealInspectors(){for(const id of ['properties','symbol-picker','mode-
 function cancelProperties(){revealInspectors();propertyPreview=null;propertyTarget=null;$('properties').hidden=true;render();}
 function mutating(action){if(propertyPreview){notice('Aplique ou cancele as propriedades antes de editar a geometria.');return;}attempt(()=>commit(action));}
 function render(){
+ if(zoomTransition?.active)return;
  let preview=[];
  if(draw&&(!modes||modes.editable())){preview=draw.coords.map(project);if(draw.cursor)preview.push(project(draw.cursor));if(draw.type==='point'&&draw.anchor)preview=[project(draw.anchor),project(draw.cursor||draw.anchor)];}
- renderer.render(modes?.displayScene()||scene(),{observer,selection,editId,vertexMode,filter:$('search').value,activeVertex,preview,...modes?.renderOptions()});
+ renderer.render(modes?.displayScene()||scene(),{observer,selection,editId,vertexMode,filter:$('search').value,activeVertex,preview,cullOffscreen:mounting&&modes?.mode!=='export',...modes?.renderOptions()});
  root.querySelectorAll('text').forEach(n=>{if(modes?.mode==='export')n.style.fontSize=`${(parseFloat(n.style.fontSize)||Number(n.getAttribute('font-size'))||11)*modes.settings.fonts}px`;});
  modes?.decorate();
  $('zoom-slider').value=map.getZoom();
@@ -60,7 +84,7 @@ function render(){
  const bearing=Math.round(map.getBearing());$('bearing').value=bearing;$('bearing-label').value=`${bearing}°`;$('compass-arrow').style.transform=`rotate(${bearing}deg)`;
 }
 function refresh(){for(const id of selection.keys())if(!history.scene.features.some(f=>f.id===id))selection.delete(id);if(!feature(editId))editId=null;render();renderTree();updateTools();}
-function schedule(){if(frame)return;frame=requestAnimationFrame(()=>{frame=null;render()});}
+function schedule(){if(frame||zoomTransition?.active)return;frame=requestAnimationFrame(()=>{frame=null;render()});}
 function changeBase(){
  const generation=++baseGeneration;if(baseLayer)map.removeLayer(baseLayer);if($('basemap').value==='none')return;
  const topo=$('basemap').value==='topo';
@@ -377,6 +401,12 @@ window.addEventListener('pointercancel',()=>{clearTimeout(longTimer);gesture=nul
 map.getContainer().addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();if(modes&&!modes.editable())return;attempt(()=>contextMenu(hitOf(e.target),eventPoint(e)));},true);
 map.getContainer().addEventListener('dblclick',e=>{if(draw&&(!modes||modes.editable())){block(e);attempt(finishDrawing);}},true);
 root.addEventListener('keydown',e=>{if(e.key==='Enter'&&(!modes||modes.editable())){const hit=hitOf(e.target);if(hit){e.preventDefault();selectFeature(hit,e.ctrlKey||e.metaKey);}}});
+if(mounting){
+ zoomTransition=installZoomTransition(map,[root,handles],{
+  beforeZoom:()=>{if(frame){cancelAnimationFrame(frame);frame=null;}},
+  afterZoom:()=>{if(frame){cancelAnimationFrame(frame);frame=null;}render();},
+ });
+}
 map.on('move zoom rotate resize',schedule);
 map.on('moveend',()=>{const c=map.getCenter();$('coordinates').textContent=`${c.lat.toFixed(4)}°, ${c.lng.toFixed(4)}°`;});
 window.addEventListener('resize',()=>{updateTools();map.invalidateSize();});
@@ -434,6 +464,7 @@ modes=new Modes({map,observer:()=>observer,scene,base:()=>baseline,published:()=
 $('work-panel').addEventListener('click',()=>{modes.panel.hidden=!modes.panel.hidden;if(!modes.panel.hidden){modes.panel.replaceChildren();modes.mode==='divine'?modes.divinePanel():modes.editPanel();modes.panel.hidden=false;}});
 render();
 toggleLayerPanel(true);
+if(mounting) installGeographyPanel({tree:$('layer-tree'),currentScene:scene,change:commit,fit});
 // Persist only panel width, not credentials or map data.
 let resizeStart=null;const applyWidth=w=>{w=Math.max(230,Math.min(innerWidth-70,560,w));document.documentElement.style.setProperty('--layer-width',w+'px');try{localStorage.setItem('atlanticador.layer-width',String(w));}catch{}};
 try{const w=Number(localStorage.getItem('atlanticador.layer-width'));if(w)applyWidth(w);}catch{}

@@ -21,16 +21,16 @@ export function calungaIdentity(catalog,spec){
  if(['2','3'].includes(spec.ftpc))name='FT '+name;
  return {name,nature:symbol.label,echelon:echelon[1],designation:number,subordination:spec.subordination};
 }
-export function generateCalunga(catalog,spec){
+export function generateCalunga(catalog,spec,{showDesignation=true}={}){
  const identity=calungaIdentity(catalog,spec),engine=window.atlCalungaEngine;
  const svgFor=hostility=>{
   const sidc=window.atlCalungaMakeSIDC({symbolSet:spec.symbol_set,iconeCentral:spec.symbol_code,hostilidade:hostility,amplificador:spec.echelon_code,modificadorTransversal:Number(spec.transversal),modificador1:spec.modifier1,modificador2:spec.modifier2,ftpc:spec.ftpc});
-  const symbol=new engine.Symbol(sidc,{size:100,infoSize:30,uniqueDesignation:spec.designation.trim(),higherFormation:spec.subordination,outlineColor:'#fff',outlineWidth:2});
+  const symbol=new engine.Symbol(sidc,{size:100,infoSize:30,uniqueDesignation:showDesignation?spec.designation.trim():'',higherFormation:spec.subordination,outlineWidth:0});
   const doc=new DOMParser().parseFromString(symbol.asSVG(),'image/svg+xml'),root=doc.documentElement;
   if(root.textContent.includes('Invalido'))throw Error('Esta combinação não é reconhecida pelo motor.');
   if(spec.subordination){for(const text of root.querySelectorAll('text'))if(text.getAttribute('text-anchor')==='start'&&text.textContent===spec.subordination)text.setAttribute('font-weight','bold');}
   return {svg:new XMLSerializer().serializeToString(root),sidc};
  };
  const friendly=svgFor(3),hostile=svgFor(6);
- return {...identity,calunga:{...spec},sidc:friendly.sidc,symbol_svg:friendly.svg,hostile_symbol_svg:hostile.svg};
+ return {...identity,calunga:{...spec},sidc:friendly.sidc,hostile_sidc:hostile.sidc,symbol_svg:friendly.svg,hostile_symbol_svg:hostile.svg};
 }

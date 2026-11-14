@@ -181,6 +181,9 @@ input[type=checkbox] { width: 14px; height: 14px; flex: 0 0 auto; margin: 0; acc
 
 /* Editor 0.2 — tool rail and flyouts follow the groundstation interaction model. */
 .vector-scene {position:absolute;inset:0;width:100%;height:100%;z-index:550;overflow:hidden;pointer-events:none;touch-action:none}
+.vector-scene.leaflet-zoom-animated{transform-origin:0 0}
+.vector-scene.is-zoom-animating{transition:transform .25s cubic-bezier(0,0,.25,1);will-change:transform}
+@media(prefers-reduced-motion:reduce){.vector-scene.is-zoom-animating{transition:none}}
 .vector-scene [data-fid] {pointer-events:all;cursor:grabbing}
 .vector-scene [data-fid]:hover {filter:drop-shadow(0 0 3px #f4c15d)}
 .vector-scene [data-hit=resize] {cursor:nwse-resize}
@@ -366,6 +369,11 @@ main{height:calc(100% - var(--header-height))}#map{top:var(--toolbar-height);bot
 
 /* Keep temporary tools above the dock; empty decisions yield space to populated trees. */
 .layers-panel{top:var(--layer-top,var(--toolbar-height))}
+.geography-workspace{display:grid;gap:6px;padding:8px;border-block:1px solid #8092ac55;flex:0 0 auto}
+.geography-workspace button{text-align:left;padding:6px 8px}
+.geography-workspace p{margin:0;font-size:11px}
+.geography-workspace p:empty{display:none}
+.geography-workspace a{font-size:11px;color:#e4eafa}
 body[data-mode=export] .layers-panel{top:var(--toolbar-height)}
 .mode-panel .node-row button{border:0;background:none;border-radius:0;padding:0 2px;font-size:12px;min-height:22px;height:22px}
 .mode-panel .node-row .tree-expander{width:12px;min-width:12px}

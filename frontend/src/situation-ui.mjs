@@ -167,9 +167,10 @@ export function installSituationUI({session,refreshSources,focusElement,onActor=
       const labels={azul:'Azul',vermelho:'Vermelho',direx:'DIREx',tutor:'Tutor',adjunto:'Adjunto',chefe:'Chefe',comandante:'Comandante',leitor:'Consulta / a definir'};
       const render=()=>{results.replaceChildren();const query=search.value.toLocaleLowerCase();
         for(const person of profiles){const memberships=person.assignments||[];
-          if(query&&!JSON.stringify([person.name,person.login,person.party,memberships]).toLocaleLowerCase().includes(query))continue;
+          if(query&&!JSON.stringify([person.name,person.login,person.party,person.email,memberships]).toLocaleLowerCase().includes(query))continue;
           const row=el('details'),title=el('summary',`${person.rank} ${person.name} · ${labels[person.party]||'Vínculo a confirmar'} · ${labels[person.role]||person.role} · ${person.enabled&&person.credential_ready?'Conta habilitada':'Conta bloqueada'}`);
           row.append(title,el('p',`Login: ${person.login}`));
+          if(person.email)row.append(el('p',`E-mail: ${person.email}`));
           for(const member of memberships)row.append(el('p',`${labels[member.party]||member.party} · ${member.structure} · ${member.section} · ${member.title} (${labels[member.role]||member.role})`));
           results.append(row);
         }
@@ -181,7 +182,13 @@ export function installSituationUI({session,refreshSources,focusElement,onActor=
   }
   const tools=[['Situação oficial','status'],['Novo evento','new'],['Propostas e decisões','events'],['Histórico por elemento','history'],['Funções e publicação','administration']];
   for(const [title,key] of tools){const item=button(title,()=>{if(key==='new')currentEvent=null;show(key);});item.setAttribute('role','menuitem');menu.append(item);}
-  trigger.onclick=()=>{const openMenu=menu.hidden;closeMenu();if(!openMenu)return;const box=trigger.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(innerWidth-240,box.left))+'px';menu.style.top=box.bottom+6+'px';menu.hidden=false;trigger.setAttribute('aria-expanded','true');menu.querySelector('button').focus();};
+  for (const id of ['import-scenario-users', 'configure-scenario']) {
+    const item = document.getElementById(id);
+    if (!item) continue;
+    menu.prepend(item);
+    item.addEventListener('click', closeMenu);
+  }
+  trigger.onclick=()=>{const openMenu=menu.hidden;closeMenu();if(!openMenu)return;const box=trigger.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(innerWidth-240,box.left))+'px';menu.style.top=box.bottom+6+'px';menu.hidden=false;trigger.setAttribute('aria-expanded','true');menu.querySelector('button:not([hidden])').focus();};
   document.addEventListener('pointerdown',event=>{if(!event.target.closest('#situation-menu')&&!event.target.closest('#edit-situation'))closeMenu();});
   document.addEventListener('keydown',event=>{if(event.key==='Escape')closeMenu();});
   const effects=installEffectsPanel({session,map,onMapMode,onWorkspace,onPreview,refreshSources,openUtility:show});
