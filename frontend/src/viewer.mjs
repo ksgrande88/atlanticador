@@ -97,8 +97,8 @@ let scene = {version:2,nodes:[],features:[]}, activeParty = ['azul','vermelho'].
 const structuredBaselines = new Map(),baselineJobs=new Map();
 const localImports=[];
 const scenarioAreas=new Map();
-const scenarioAreaStore=session.scenario_name&&session.user.party==='direx'
- ? geographyDraft(JSON.stringify(['scenario-areas',session.user.login,session.scenario_name])) : null;
+const scenarioAreaStore=session.user.party==='direx'
+ ? geographyDraft(JSON.stringify(['scenario-areas',session.user.login,session.scenario_name||'AZUVER'])) : null;
 let stopMeasurement=()=>{};
 let areaPreview=null;
 
@@ -747,7 +747,7 @@ map.getContainer().addEventListener('dblclick',event=>{
 root.addEventListener('keydown',event=>{const badge=event.target.closest('[data-official-history]');if(badge&&event.key==='Enter'){event.preventDefault();event.stopImmediatePropagation();situationUI.openHistory(badge.dataset.officialHistory);}},true);
 installScenarioSetup({session, trigger:$('configure-scenario'), dialog:$('scenario-setup-dialog'), refresh:poll});
 const operatorImport=installScenarioUsers(session);
-const draftInstitutions=session.scenario_name&&session.user.party==='direx'
+const draftInstitutions=session.user.party==='direx'
  ? readPreference('draft-institutions',[]) : [];
 for(const {id,name} of draftInstitutions)sourceNames[id]=name;
 function addDraftTab(id,name){
@@ -785,7 +785,7 @@ const measurement=installMapMeasure({
 });
 stopMeasurement=measurement.stop;
 installMapImport({trigger:$('import-scenario'),sources:[...allowedSources],sourceName,
- militaryEnabled:!!session.scenario_name,csrf:session.csrf,operatorImport,
+ militaryEnabled:true,canSaveInitial:!!session.scenario_name,csrf:session.csrf,operatorImport,
  onMixedPreview:features=>{
   document.querySelector('#party-tabs [data-party="direx"]')?.click();
   fitFeatures(features);
@@ -847,7 +847,7 @@ installMapImport({trigger:$('import-scenario'),sources:[...allowedSources],sourc
  },
  onImport:(incoming,name,party,preset)=>{
  if(preset&&localImports.some(entry=>entry.preset===preset))throw Error('Esta base já está na montagem.');
- const military = !!session.scenario_name && incoming.features.every(feature =>
+ const military = incoming.features.every(feature =>
   typeof feature.militaryId === 'string' && /^[a-z0-9][a-z0-9_.-]{0,49}$/.test(feature.militaryId));
  const draftKey = military ? party + '/' + militaryBatchName(name).toLowerCase() : null;
  const previous = draftKey ? localImports.findIndex(entry => entry.draftKey === draftKey) : -1;

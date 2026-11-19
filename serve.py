@@ -199,6 +199,7 @@ class Handler(SimpleHTTPRequestHandler):
             payload = {'user': session['user'], 'csrf': session['csrf'],
                        'password_change_required': session.get('password_change_required', False),
                        'confrontation_permissions': rights}
+            payload['can_import_users'] = bool(actor and actor['function'] == 'ch_direx')
             if self.scenario_mode:
                 payload['scenario_name'] = scenario_name(self.situation)
                 payload['can_configure_scenario'] = actor['function'] == 'ch_direx' and not self.situation.closed
@@ -381,7 +382,7 @@ class Handler(SimpleHTTPRequestHandler):
         source = re.fullmatch(r'/api/control/scenario/source/(azul|vermelho|direx)', path)
         if self.scenario_mode and source:
             return self.upload_scenario_source(source[1])
-        if self.scenario_mode and path == '/api/control/scenario/shapefile/preview':
+        if path == '/api/control/scenario/shapefile/preview':
             return self.preview_shapefile()
         troops = re.fullmatch(r'/api/control/scenario/troops/(azul|vermelho|direx)', path) if self.scenario_mode else None
         if self.headers.get('Content-Type', '').split(';')[0] != 'application/json':
@@ -461,7 +462,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.reply(200, {'names': self.sources.set_names(session['user'], data)})
             except SituationError as error:
                 return self.reply(error.status, {'error': str(error)})
-        if self.scenario_mode and path in ('/api/control/scenario/users/preview', '/api/control/scenario/users/import'):
+        if path in ('/api/control/scenario/users/preview', '/api/control/scenario/users/import'):
             try:
                 return self.reply(200, import_users(self.situation, session['user'], data.get('csv'),
                                                     apply=path.endswith('/import')))
