@@ -1,6 +1,8 @@
 import './button-feedback.mjs';
 import {showError} from './feedback.mjs';
 import {installMapImport,militaryBatchName} from './map-import.mjs';
+import {installMapMeasure} from './map-measure.mjs';
+import {geographyDraft} from './geography-workspace.mjs';
 import {effectMapTools} from './effect-map-tools.mjs';
 import {editScenarioVertices} from './scenario-vertex-editor.mjs';
 import {installConfrontations} from './confrontations.mjs';
@@ -95,6 +97,9 @@ let scene = {version:2,nodes:[],features:[]}, activeParty = ['azul','vermelho'].
 const structuredBaselines = new Map(),baselineJobs=new Map();
 const localImports=[];
 const scenarioAreas=new Map();
+const scenarioAreaStore=session.scenario_name&&session.user.party==='direx'
+ ? geographyDraft(JSON.stringify(['scenario-areas',session.user.login,session.scenario_name])) : null;
+let stopMeasurement=()=>{};
 let areaPreview=null;
 
 function appendScenarioArea(target, area, style, party, preview=false) {
@@ -183,6 +188,7 @@ let imageExportController=null,imageCrop=null,cropPicker=null;
 function redrawCropSummary(){if($('image-export-dialog').open)updateImageExport();}
 $('draw-export-area').onclick=()=>{
   if(imageExportController||cropPicker)return;
+  stopMeasurement();
   $('image-export-dialog').close();closeSpider();
   const restore=()=>{cropPicker=null;updateImageExport();$('image-export-dialog').showModal();};
   cropPicker=pickMapArea(map,{onComplete:region=>{imageCrop=region;restore();},onCancel:restore});
@@ -720,8 +726,8 @@ function focusOfficialElement(element){if(!element)return;
   const nodes=scene.nodes.filter(n=>n.officialId===element.id);for(const node of nodes){let n=node;const seen=new Set();while(n&&!seen.has(n.id)){seen.add(n.id);n.visible=true;n=scene.nodes.find(p=>p.id===n.parent);}}
   $('search').value='';renderTree();map.setView([element.anchor[1],element.anchor[0]],Math.max(8,map.getZoom()));schedule();
 }
-situationUI=installSituationUI({session,map,onPreview:identity=>{activeParty=['azul','vermelho'].includes(session.user.party)?session.user.party:'direx';document.querySelectorAll('[data-party]').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.party===activeParty)));const id='draft-effect-'+identity;for(const key of nodeIdsBelow(scene,id)){const node=scene.nodes.find(n=>n.id===key);if(node)node.visible=true;}let node=scene.nodes.find(n=>n.id===id);while(node){node.visible=true;node=scene.nodes.find(n=>n.id===node.parent);}renderTree();schedule();fitNode(id);},onMapMode:value=>{effectMapMode=value;closeSpider();},onWorkspace:(effects,catalog)=>{const next=effectPreviewSignature(effects);if(next!==effectWorkspaceKey){effectWorkspaceKey=next;effectWorkspace=structuredClone(effects.filter(e=>e.operations?.length||e.additions?.length));assemble();}},refreshSources:poll,focusElement:focusOfficialElement,onActor:(actor,functions)=>{effectsAdmin=actor.admin_demo===true;$('user-role').textContent=actor.party==='tutor'?'Tutor · acesso geral':['azul','vermelho'].includes(actor.party)?`Partido ${actor.party} · ${{adjunto:"Adjunto",chefe:"Chefe",comandante:"Comandante",leitor:"Consulta"}[actor.role]||"Consulta"} · ${actor.command||''}${actor.function==='leitor'?' · consulta':''}`:`${functions[actor.function]||'DIREx'}${actor.cell?' · '+actor.cell:''}`;}});
-installConfrontations({session,map,onMapMode:value=>{effectMapMode=value;closeSpider();},refreshSources:poll,focusElement:focusOfficialElement});
+situationUI=installSituationUI({session,map,onPreview:identity=>{activeParty=['azul','vermelho'].includes(session.user.party)?session.user.party:'direx';document.querySelectorAll('[data-party]').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.party===activeParty)));const id='draft-effect-'+identity;for(const key of nodeIdsBelow(scene,id)){const node=scene.nodes.find(n=>n.id===key);if(node)node.visible=true;}let node=scene.nodes.find(n=>n.id===id);while(node){node.visible=true;node=scene.nodes.find(n=>n.id===node.parent);}renderTree();schedule();fitNode(id);},onMapMode:value=>{if(value)stopMeasurement();effectMapMode=value;closeSpider();},onWorkspace:(effects,catalog)=>{const next=effectPreviewSignature(effects);if(next!==effectWorkspaceKey){effectWorkspaceKey=next;effectWorkspace=structuredClone(effects.filter(e=>e.operations?.length||e.additions?.length));assemble();}},refreshSources:poll,focusElement:focusOfficialElement,onActor:(actor,functions)=>{effectsAdmin=actor.admin_demo===true;$('user-role').textContent=actor.party==='tutor'?'Tutor · acesso geral':['azul','vermelho'].includes(actor.party)?`Partido ${actor.party} · ${{adjunto:"Adjunto",chefe:"Chefe",comandante:"Comandante",leitor:"Consulta"}[actor.role]||"Consulta"} · ${actor.command||''}${actor.function==='leitor'?' · consulta':''}`:`${functions[actor.function]||'DIREx'}${actor.cell?' · '+actor.cell:''}`;}});
+installConfrontations({session,map,onMapMode:value=>{if(value)stopMeasurement();effectMapMode=value;closeSpider();},refreshSources:poll,focusElement:focusOfficialElement});
 map.getContainer().addEventListener('click',event=>{const badge=event.target.closest('[data-official-history]');if(badge){event.preventDefault();event.stopImmediatePropagation();situationUI.openHistory(badge.dataset.officialHistory);}},true);
 map.getContainer().addEventListener('dblclick',event=>{
  if(effectMapMode)return;
@@ -740,7 +746,7 @@ map.getContainer().addEventListener('dblclick',event=>{
 },true);
 root.addEventListener('keydown',event=>{const badge=event.target.closest('[data-official-history]');if(badge&&event.key==='Enter'){event.preventDefault();event.stopImmediatePropagation();situationUI.openHistory(badge.dataset.officialHistory);}},true);
 installScenarioSetup({session, trigger:$('configure-scenario'), dialog:$('scenario-setup-dialog'), refresh:poll});
-installScenarioUsers(session);
+const operatorImport=installScenarioUsers(session);
 const draftInstitutions=session.scenario_name&&session.user.party==='direx'
  ? readPreference('draft-institutions',[]) : [];
 for(const {id,name} of draftInstitutions)sourceNames[id]=name;
@@ -751,11 +757,35 @@ function addDraftTab(id,name){
 }
 for(const {id,name} of draftInstitutions)addDraftTab(id,name);
 let layersWasOpen=false;
-const areaDrawing=effectMapTools(map,{onMode:value=>{effectMapMode=value;closeSpider();}});
+const areaDrawing=effectMapTools(map,{onMode:value=>{if(value)stopMeasurement();effectMapMode=value;closeSpider();}});
 let stopVertexEdit=()=>{};
 function stopAreaTools(){areaDrawing.stop();stopVertexEdit();stopVertexEdit=()=>{};}
+function saveScenarioAreas(){
+ scenarioAreaStore?.save([...scenarioAreas]).catch(()=>notify('As áreas desta sessão não puderam ser guardadas no navegador.'));
+}
+function addScenarioArea(area,style,replace=[]){
+ areaPreview=null;
+ for(const id of replace)scenarioAreas.delete(id);
+ scenarioAreas.set(area.id,{area,style});saveScenarioAreas();assemble();
+ document.getElementById('import-area-title')?.parentElement.dispatchEvent(new CustomEvent('atl-scenario-areas-changed',{detail:area.id}));
+}
+if(scenarioAreaStore){
+ try{for(const [id,entry] of (await scenarioAreaStore.read())||[])scenarioAreas.set(id,entry);}
+ catch{notify('Não foi possível recuperar as áreas guardadas no navegador.');}
+}
+const measurement=installMapMeasure({
+ map,trigger:$('measure-map'),canCreateArea:!!scenarioAreaStore,
+ canStart:()=>!effectMapMode&&!cropPicker&&!map.getContainer().classList.contains('scenario-vertex-editing'),
+ onMode:value=>{effectMapMode=value;closeSpider();},
+ createArea:coords=>{
+  const area={id:crypto.randomUUID(),name:'Área circular '+(scenarioAreas.size+1),features:[{rings:[coords.map(coord=>({coord}))]}]};
+  addScenarioArea(area,{color:'#d1a94f',fillOpacity:.25});
+  notify('Área circular criada em Camadas.');
+ },
+});
+stopMeasurement=measurement.stop;
 installMapImport({trigger:$('import-scenario'),sources:[...allowedSources],sourceName,
- militaryEnabled:!!session.scenario_name,csrf:session.csrf,
+ militaryEnabled:!!session.scenario_name,csrf:session.csrf,operatorImport,
  onMixedPreview:features=>{
   document.querySelector('#party-tabs [data-party="direx"]')?.click();
   fitFeatures(features);
@@ -792,7 +822,7 @@ installMapImport({trigger:$('import-scenario'),sources:[...allowedSources],sourc
  stop:stopAreaTools,
  draw:(style,onDone)=>{stopAreaTools();areaDrawing.begin('area',{drawStyle:style,onDone});},
  edit:(area,style,onDone)=>{
-  stopAreaTools();
+  stopMeasurement();stopAreaTools();
   stopVertexEdit=editScenarioVertices(map,area,style,onDone);
  },
  preview:(area,style,focus)=>{
@@ -800,12 +830,8 @@ installMapImport({trigger:$('import-scenario'),sources:[...allowedSources],sourc
   areaPreview=area?{area,style}:null;assemble();
   if(focus)fitFeatures(scene.features.filter(feature=>feature.layerId==='scenario-area-preview'));
  },
- add:(area,style,replace=[])=>{
-  areaPreview=null;
-  for(const id of replace)scenarioAreas.delete(id);
-  scenarioAreas.set(area.id,{area,style});assemble();
- },
- remove:ids=>{stopAreaTools();for(const id of ids)scenarioAreas.delete(id);assemble();},
+ add:addScenarioArea,
+ remove:ids=>{stopAreaTools();for(const id of ids)scenarioAreas.delete(id);saveScenarioAreas();assemble();},
  },
  onPanelChange:open=>{
   document.querySelector('main').classList.toggle('import-box-open',open);

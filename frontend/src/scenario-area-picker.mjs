@@ -142,6 +142,9 @@ export function createAreaPicker({preview,add,remove,current,draw,edit}) {
     selected=null;search.value='';button.disabled=true;
   };
   refresh();
+  box.addEventListener('atl-scenario-areas-changed',event=>{
+    if(box.isConnected)refresh(event.detail);
+  });
   const appearance=document.createElement('div');appearance.className='scenario-area-appearance';appearance.append(colorLabel,opacityLabel);
   actions.className=tools.className='scenario-area-actions';
   box.append(legend,label,list,actions,includedLabel,tools,appearance,status);

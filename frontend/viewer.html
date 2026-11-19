@@ -7,19 +7,20 @@
 <script type="module" src="./src/viewer.mjs"></script><link rel="stylesheet" href="./src/confrontations.css"><link rel="stylesheet" href="./src/tutorial.css"><script type="module" src="./src/tutorial.mjs"></script><link rel="stylesheet" href="./src/about.css"><script type="module" src="./src/about.mjs"></script></head>
 <body>
 <header class="masthead metal">
- <div class="identity"><img src="./assets/login/direx.png" alt="DIREx"><div class="brand-copy"><h1>ATLANTICADOR</h1><p>Pacificando o Atlântico Sul na AZUVER</p></div><div class="viewer-release"><span>Versão 2.1</span><span>Situação e efeitos</span></div></div>
- <nav class="modes" aria-label="Modos"><button id="import-scenario" disabled title="Importação reservada ao admin, Ch e SCh DIREx">Importar</button><button id="export-points" title="Ferramentas de exportação" aria-haspopup="menu" aria-expanded="false">Exportar</button><button id="edit-situation" aria-haspopup="menu" aria-expanded="false">Editar</button><button id="open-confrontations" type="button" disabled>Confronto</button><button id="open-tutorial" type="button" aria-haspopup="dialog">Tutorial</button><button id="open-about" type="button" aria-haspopup="dialog">Sobre</button></nav>
+ <div class="identity"><img src="./assets/login/direx.png" alt="DIREx"><div class="brand-copy"><h1>ATLANTICADOR</h1><p>Pacificando o Atlântico Sul na AZUVER</p></div><div class="viewer-release"><span>Versão 2.6</span><span>Situação e efeitos</span></div></div>
+ <nav class="modes" aria-label="Modos"><button id="import-scenario" disabled title="Importação reservada ao admin, Ch e SCh DIREx">Importar</button><button id="export-points" title="Ferramentas de exportação" aria-haspopup="menu" aria-expanded="false">Exportar</button><button id="edit-situation" aria-haspopup="menu" aria-expanded="false">Editar</button><button id="measure-map" type="button" aria-expanded="false">Medir</button><button id="open-confrontations" type="button" disabled>Confronto</button><button id="open-tutorial" type="button" aria-haspopup="dialog">Tutorial</button><button id="open-about" type="button" aria-haspopup="dialog">Sobre</button></nav>
  <div class="account"><strong id="user-name">Conectando…</strong><span id="user-role"></span></div>
  <div class="game-clock" aria-label="Tempo no jogo"><div><span>Dia no Jogo</span><output id="game-day">—</output></div><div><span>Hora no Jogo</span><output id="game-time">—:—</output></div></div>
  <strong class="edition">DIREx AZUVER 2026</strong><button id="logout" class="control logout" title="Encerrar sessão">Sair</button>
 </header>
 <button id="configure-scenario" class="control" type="button" role="menuitem" aria-haspopup="dialog" hidden>Configurar cenário</button>
-<button id="import-scenario-users" class="control" type="button" role="menuitem" aria-haspopup="dialog" hidden>Importar usuários</button>
-<dialog id="scenario-users-dialog" class="export-dialog metal" aria-labelledby="scenario-users-title">
- <div class="export-heading"><h2 id="scenario-users-title">Importar usuários</h2><button class="control" type="button" data-close aria-label="Fechar importação">×</button></div>
- <p>Carregue um CSV UTF-8 com até 100 usuários. Confira a prévia antes de gravar.</p>
+<template id="scenario-users-template"><section class="import-section" aria-labelledby="scenario-users-title">
+ <h3 id="scenario-users-title" class="panel-heading">Importar operadores</h3>
+ <p>O modelo inclui exemplos fictícios. Substitua ou apague essas linhas antes de importar operadores reais. Confira a prévia antes de gravar.</p>
  <button class="control" type="button" data-model>Baixar modelo CSV</button>
- <label>Arquivo de usuários <input type="file" accept=".csv,text/csv"></label>
+ <label class="confrontation-field">Arquivo de operadores
+  <span class="map-import-file"><input type="file" accept=".csv,text/csv" aria-label="Arquivo de operadores"><span class="control">Escolher arquivo</span><span class="map-import-filename" aria-live="polite">Nenhum arquivo selecionado</span></span>
+ </label>
  <div class="export-actions">
   <button class="control" type="button" data-preview disabled>Conferir arquivo</button>
   <button class="control" type="button" data-import disabled>Gravar usuários</button>
@@ -27,7 +28,8 @@
  <p role="status" aria-live="polite"></p>
  <ul data-results></ul>
  <button class="control" type="button" data-credentials hidden>Baixar senhas iniciais</button>
-</dialog>
+ <button class="control" type="button" data-print-credentials hidden>Imprimir senhas por partido</button>
+</section></template>
 <dialog id="scenario-setup-dialog" class="export-dialog metal" aria-labelledby="scenario-setup-title">
  <div class="export-heading"><h2 id="scenario-setup-title">Configurar cenário</h2><button class="control" type="button" data-close aria-label="Fechar configuração">×</button></div>
  <form method="dialog" class="image-export-fields">

@@ -182,7 +182,7 @@ export function installSituationUI({session,refreshSources,focusElement,onActor=
   }
   const tools=[['Situação oficial','status'],['Novo evento','new'],['Propostas e decisões','events'],['Histórico por elemento','history'],['Funções e publicação','administration']];
   for(const [title,key] of tools){const item=button(title,()=>{if(key==='new')currentEvent=null;show(key);});item.setAttribute('role','menuitem');menu.append(item);}
-  for (const id of ['import-scenario-users', 'configure-scenario']) {
+  for (const id of ['configure-scenario']) {
     const item = document.getElementById(id);
     if (!item) continue;
     menu.prepend(item);

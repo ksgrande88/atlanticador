@@ -377,3 +377,14 @@ dialog.situation-dialog.metal::before{inset:0;padding:4px}dialog.situation-dialo
 .map-import-file .control{flex-shrink:0}
 .map-import-file:focus-within{outline:2px solid #ffd18a}
 .map-import-filename{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.measure-menu{position:fixed;width:max-content;min-width:150px}
+.measure-bar{max-width:calc(100% - 24px)}
+.measure-bar p{margin:0 0 5px}
+.measure-bar input{width:8ch}
+.measure-bar label{display:inline-flex;align-items:center;gap:4px}
+.is-measuring{cursor:crosshair!important}
+.is-measuring .vector-scene [data-fid]{pointer-events:none}
+.effect-addition-modes{display:flex;gap:5px;flex-wrap:wrap}
+.effect-addition-modes [aria-pressed=true]{outline:1px solid #ffd18a}
+@media(max-width:480px){.modes{gap:3px}.modes button{padding-inline:5px}}
+.measure-bar{position:absolute;z-index:1100;left:50%;bottom:85px;transform:translateX(-50%);padding:10px;pointer-events:auto;color:#fff}.measure-bar>div{display:flex;gap:5px;flex-wrap:wrap}

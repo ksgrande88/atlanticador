@@ -31,7 +31,7 @@ async function readShapefile(file, csrf) {
 }
 
 export function installMapImport({trigger,sources,sourceName,militaryEnabled=false,onImport,csrf,onTroopsSaved,
- institutions=()=>[],addInstitution,removeInstitution,onPanelChange,areaTools,onMixedPreview}){
+ institutions=()=>[],addInstitution,removeInstitution,onPanelChange,areaTools,onMixedPreview,operatorImport}){
  let dialog;
  async function open(){
   if(dialog?.isConnected){dialog.querySelector('.dock-close').click();return;}
@@ -230,6 +230,7 @@ export function installMapImport({trigger,sources,sourceName,militaryEnabled=fal
    model.textContent='CSV modelo';
    units.append(unitsTitle,help,model,partyLabel,fileLabel,status,details,add,save,persist);
    body.append(units);
+   if(operatorImport)body.append(operatorImport);
   }else body.append(partyLabel,fileLabel,status,details,add,save,persist);
   dialog.append(body);
   document.querySelector('main').append(dialog);

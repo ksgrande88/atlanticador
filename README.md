@@ -1,3 +1,5 @@
+> Versão 2.6 · medições no mapa, áreas circulares editáveis e impressão de credenciais por partido.
+
 > Versão 2.1 · criação de cenários independentes, edição de áreas e importação de usuários e unidades por CSV. [Guia de instalação e uso](LEIA-ME.md).
 
 > Versão 2.0: confrontos com arbitragem humana, pareceres das células e aprovação vinculada aos efeitos. [Uso](docs/CONFRONTO-2.0.md) · [Contrato de dados](docs/CONFRONTO-CONTRATO-DE-DADOS.md). Inclui os ajustes de camadas e importação de `6d7cf8d`.
