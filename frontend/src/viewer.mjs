@@ -185,19 +185,20 @@ document.addEventListener('keydown',e=>{
   if(!$('export-tools').hidden&&['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();const items=[$('export-image-tool'),$('export-coordinate-tool')];items[(items.indexOf(document.activeElement)+1)%2].focus();}
 });
 let imageExportController=null,imageCrop=null,cropPicker=null;
-function redrawCropSummary(){if($('image-export-dialog').open)updateImageExport();}
+function redrawCropSummary(){if(!$('image-export-dialog').hidden)updateImageExport();}
 $('draw-export-area').onclick=()=>{
   if(imageExportController||cropPicker)return;
   stopMeasurement();
-  $('image-export-dialog').close();closeSpider();
-  const restore=()=>{cropPicker=null;updateImageExport();$('image-export-dialog').showModal();};
-  cropPicker=pickMapArea(map,{onComplete:region=>{imageCrop=region;restore();},onCancel:restore});
+  closeSpider();
+  const restore=()=>{cropPicker=null;updateImageExport();};
+  cropPicker=pickMapArea(map,{hintHost:$('image-export-body'),onComplete:region=>{imageCrop=region;restore();},onCancel:restore});
+  updateImageExport();
 };
 $('clear-export-area').onclick=()=>{imageCrop=null;redrawCropSummary();};
 map.on('movestart zoomstart rotate resize',()=>{if(imageCrop&&!cropPicker){imageCrop=null;redrawCropSummary();}});
 function imageExportSubset(){return exportSubset(displayScene(),$('image-export-scope').value==='selected'?selected:null);}
 function updateImageExport(){
-  const format=$('image-export-format').value,vector=format==='kmz',busy=!!imageExportController,size=map.getSize();
+  const format=$('image-export-format').value,vector=format==='kmz',busy=!!imageExportController||!!cropPicker,size=map.getSize();
   $('image-export-resolution-label').hidden=vector;$('image-export-decoration-label').hidden=vector;$('image-export-scope-label').hidden=!vector;$('image-export-crop-actions').hidden=vector;
   $('draw-export-area').textContent=imageCrop?'Redesenhar porção do mapa':'Desenhar porção do mapa';$('clear-export-area').hidden=!imageCrop;$('draw-export-area').disabled=busy;$('clear-export-area').disabled=busy;
   if(vector){
@@ -212,9 +213,31 @@ function updateImageExport(){
   }
   for(const id of ['image-export-format','image-export-width','image-export-scope','image-export-decorations'])$(id).disabled=busy;
 }
-$('export-image-tool').onclick=()=>{closeExportTools();$('image-export-status').textContent='';updateImageExport();$('image-export-dialog').showModal();};
+const imagePanel=$('image-export-dialog');
+document.querySelector('main').append(imagePanel);
+const imageMapIcon=document.createElement('button');
+imageMapIcon.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="m3 7 8-3 10 4 8-3v21l-8 3-10-4-8 3Z M11 4v21 M21 8v21" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m6 19 7-8 5 9 8-8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 2"/></svg>';
+function closeImageExport(){
+ imageExportController?.abort();cropPicker?.();cropPicker=null;
+ imagePanel.hidden=true;
+}
+const imageDock=dockBox(imagePanel,{title:'Exportar imagem',icon:imageMapIcon,onClose:closeImageExport,onCollapse:collapsed=>{
+ imagePanel.classList.toggle('is-open',!collapsed);$('image-export-body').hidden=collapsed;
+}});
+$('cancel-image-export').onclick=closeImageExport;
+$('export-image-tool').onclick=()=>{
+ closeExportTools();
+ imagePanel.hidden=false;imageDock.setCollapsed(false);$('image-export-status').textContent='';updateImageExport();
+};
+// Open the dock directly from the main toolbar; keep coordinate export inside it.
+$('export-points').onclick=()=>{$('export-image-tool').click();};
+$('export-coordinate-tool').className='control';
+$('export-coordinate-tool').removeAttribute('role');
+$('image-export-body').append($('export-coordinate-tool'));
+document.addEventListener('keydown',event=>{
+ if(event.key==='Escape'&&!imagePanel.hidden&&!cropPicker){event.preventDefault();closeImageExport();}
+});
 for(const id of ['image-export-format','image-export-width','image-export-scope'])$(id).onchange=updateImageExport;
-$('image-export-dialog').addEventListener('close',()=>imageExportController?.abort());
 $('download-image').onclick=async()=>{
   if(imageExportController)return;
   if(zoomTransition?.active){$('image-export-status').textContent='Aguarde o movimento do mapa terminar.';return;}
@@ -230,8 +253,8 @@ $('download-image').onclick=async()=>{
     }
     controller.signal.throwIfAborted();
     const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=`atlanticador-${activeParty}-${new Date().toISOString().replace(/[:.]/g,'-')}.${format==='geotiff'?'tif':format}`;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
-    $('image-export-dialog').close();notify('Arquivo exportado.');
-  }catch(error){if(!controller.signal.aborted){showError(error);}}
+    closeImageExport();notify('Arquivo exportado.');
+  }catch(error){if(!controller.signal.aborted){$('image-export-status').textContent=error.message||'Não foi possível exportar a imagem.';}}
   finally{if(imageExportController===controller)imageExportController=null;updateImageExport();}
 };
 $('export-viewport').onchange=updateExportCount;
@@ -292,7 +315,7 @@ function render() {
   const gridKey=key+'|'+gridMode+'|'+gridVisibility;
   if(grid.dataset.renderKey!==gridKey){(gridMode === 'geographic' ? drawGeographicGrid : drawUtmGrid)(map, grid, {visibility:gridVisibility});grid.dataset.renderKey=gridKey;
   gridLabels.setAttribute('width',grid.getAttribute('width'));gridLabels.setAttribute('height',grid.getAttribute('height'));gridLabels.replaceChildren(...grid.querySelectorAll('text'));}
-  updateScale();if($('export-dialog').open)updateExportCount();if($('image-export-dialog').open&&!imageExportController)updateImageExport();
+  updateScale();if($('export-dialog').open)updateExportCount();if(!$('image-export-dialog').hidden&&!imageExportController)updateImageExport();
 }
 function schedule() { if (zoomTransition?.active||panTransition?.active) return; if (!frame) frame = requestAnimationFrame(() => {frame=null;render();}); }
 function renderTree() {
@@ -537,7 +560,7 @@ function fitStartup() {
   if(points.length){const bounds=L.latLngBounds(points);try{localStorage.setItem(startupViewKey,JSON.stringify([[bounds.getSouth(),bounds.getWest()],[bounds.getNorth(),bounds.getEast()]]));}catch{}}
 }
 function fitAll() {const view=displayScene();fitFeatures(view.features.filter(f=>visibleNode(view,view.nodes.find(n=>n.id===f.layerId))));}
-function setPanel(open) {open=open&&!document.querySelector('main').classList.contains('import-box-open');closeSpider();$('layers-panel').classList.toggle('is-open',open);$('toggle-layers').setAttribute('aria-expanded',String(open));$('layers-panel').classList.toggle('is-collapsed',!open);$('layers-panel').querySelector('.panel-body').inert=!open;}
+function setPanel(open) {closeSpider();$('layers-panel').classList.toggle('is-open',open);$('toggle-layers').setAttribute('aria-expanded',String(open));$('layers-panel').classList.toggle('is-collapsed',!open);$('layers-panel').querySelector('.panel-body').inert=!open;}
 $('toggle-layers').onclick=()=>setPanel(!$('layers-panel').classList.contains('is-open'));
 $('close-layers').onclick=()=>setPanel(false);
 dockBox($('layers-panel'),{kind:'layers',title:'Camadas',icon:$('toggle-layers'),close:$('close-layers'),onCollapse:value=>setPanel(!value),onClose:()=>setPanel(false)});
@@ -756,7 +779,6 @@ function addDraftTab(id,name){
  tab.textContent=name;document.getElementById('party-tabs').append(tab);
 }
 for(const {id,name} of draftInstitutions)addDraftTab(id,name);
-let layersWasOpen=false;
 const areaDrawing=effectMapTools(map,{onMode:value=>{if(value)stopMeasurement();effectMapMode=value;closeSpider();}});
 let stopVertexEdit=()=>{};
 function stopAreaTools(){areaDrawing.stop();stopVertexEdit();stopVertexEdit=()=>{};}
@@ -835,8 +857,6 @@ installMapImport({trigger:$('import-scenario'),sources:[...allowedSources],sourc
  },
  onPanelChange:open=>{
   document.querySelector('main').classList.toggle('import-box-open',open);
-  if(open){layersWasOpen=$('layers-panel').classList.contains('is-open');setPanel(false);}
-  else setPanel(layersWasOpen);
   $('import-scenario').setAttribute('aria-expanded',String(open));
  },
  onTroopsSaved:async(name,party)=>{

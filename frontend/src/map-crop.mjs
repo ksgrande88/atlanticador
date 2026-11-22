@@ -1,13 +1,13 @@
 // Temporary screen rectangle. The map projection is not changed while picking it.
-export function pickMapArea(map,{onComplete,onCancel}) {
+export function pickMapArea(map,{onComplete,onCancel,hintHost}) {
   const container=map.getContainer(),overlay=document.createElement('div'),rect=document.createElement('div'),hint=document.createElement('div'),message=document.createElement('span'),cancel=document.createElement('button');
   overlay.id='export-crop-overlay';overlay.setAttribute('aria-label','Desenhar área para exportação');rect.className='export-crop-rectangle';rect.hidden=true;hint.className='export-crop-hint';message.textContent='Arraste para selecionar a área da imagem. Esc cancela.';
-  cancel.type='button';cancel.className='control';cancel.textContent='Cancelar recorte';hint.append(message,cancel);overlay.append(rect,hint);container.append(overlay);document.body.classList.add('is-export-cropping');
+  cancel.type='button';cancel.className='control';cancel.textContent='Cancelar recorte';hint.append(message,cancel);overlay.append(rect);(hintHost||overlay).append(hint);container.append(overlay);document.body.classList.add('is-export-cropping');
   const handlers=['dragging','scrollWheelZoom','doubleClickZoom','boxZoom','keyboard','touchZoom'].filter(name=>map[name]?.enabled());
   handlers.forEach(name=>map[name].disable());let start=null,pointer=null,done=false;
   const location=e=>{const bounds=container.getBoundingClientRect(),size=map.getSize();return {x:Math.round(Math.max(0,Math.min(size.x,e.clientX-bounds.left))),y:Math.round(Math.max(0,Math.min(size.y,e.clientY-bounds.top)))};};
   const region=(a,b)=>({x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),width:Math.abs(a.x-b.x),height:Math.abs(a.y-b.y)});
-  function cleanup(){if(done)return;done=true;overlay.remove();document.body.classList.remove('is-export-cropping');handlers.forEach(name=>map[name].enable());document.removeEventListener('keydown',key,true);}
+  function cleanup(){if(done)return;done=true;overlay.remove();hint.remove();document.body.classList.remove('is-export-cropping');handlers.forEach(name=>map[name].enable());document.removeEventListener('keydown',key,true);}
   function finish(value){cleanup();if(value)onComplete(value);else onCancel();}
   function key(e){if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();finish(null);}}
   document.addEventListener('keydown',key,true);cancel.onclick=()=>finish(null);

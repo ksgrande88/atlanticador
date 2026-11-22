@@ -3,6 +3,7 @@ import {friendlyFrame,hostileFrame,friendlySymbol} from './hostile-symbol.mjs';
 import {conditionLabels} from './unit-conditions.mjs';
 import {hostileSymbol} from './hostile-symbol.mjs';
 import {paintLayers} from './render-order.mjs';
+import {featureHover} from './feature-hover.mjs';
 import { orderedLayers, visibleNode, verticesOf } from './scene.mjs';
 import { presentation } from './model.mjs';
 import { symbolSVG } from './symbols.mjs';
@@ -76,7 +77,7 @@ export class Renderer {
         if(filter&&!`${f.name} ${layer.name}`.toLocaleLowerCase().includes(filter.toLocaleLowerCase()))continue;
         const selected=selection.get(f.id),points=[];
         const common={'data-fid':f.id,'data-official-id':layer.officialId,'data-hit':'feature',tabindex:0,role:'button','aria-label':f.name};
-        const title=()=>svg('title',{},f.name+(layer.publicHistory?.length?'\n'+layer.publicHistory.slice(-6).join('\n'):'')+(base?.estimated?' — Estimado pelo adversário':'')+' · rascunho local');
+        const title=()=>svg('title',{},featureHover(f,layer));
         if(layer.type==='point') {
           for(const v of f.vertices) {
             const anchor=this.project(v.coord),naturalBadge=this.project(f.badges[v.id]||v.coord),pointKey=f.id+'/'+v.id,spider=spiderPositions.get(pointKey),badge=spider||naturalBadge;
@@ -184,7 +185,7 @@ export class Renderer {
   }
   conditionBadge(parent,layer,x,y,scale=1,w=90,h=50,hostile=false){
     const state=layer.officialState;if(!state||(!state.direxChanged&&!state.revision&&!state.damage&&!conditionLabels(state)))return;
-    const stateText=conditionLabels(state),labels=[],labelX=x+Math.max(3,w*.08),labelWidth=hostile?Math.max(w,h*1.5):w;if(state.damage)labels.push([`${Math.max(0,100-state.damage).toFixed(1).replace('.',',')}%`,y-h*.4]);if(state.direxChanged??state.revision>0)labels.push(['D',y+h*.22]);if(stateText)labels.push([stateText,y+h*.74]);
+    const stateText=conditionLabels(state),labels=[],labelX=x+Math.max(3,w*.08),labelWidth=hostile?Math.max(w,h*1.5):w;if(state.damage)labels.push([`${Math.max(0,100-state.damage).toFixed(1).replace('.',',')}%`,y-h*.4]);if(state.direxChanged??state.revision>0)labels.push(['D',y+h*.22]);if(stateText)labels.push([stateText,y+h*1.12]);
     for(const [text,top]of labels){const damage=/^\d+(?:[.,]\d+)?%$/.test(text),textWidth=damage?100:Math.max(32,text.length*24);const badge=svg('g',{'data-official-history':layer.officialId,'data-official-id':layer.officialId,tabindex:0,role:'button','aria-label':text,class:'official-condition'}),label=svg('svg',{x:labelX,y:top,width:labelWidth*.8*textWidth/100,height:h*.52,viewBox:`0 0 ${textWidth} 40`,overflow:'visible',preserveAspectRatio:'none'});label.append(svg('text',{x:2,y:31,'font-size':32,'font-weight':800,fill:'#ffe144',stroke:'#000','stroke-width':7,'paint-order':'stroke','stroke-linejoin':'round','font-family':'Arial, sans-serif',textLength:damage?96:undefined,lengthAdjust:damage?'spacingAndGlyphs':undefined},text));badge.append(label);parent.append(badge);}
   }
 

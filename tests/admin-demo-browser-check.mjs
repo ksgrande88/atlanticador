@@ -31,7 +31,7 @@ try{
  await page.getByRole('button',{name:'Mão Divina - Efeito Imediato',exact:true}).click();
  await page.getByText('✓ Mão Divina: efeito imediato aplicado.',{exact:true}).waitFor();await page.locator('.effects-list').getByText('Em vigor',{exact:true}).waitFor();
  const elements=(await api(page,'elements')).elements;assert.equal(elements.find(x=>x.source==='azul').damage,20);
- const effect=(await api(page,'effects')).effects[0];assert.equal(effect.admin_override,true);assert.equal(effect.approvals.length,1);assert(effect.history.some(h=>h.action==='efetivar_admin_efeito'));
+ const summary=(await api(page,'effects')).effects[0],effect=await api(page,'effects/'+summary.id);assert.equal(effect.admin_override,true);assert.equal(effect.approvals.length,1);assert(effect.history.some(h=>h.action==='efetivar_admin_efeito'));
  assert.equal(await page.getByRole('button',{name:'Mão Divina - Efeito Imediato',exact:true}).isDisabled(),true);
  mkdirSync('output/test-admin-demo',{recursive:true});await page.screenshot({path:'output/test-admin-demo/admin-efetivado.png'});assert.deepEqual(errors,[]);pass('admin efetiva o próprio efeito imediatamente; mapa e histórico conferidos');
 }finally{await browser?.close();server.kill();}

@@ -2,11 +2,11 @@
 const slides = [
   [
     "Interface e camadas",
-    "O menu superior reúne os modos e as principais funções. No painel Camadas, localize, organize e controle as informações do mapa. Use Tamanho para ajustar os símbolos e Transparência para ajustar linhas e áreas."
+    "O menu superior reúne as principais funções em boxes. Até três ficam abertas lado a lado, conforme o espaço. Ao abrir mais uma, a mais antiga recolhe ao ícone; clique nele para reabrir. Camadas permanece fixa à esquerda. Nela, organize as informações do mapa e ajuste Tamanho e Transparência."
   ],
   [
     "Menu superior e Exportar",
-    "No menu superior, selecione Exportar para acessar as opções de saída e preparar as informações do mapa para uso fora do ATLANTICADOR."
+    "Selecione Exportar para abrir sua box. Escolha PNG para uma imagem, GeoTIFF para uma imagem com posição geográfica ou KMZ para camadas e feições. Em imagens, ajuste a largura e use a tela inteira ou desenhe a porção desejada. Depois, clique em Baixar arquivo. A lista de coordenadas também está disponível na box."
   ],
   [
     "Efeitos e aprovação",
@@ -48,6 +48,11 @@ slides.push(
  ["Parecer de Fogos e acesso à simulação", "A janela de Fogos permite incluir, revisar e remover linhas do formulário. Confira as respostas registradas e as marcações de conferência. Depois, use Simular Confronto. As imagens mostram a disposição anterior do botão; na interface atual ele aparece em destaque abaixo de Salvar rascunho.", "confronto-15-16.svg"],
  ["Tela de simulação", "A tela reúne as colunas DAMEPLAN, CombaTer, SBE adaptado e ATLANTICADOR, além dos campos de resultado e da Memória de cálculo. Salvar simulação atual guarda o rascunho, mantém a janela aberta e confirma o salvamento no canto direito. Ao reabrir, a mesma rodada e os ajustes salvos são recuperados. Aceitar simulação salva, aceita e abre as opções de reposicionamento. Voltar para confronto descarta mudanças posteriores ao último salvamento. Desfazer simulação, no painel principal, retorna ao registro anterior e preserva os pareceres.", "confronto-17.jpg"],
  ["Conferência final e aprovação", "Depois de aceitar a simulação, reposicionar é opcional e não exige checks individuais. Observações são opcionais. Envie para aprovação quando houver alteração efetiva. O confronto tem sua própria dupla aprovação, independente da fila de Efeitos. Clonar cria um rascunho separado com a situação vigente.", "confronto-18.jpg"]
+);
+slides.unshift(
+ ["Importar: instituições, cenário e unidades", "Quem pode: Ch DIREx, SCh DIREx e administrador autorizado da DIREx. Crie as instituições pelo nome. Em Criar cenário, busque um estado ou país, escolha cor e transparência e adicione. Selecione áreas para unir, subtrair ou fazer a intersecção; Editar ajusta vértices e Criar desenha uma área. Em Criar unidades, baixe o CSV modelo, preencha partido, unidade e localização e confira o lote antes de adicionar ao mapa. Gravar tropas na base inicial exige Ch DIREx, em cenário independente e antes do fechamento.", "importar-inicio.svg"],
+ ["Importar operadores: acesso de Ch DIREx", "Somente Ch DIREx pode importar usuários. A seção fica em Importar, abaixo de Criar unidades, e não aparece para as demais funções. Baixe o modelo CSV, substitua ou apague os exemplos fictícios e preencha os operadores reais. Escolha o arquivo, clique em Conferir arquivo e corrija os erros indicados. Depois, use Gravar usuários. Baixe as senhas iniciais ou imprima as folhas separadas por partido e entregue cada acesso ao respectivo operador. Cada pessoa define sua senha no primeiro acesso.", "importar-operadores.jpg"],
+ ["Medir: distâncias, raio e áreas", "Todos os usuários com acesso ao mapa podem medir. Linha reta mede entre dois pontos; arraste os extremos para ajustar. Caminho soma os trechos marcados. Termine caminhos e polígonos com dois cliques ou botão direito. Raio mede do centro à borda. Área retangular e Área de polígono medem superfícies. O resultado aparece na minibox no alto do mapa; Desfazer ponto corrige e Fechar encerra. Criar uma camada circular a partir do raio está disponível à DIREx.", "medir-inicio.jpg"]
 );
 const trigger = document.getElementById('open-tutorial');
 const dialog = document.createElement('dialog');

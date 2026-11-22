@@ -1,7 +1,7 @@
 {
   "name": "atlanticador",
   "private": true,
-  "version": "2.6.1",
+  "version": "2.7.0",
   "description": "Visualização autenticada de KMZ — DIREx AZUVER 2026",
   "scripts": {
     "test": "node --test tests/*.test.mjs",

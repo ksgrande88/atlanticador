@@ -26,7 +26,7 @@ try{
  let tileRequests=0;await page.route(/https:\/\/.*(?:opentopomap|openstreetmap)\.org\/.*\.png/,async route=>{tileRequests++;await route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'image/png',body:tile});});
  await loginEditor(page,port);await page.goto(`http://127.0.0.1:${port}/mapa`);await page.waitForFunction(()=>window.atlanticador?.getState().features.length===8);await page.waitForTimeout(500);
  await page.evaluate(()=>window.atlanticador.setView([-23,-45],11));await page.waitForTimeout(600);
- const open=async()=>{await page.locator('#export-points').click();assert.equal(await page.locator('#export-tools [role=menuitem]').count(),2);await page.locator('#export-image-tool').click();};
+ const open=async()=>{await page.locator('#export-points').click();assert(await page.locator('.image-export-panel').isVisible());assert(await page.locator('#export-tools').isHidden());};
  const downloadFile=async extension=>{const waiting=page.waitForEvent('download',{timeout:60000});await page.locator('#download-image').click();const item=await waiting;assert(item.suggestedFilename().endsWith('.'+extension));const bytes=readFileSync(await item.path());writeFileSync(output+'map-export-test.'+extension,bytes);return bytes;};
  await open();assert(await page.locator('#image-export-dialog').isVisible());assert.match(await page.locator('#image-export-summary').textContent(),/4.096/);
  const png=await downloadFile('png');assert.equal(png.readUInt32BE(16),4096);assert(png.length>10000);console.log('PASS PNG 4096 px com mapa-base sintético, vetores, ícones incorporados e créditos');
@@ -55,8 +55,9 @@ try{
  await page.evaluate(()=>window.atlanticador.setView([-23,-45],11));await page.waitForTimeout(500);
  await open();await page.selectOption('#image-export-format','png');
  assert.equal(await page.locator('#image-export-dialog').evaluate(n=>getComputedStyle(n).borderLeftWidth),'4px');
+ if(await page.locator('#layers-panel').evaluate(e=>e.classList.contains('is-open')))await page.locator('#close-layers').click();
  await page.locator('#draw-export-area').click();assert(await page.locator('#export-crop-overlay').isVisible());
- const mapBox=await page.locator('#map').boundingBox(),crop={x:350,y:200,width:500,height:300};
+ const mapBox=await page.locator('#map').boundingBox(),crop={x:450,y:200,width:500,height:300};
  await page.mouse.move(mapBox.x+crop.x,mapBox.y+crop.y);await page.mouse.down();await page.mouse.move(mapBox.x+crop.x+crop.width,mapBox.y+crop.y+crop.height,{steps:4});
  await page.screenshot({path:output+'image-export-drawing.png'});await page.mouse.up();
  assert(await page.locator('#image-export-dialog').isVisible());assert.match(await page.locator('#image-export-summary').textContent(),/porção desenhada/);
@@ -73,7 +74,7 @@ try{
  await page.screenshot({path:output+'image-export-crop-dialog.png'});await page.keyboard.press('Escape');
  console.log('BASEMAP',await page.locator('#basemap').evaluate(s=>({value:s.value,width:s.clientWidth,text:s.options[s.selectedIndex].text})));assert(await page.evaluate(()=>{const s=document.getElementById('basemap'),o=s.options[s.selectedIndex];return s.value==='topo'&&o.text==='Topográfica';}));
  await page.screenshot({path:output+'image-export-footer.png'});
- console.log('PASS bordas de 4 px, cancelamento/restauração do mapa e rótulo Topográfica inteiro');
+ console.log('PASS box lateral com bordas de 4 px, cancelamento/restauração do mapa e rótulo Topográfica inteiro');
  for(const width of [1920,1550,1440,1366,1320,1280,1101,1024,390,320]){
   await page.setViewportSize({width,height:950});await page.waitForTimeout(70);
   const ok=await page.evaluate(()=>{
@@ -89,7 +90,7 @@ try{
 
  await page.route(/https:\/\/.*(?:opentopomap|openstreetmap)\.org\/.*\.png/,async route=>route.fulfill({status:503,headers:{'access-control-allow-origin':'*'},body:'Unavailable'}));
  await open();await page.selectOption('#image-export-format','png');await page.locator('#download-image').click();
- await page.waitForFunction(()=>document.getElementById('app-feedback')?.textContent.includes('Não foi possível carregar'),{},{timeout:30000});assert(await page.locator('#download-image').isEnabled());assert(await page.locator('#image-export-dialog').isVisible());await page.keyboard.press('Escape');
+ await page.waitForFunction(()=>document.getElementById('image-export-status')?.textContent.includes('Não foi possível carregar'),{},{timeout:30000});assert(await page.locator('#download-image').isEnabled());assert(await page.locator('#image-export-dialog').isVisible());await page.keyboard.press('Escape');
  assert.deepEqual(errors,[]);console.log('PASS submenu, cancelamento, aviso de falha do mapa-base, rodapé Coordenadas e janelas desktop/celular sem erro JavaScript');
  console.log('Tiles sintéticos solicitados: '+tileRequests);
 }finally{await browser?.close();server.kill();}

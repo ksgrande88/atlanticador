@@ -67,3 +67,19 @@ main:has(#layers-panel:not(.is-open)) .effects-workspace{left:62px;max-width:cal
 .effect-placement-calunga{pointer-events:none}.effect-placement-calunga>svg{display:block;width:70px;height:76px}.effect-placement-arrow{pointer-events:none}
 
 .effect-history{font-size:11px;line-height:1.4}.effect-history-entry{padding:7px 0;border-bottom:1px solid #8294aa44}.effect-history-entry p{margin:2px 0}.effect-history-entry small{font-size:10px;color:#becbdd}.effect-history-feature{padding-left:7px;border-left:2px solid #e9c37488}
+.effect-tool-box .effect-field{font-size:13px;line-height:1.35}
+.effect-tool-box .effect-field input,.effect-tool-box .effect-field select{font-size:14px;min-height:34px}
+.effect-tool-box .calunga-formed-name{font-size:15px}
+.effect-tool-box .calunga-sidc{font-size:12px}
+.calunga-choice{display:block;min-width:0}
+.calunga-choice>button,.calunga-choice-list button{display:flex;align-items:center;gap:7px;text-align:left;white-space:normal;overflow-wrap:anywhere;font-size:13px!important;width:100%;min-width:0;padding:7px!important}
+.calunga-choice>button{border:1px solid #a7b1c17d;border-radius:6px;background:#14263b;color:#fff}
+.calunga-choice svg,.calunga-choice-list svg{width:34px;height:32px;flex-shrink:0}
+.calunga-choice-list{position:fixed;inset:auto;margin:0;padding:4px;background:#192c49;color:#fff;border:1px solid #c6d1df;border-radius:7px;overflow:auto;box-sizing:border-box}
+.calunga-choice-list button{border:0;border-radius:4px;background:transparent;color:inherit}
+.calunga-choice-list button:hover,.calunga-choice-list button:focus{background:#3d5c7e}
+.calunga-choice-list [aria-selected=true]{background:#304863}
+.superior-picker{display:grid;gap:6px;min-width:0}
+.effect-tool-box .superior-picker select{height:150px;min-height:150px;padding:3px}
+.superior-picker select option{padding:5px}
+.superior-picker small{font-size:12px;line-height:1.35;color:#d1dce9}

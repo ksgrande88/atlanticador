@@ -31,7 +31,7 @@ try{
   await page.goto(url+'/mapa');
   const measure=page.getByRole('button',{name:'Medir',exact:true});
   const bar=page.getByRole('region',{name:'Medição no mapa'});
-  const begin=async mode=>{await measure.click();await page.getByRole('button',{name:mode,exact:true}).click();await bar.waitFor();};
+  const begin=async mode=>{if(await bar.isHidden())await measure.click();await page.getByRole('button',{name:mode,exact:true}).click();await bar.waitFor();};
   const click=(x,y)=>page.mouse.click(x,y);
   await begin('Linha reta');await click(610,350);await click(690,350);
   assert.match(await bar.textContent(),/Distância: [\d.,]+ km/);

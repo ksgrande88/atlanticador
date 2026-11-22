@@ -25,7 +25,7 @@ export function installSituationUI({session,refreshSources,focusElement,onActor=
   }
   function error(err){showError(err);message.textContent='';message.classList.remove('is-error');}
   async function run(action){if(busy)return;busy=true;message.textContent='Processando…';message.classList.remove('is-error');try{await action();}catch(e){error(e);}finally{busy=false;}}
-  function heading(title){dialog.replaceChildren();append(dialog,append(el('div',null,'situation-heading'),el('h2',title),button('×',()=>dialog.close())),message);message.textContent='';message.classList.remove('is-error');return dialog;}
+  function heading(title){dialog.replaceChildren();const content=el('div',null,'situation-content');append(dialog,append(el('div',null,'situation-heading'),el('h2',title),button('×',()=>dialog.close())),content);content.append(message);message.textContent='';message.classList.remove('is-error');return content;}
   function closeMenu(){menu.hidden=true;trigger.setAttribute('aria-expanded','false');}
   function open(){closeMenu();if(!dialog.open)dialog.showModal();}
   async function refresh(){

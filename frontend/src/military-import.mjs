@@ -10,14 +10,14 @@ const OPTIONAL = ['subordinacao', 'transversal', 'modificador1', 'modificador2',
 const MAX_LATITUDE = 85.051129;
 const FUZILEIROS_NAVAIS = '9902';
 export const MILITARY_MODEL = [
-  [...READABLE,'unidade'].join(';'),
-  'azul;33;B;Infantaria;Mecanizada;-22,9;-43,2;',
-  'vermelho;5;Bda;Cavalaria;Blindada;-22,91;-43,21;',
-  'azul;40;B;Logística;Blindada;-22,92;-43,22;',
-  'vermelho;18;;;;-22,93;-43,23;BECmb',
-  'azul;;;;;-22,94;-43,24;5 RCMec',
-  'azul;F41;;;;-23,1;-43,3;Fragata',
-  'vermelho;;;;;-23,2;-43,4;ETA',
+  [...READABLE,'unidade','subordinacao'].join(';'),
+  'azul;33;B;Infantaria;Mecanizada;-22,9;-43,2;;1',
+  'vermelho;5;Bda;Cavalaria;Blindada;-22,91;-43,21;;1',
+  'azul;40;B;Logística;Blindada;-22,92;-43,22;;1',
+  'vermelho;18;;;;-22,93;-43,23;BECmb;1',
+  'azul;;;;;-22,94;-43,24;5 RCMec;1',
+  'azul;F41;;;;-23,1;-43,3;Fragata;1',
+  'vermelho;;;;;-23,2;-43,4;ETA;1',
 ].join('\r\n') + '\r\n';
 
 const normalize = text => text.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'').trim();
@@ -173,8 +173,8 @@ export function parseMilitaryCSV(text, fallback, destinations={azul:'Azul',verme
         modifier2: fields.modificador2 || '00', ftpc: fields.ftpc || '0',
       }};
       const validDesignation=(!spec.designation&&fields.unidade)||/^[\p{L}\p{N}_ .ºª/-]{1,30}$/u.test(spec.designation);
-      if (!validDesignation || !/^\d{0,6}$/.test(spec.subordination)) {
-        throw Error('Confira a designação e a subordinação da unidade.');
+      if (!validDesignation || !/^\d{1,6}$/.test(spec.subordination)) {
+        throw Error('Informe a designação e a subordinação com 1 a 6 números.');
       }
       if (!/^[0-3]$/.test(spec.ftpc)) throw Error('FT/PC deve estar entre 0 e 3.');
       applyConventions(spec, (fields.forca || '').toLowerCase());

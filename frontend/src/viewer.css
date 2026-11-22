@@ -388,3 +388,53 @@ dialog.situation-dialog.metal::before{inset:0;padding:4px}dialog.situation-dialo
 .effect-addition-modes [aria-pressed=true]{outline:1px solid #ffd18a}
 @media(max-width:480px){.modes{gap:3px}.modes button{padding-inline:5px}}
 .measure-bar{position:absolute;z-index:1100;left:50%;bottom:85px;transform:translateX(-50%);padding:10px;pointer-events:auto;color:#fff}.measure-bar>div{display:flex;gap:5px;flex-wrap:wrap}
+dialog.situation-dialog.metal[open]{display:flex;flex-direction:column;max-height:90dvh;overflow:hidden}
+.situation-dialog .situation-heading{flex-shrink:0;padding-bottom:12px;border-bottom:1px solid #a7b1c155}
+.situation-content{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 8px 4px 0}
+.situation-content>.situation-card{flex-shrink:0}
+dialog.situation-dialog.metal::before{pointer-events:none}
+.measure-box{position:absolute;z-index:1100;top:12px;left:50%;transform:translateX(-50%);width:min(410px,calc(100% - 24px));max-height:calc(100% - 110px);overflow:auto;padding:10px;color:#fff}
+.measure-box>.panel-heading{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.measure-box>.panel-heading>svg{width:26px;height:26px;color:#ffd18a;flex-shrink:0}
+.measure-box h2{font-size:16px;margin:0;flex:1}
+.measure-box>.panel-heading button{font-size:22px;line-height:1}
+.measure-modes{display:flex;gap:5px;flex-wrap:wrap}
+.measure-modes button{flex:1 1 110px;font-size:12px}
+.measure-modes [aria-pressed=true]{outline:1px solid #ffd18a;background:#38516f}
+.measure-box p{font-size:13px;margin:9px 0}
+.measure-actions{display:flex;gap:5px;flex-wrap:wrap}
+.measure-box label{display:flex;align-items:center;gap:5px;margin:8px 0}
+.measure-box input{width:9ch}
+.measure-endpoint{background:#111;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #111;pointer-events:auto;cursor:grab}
+.measure-dragging,.measure-dragging .measure-endpoint{cursor:grabbing!important}
+.measure-panel.layers-panel{left:calc(var(--layer-width) + 24px);top:12px;width:230px;height:auto;max-height:calc(100% - 100px)}
+main:has(#layers-panel:not(.is-open)) .measure-panel{left:64px}
+.measure-panel .panel-body{padding:8px}
+.measure-panel .measure-modes{display:grid;grid-template-columns:1fr;gap:6px}
+.measure-panel .measure-modes button{text-align:left;font-size:13px;min-height:34px}
+.measure-panel .dock-icon svg{width:25px;height:25px}
+.measure-panel.is-collapsed{width:44px}
+.measure-assistant{position:absolute;z-index:1100;top:12px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);padding:10px;color:#fff}
+.measure-assistant p{margin:0 0 7px;font-size:13px}
+.measure-assistant label{display:flex;align-items:center;gap:6px;margin:7px 0}
+.measure-assistant input{width:9ch}
+@media(max-width:800px){.measure-panel.layers-panel{left:10px;width:min(230px,calc(100% - 20px))}.measure-panel.is-collapsed{width:44px}.measure-assistant{max-width:calc(100% - 24px);font-size:12px}}
+@media(max-width:800px){.measure-assistant{max-width:calc(100% - 84px);left:calc(50% + 22px)}}
+.image-export-panel.layers-panel{left:64px;top:12px;width:min(var(--layer-width),calc(100% - 84px));height:calc(100% - var(--footer-height) - 24px);max-height:calc(100% - 24px)}
+.image-export-panel.is-collapsed{width:44px}
+.image-export-panel .panel-body{padding:10px;overflow-y:auto;min-height:0}
+.image-export-panel .image-export-fields{margin-top:0}
+.image-export-panel .dock-icon svg{width:25px;height:25px}
+.image-export-panel p{font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+.image-export-panel .export-actions,.image-export-panel .export-crop-actions{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.image-export-panel .export-scope{display:flex;align-items:center;gap:6px;font-size:13px}
+.image-export-panel .export-crop-hint{position:static;transform:none;max-width:100%;display:grid;gap:8px;margin:10px 0;padding:8px;font-size:13px}
+@media(max-width:800px){.image-export-panel.layers-panel{left:10px;width:min(var(--layer-width),calc(100% - 20px))}.image-export-panel.is-collapsed{width:44px}}
+.image-export-panel{z-index:1200}
+.measure-panel.layers-panel{z-index:1201}
+.measure-assistant{z-index:1202}
+.managed-dock-workspace:not([hidden]){display:contents!important;position:static!important;overflow:visible!important}
+.managed-dock.is-collapsed>:not(.panel-heading){display:none!important}
+.managed-dock{transition:none!important;pointer-events:auto;z-index:1000}
+.managed-dock.image-export-panel{z-index:1200}
+.managed-dock.measure-panel{z-index:1201}

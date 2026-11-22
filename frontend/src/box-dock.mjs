@@ -1,3 +1,4 @@
+import {registerDock} from './dock-layout.mjs';
 const NS='http://www.w3.org/2000/svg';
 export function boxIcon(kind){
  const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox',kind==='confrontation'?'0 0 48 48':'0 0 32 32');svg.setAttribute('aria-hidden','true');
@@ -7,6 +8,10 @@ export function boxIcon(kind){
 export function dockBox(box,{kind,title,onClose,onCollapse=()=>{},icon:existing,close:oldClose}={}){
  const heading=box.querySelector('.panel-heading'),icon=existing||document.createElement('button'),name=document.createElement('h2'),collapse=document.createElement('button'),close=oldClose||document.createElement('button');
  heading.classList.add('dock-heading');icon.type=collapse.type=close.type='button';icon.classList.add('control','dock-icon');if(!existing)icon.append(boxIcon(kind));icon.setAttribute('aria-label',title);icon.title='Abrir / recolher '+title;name.textContent=title;collapse.className='control dock-collapse';collapse.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5 4 12 12 19M21 5 13 12 21 19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';collapse.setAttribute('aria-label','Recolher '+title);collapse.title='Recolher '+title;close.classList.add('control','dock-close');close.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 18 18M18 6 6 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';close.setAttribute('aria-label','Fechar '+title);close.title='Fechar '+title;
- function setCollapsed(value){box.classList.toggle('is-collapsed',value);icon.setAttribute('aria-expanded',String(!value));onCollapse(value);}
+ const activate=registerDock(box,setCollapsed);
+ function setCollapsed(value){
+  if(!value)activate();
+  box.classList.toggle('is-collapsed',value);icon.setAttribute('aria-expanded',String(!value));onCollapse(value);
+ }
  icon.onclick=()=>setCollapsed(!box.classList.contains('is-collapsed'));collapse.onclick=()=>setCollapsed(true);close.onclick=onClose||(()=>setCollapsed(true));heading.replaceChildren(icon,name,collapse,close);return {setCollapsed};
 }
