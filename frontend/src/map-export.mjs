@@ -1,3 +1,4 @@
+import {bakeCommandScene} from './command-export.mjs';
 import {normalizeCrop,exportDimensions,exportSubset,snapshotKML,geoTransform,encodeGeoTIFF} from './map-export-core.mjs';
 import {hostileSymbol,friendlySymbol} from './hostile-symbol.mjs';
 import {svgURL} from './assets.mjs';
@@ -30,11 +31,12 @@ function freezeSVG(source) {
   clone.style.transform='none';clone.classList.remove('is-zoom-animating');
   return clone;
 }
-export function captureMap({map,baseLayer,root,grid,gridLabels,decorations,scaleValues,attribution,crop=null}) {
+export function captureMap({map,baseLayer,root,grid,gridLabels,decorations,scaleValues,attribution,crop=null,layerIds=null,transparent=false}) {
   const region=normalizeCrop(map.getSize(),crop),size={x:region.width,y:region.height},crs=map.options.crs;
   const projectPixel=(x,y)=>crs.project(map.containerPointToLatLng([x,y]));
   const corners=[projectPixel(region.x,region.y),projectPixel(region.x+size.x,region.y),projectPixel(region.x,region.y+size.y)];
   const layers=decorations?[freezeSVG(grid),freezeSVG(root),freezeSVG(gridLabels)]:[freezeSVG(root)];
+  if(layerIds)for(const svg of layers)for(const node of svg.querySelectorAll('[data-layer]'))if(!layerIds.has(node.dataset.layer))node.remove();
   const tiles=[];
   if(baseLayer&&map.hasLayer(baseLayer)){
     const ts=baseLayer.getTileSize();
@@ -53,12 +55,12 @@ export function captureMap({map,baseLayer,root,grid,gridLabels,decorations,scale
     const segment=[1,1.5,2,2.5,3,4,5,6,8,10].map(n=>n*step).reverse().find(n=>n*3<=max)||step,unit=segment*3>=1000?'km':'m',divisor=unit==='km'?1000:1;
     scaleValues={width:target*segment*3/max,values:[0,1,2,3].map(n=>String(Number((n*segment/divisor).toPrecision(3)))),unit};
   }
-  return {size,region,corners,layers,tiles,decorations,scaleValues,attribution};
+  return {size,region,corners,layers,tiles,decorations,scaleValues,attribution,transparent};
 }
 export async function rasterExport(capture,{width,format,signal,progress=()=>{}}) {
   const dimensions=exportDimensions(capture.size.x,capture.size.y,width),canvas=document.createElement('canvas');canvas.width=dimensions.width;canvas.height=dimensions.height;
   const context=canvas.getContext('2d',{willReadFrequently:format==='geotiff'});if(!context)throw Error('Memória insuficiente para esta resolução. Escolha uma resolução menor.');
-  context.fillStyle='#b3c5cc';context.fillRect(0,0,canvas.width,canvas.height);
+  if(!capture.transparent||format==='jpg'){context.fillStyle=capture.transparent?'#ffffff':'#b3c5cc';context.fillRect(0,0,canvas.width,canvas.height);}
   const sx=canvas.width/capture.size.x,sy=canvas.height/capture.size.y;
   const resources=new Map();
   async function dataURL(href){if(!resources.has(href))resources.set(href,resource(href,signal).then(blobData));return resources.get(href);}
@@ -86,19 +88,19 @@ export async function rasterExport(capture,{width,format,signal,progress=()=>{}}
     values.forEach((v,i)=>context.fillText(v,x+9+i*bar/3,y+13));context.fillText(unit,x+bar+15,y+34);
     for(let i=0;i<3;i++){context.fillStyle=i%2?'#172330':'#ffffff';context.fillRect(x+9+i*bar/3,y+23,bar/3,4);context.fillStyle=i%2?'#ffffff':'#172330';context.fillRect(x+9+i*bar/3,y+27,bar/3,4);}context.strokeStyle='white';context.strokeRect(x+9,y+23,bar,8);
   }
-  const credit='ATLANTICADOR · '+capture.attribution;context.font=`${Math.min(11,Math.max(1,(capture.size.x-16)/(credit.length*.6)))}px Arial`;const creditWidth=context.measureText(credit).width;context.fillStyle='#ffffffdf';context.fillRect(capture.size.x-creditWidth-16,capture.size.y-19,creditWidth+16,19);context.fillStyle='#162638';context.fillText(credit,capture.size.x-creditWidth-8,capture.size.y-5);context.restore();
+  if(!capture.transparent||capture.decorations){const credit='ATLANTICADOR · '+capture.attribution;context.font=`${Math.min(11,Math.max(1,(capture.size.x-16)/(credit.length*.6)))}px Arial`;const creditWidth=context.measureText(credit).width;context.fillStyle='#ffffffdf';context.fillRect(capture.size.x-creditWidth-16,capture.size.y-19,creditWidth+16,19);context.fillStyle='#162638';context.fillText(credit,capture.size.x-creditWidth-8,capture.size.y-5);}context.restore();
   check(signal);
   if(format==='geotiff'){
     progress('Gravando GeoTIFF georreferenciado…');await new Promise(requestAnimationFrame);check(signal);
     const pixels=context.getImageData(0,0,canvas.width,canvas.height).data,transform=geoTransform(...capture.corners,canvas.width,canvas.height);
     return new Blob([encodeGeoTIFF({width:canvas.width,height:canvas.height,pixels,transform},bytes=>fflate.zlibSync(bytes,{level:6}))],{type:'image/tiff'});
   }
-  progress('Gravando PNG…');
-  return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('Falha ao gerar a imagem. Escolha uma resolução menor.')),'image/png'));
+  progress(format==='jpg'?'Gravando JPG…':'Gravando PNG…');
+  return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('Falha ao gerar a imagem. Escolha uma resolução menor.')),format==='jpg'?'image/jpeg':'image/png',.94));
 }
 
-export async function kmzExport(scene,{selection=null,featureScale=1,opacity=1,signal,progress=()=>{}}={}) {
-  const subset=exportSubset(scene,selection);if(!subset.features.length)throw Error('Nenhuma feição nas camadas escolhidas.');
+export async function kmzExport(scene,{selection=null,featureScale=1,opacity=1,signal,progress=()=>{},map=null}={}) {
+  const subset=bakeCommandScene(exportSubset(scene,selection),map,featureScale);if(!subset.features.length)throw Error('Nenhuma feição nas camadas escolhidas.');
   const entries={},icons=new Map(),cache=new Map();let index=0;
   for(const layer of subset.nodes){
     if(layer.type!=='point')continue;check(signal);progress(`Preparando símbolos… ${++index}`);

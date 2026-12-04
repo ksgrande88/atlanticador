@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {inflateSync} from 'node:zlib';
 import {startEditorServer,loginEditor} from './browser-harness.mjs';
 const require=createRequire(import.meta.url),{chromium}=require(process.env.ATLANTICADOR_PLAYWRIGHT_MODULE||'playwright');
-const zip=require('../frontend/vendor/fflate/fflate.js'),port=18816,output='D:/Dropbox/Adriano/CAEM 25-26/00.AzuVer/.tmp_docs/';
+const zip=require('../frontend/vendor/fflate/fflate.js'),port=18816,output='output/release-2.9/map-export/';mkdirSync(output,{recursive:true});
 const server=startEditorServer(port,directory=>{
  const cache=join(directory,'kmz-cache');mkdirSync(cache);writeFileSync(join(directory,'sources.json'),JSON.stringify({sources:[{id:'azul',name:'Azul'},{id:'vermelho',name:'Vermelho'}]}));
  for(const id of ['azul','vermelho']){
@@ -22,7 +22,7 @@ try{
  browser=await chromium.launch({headless:true,executablePath:process.env.ATLANTICADOR_BROWSER_PATH});
  const page=await browser.newPage({viewport:{width:1440,height:950},acceptDownloads:true}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  // Test tiles are synthetic. Never fetch extra real tiles for export verification.
- const tile=readFileSync('D:/Dropbox/Adriano/CAEM 25-26/00.AzuVer/.tmp_docs/export-tile.png');
+ const tile=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64');
  let tileRequests=0;await page.route(/https:\/\/.*(?:opentopomap|openstreetmap)\.org\/.*\.png/,async route=>{tileRequests++;await route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'image/png',body:tile});});
  await loginEditor(page,port);await page.goto(`http://127.0.0.1:${port}/mapa`);await page.waitForFunction(()=>window.atlanticador?.getState().features.length===8);await page.waitForTimeout(500);
  await page.evaluate(()=>window.atlanticador.setView([-23,-45],11));await page.waitForTimeout(600);
@@ -44,10 +44,10 @@ try{
  assert(kml.includes('Tropa azul')&&kml.includes('Tropa vermelho'));assert(kml.includes('<LineString>')&&kml.includes('<Polygon>'));assert(!kml.includes('Referência oculta'));assert(!kml.includes('/api/icons/'));assert(Object.keys(entries).some(n=>n.endsWith('.png')));
  const roundtrip=await page.evaluate(async bytes=>{const {readMapFile}=await import('/src/exchange.mjs');const {scene}=await readMapFile(new File([new Uint8Array(bytes)],'snapshot.kmz'));return {features:scene.features.length,icons:scene.nodes.filter(n=>n.style?.image).length};},Array.from(kmz));assert.equal(roundtrip.features,6);assert.equal(roundtrip.icons,2);
  console.log('PASS KMZ autocontido reimportável com pontos, linhas, áreas, pastas e símbolos, sem referências ocultas');
- await open();await page.selectOption('#image-export-scope','selected');assert(await page.locator('#download-image').isDisabled());await page.keyboard.press('Escape');
- await page.locator('#layer-tree .node-name').filter({hasText:/^Mov Man$/}).first().click();await open();assert.match(await page.locator('#image-export-summary').textContent(),/^3 feições/);await downloadFile('kmz');
+ await open();await page.selectOption('#image-export-scope','layers');assert(await page.locator('#download-image').isDisabled());await page.keyboard.press('Escape');
+ await open();const chosenLayer=await page.locator('#image-export-layers option').filter({hasText:'Mov Man'}).first().getAttribute('value');await page.locator('#image-export-layers').selectOption(chosenLayer);assert.match(await page.locator('#image-export-summary').textContent(),/^3 feições/);await downloadFile('kmz');
  console.log('PASS seleção na árvore exporta apenas o ramo escolhido e seleção vazia não baixa arquivo');
- await page.setViewportSize({width:390,height:844});await open();assert(await page.evaluate(()=>{const r=document.getElementById('image-export-dialog').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;}));
+ await page.setViewportSize({width:390,height:844});await open();await page.waitForFunction(()=>{const r=document.getElementById('image-export-dialog').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;});assert(await page.evaluate(()=>{const r=document.getElementById('image-export-dialog').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;}));
  await page.screenshot({path:output+'image-export-mobile.png'});await page.keyboard.press('Escape');
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.equal(await page.locator('.coordinate-label').textContent(),'Coordenadas');
  await page.setViewportSize({width:1440,height:950});await open();await page.selectOption('#image-export-format','png');await page.screenshot({path:output+'image-export-desktop.png'});

@@ -1,0 +1,698 @@
+{
+  "edition": 2021,
+  "points": {
+    "coordination": {
+      "label": "Ponto de coordenação",
+      "code": "130600",
+      "page": 181,
+      "svg": "<circle cx=\"24\" cy=\"24\" r=\"18\"/><path d=\"M11 11L37 37M37 11L11 37\"/>"
+    },
+    "liaison": {
+      "label": "Ponto de ligação",
+      "code": "130500",
+      "page": 181,
+      "svg": "<rect x=\"6\" y=\"6\" width=\"36\" height=\"36\"/>"
+    },
+    "decision": {
+      "label": "Ponto de decisão",
+      "code": "130700",
+      "page": 181,
+      "svg": "<circle cx=\"24\" cy=\"24\" r=\"19\"/><text x=\"24\" y=\"24\" text-anchor=\"middle\" font-size=\"10\" stroke=\"none\" fill=\"currentColor\">P Dcs</text>"
+    },
+    "control": {
+      "label": "Ponto de controle",
+      "code": "130100",
+      "page": 181,
+      "anchor": "bottom",
+      "svg": "<path d=\"M12 3H36V31L24 45 12 31Z M12 31H36\"/><text x=\"24\" y=\"22\" text-anchor=\"middle\" font-size=\"11\" stroke=\"none\" fill=\"currentColor\">P Ct</text>"
+    },
+    "observation": {
+      "label": "Posto de observação",
+      "code": "160100",
+      "page": 182,
+      "svg": "<path d=\"M24 5L44 41H4Z\"/>"
+    },
+    "foot-crossing": {
+      "label": "Travessia para pessoas a pé",
+      "code": "271500",
+      "page": 185,
+      "group": "Mobilidade",
+      "color": "#237e36",
+      "svg": "<path d=\"M14 5 36 24 14 43M14 5v-4M14 43v4\"/>"
+    },
+    "light-ferry": {
+      "label": "Local de portada leve",
+      "code": "290899 / 01",
+      "page": 185,
+      "group": "Mobilidade",
+      "color": "#237e36",
+      "svg": "<path d=\"M12 3 36 45\"/><circle cx=\"24\" cy=\"24\" r=\"4\" fill=\"white\"/>"
+    },
+    "heavy-ferry": {
+      "label": "Local de portada pesada",
+      "code": "290899 / 02",
+      "page": 185,
+      "group": "Mobilidade",
+      "color": "#237e36",
+      "svg": "<path d=\"M12 3 36 45\"/><circle cx=\"24\" cy=\"24\" r=\"4\" fill=\"currentColor\"/>"
+    },
+    "footbridge": {
+      "label": "Local de passadeira",
+      "code": "290700",
+      "page": 185,
+      "group": "Mobilidade",
+      "color": "#237e36",
+      "svg": "<path d=\"M10 3 38 45\"/><path d=\"m10 3 1 11 8-5ZM38 45l-1-11-8 5Z\" fill=\"currentColor\"/>"
+    },
+    "armour-crossing": {
+      "label": "Travessia para carros de combate",
+      "code": "290800",
+      "page": 185,
+      "group": "Mobilidade",
+      "color": "#237e36",
+      "svg": "<path d=\"M12 3 36 45\"/><ellipse cx=\"24\" cy=\"24\" rx=\"4\" ry=\"9\" transform=\"rotate(-30 24 24)\"/><ellipse cx=\"24\" cy=\"24\" rx=\"2\" ry=\"9\" transform=\"rotate(-30 24 24)\"/>"
+    },
+    "tactical-bridge": {
+      "label": "Ponte ou passagem tática",
+      "code": "271400",
+      "page": 185,
+      "group": "Mobilidade",
+      "color": "#237e36",
+      "svg": "<path d=\"M10 3 16 10v28l-6 7M38 3l-6 7v28l6 7\"/>"
+    },
+    "assault-crossing": {
+      "label": "Local de travessia de assalto",
+      "code": "271300",
+      "page": 185,
+      "group": "Mobilidade",
+      "color": "#237e36",
+      "svg": "<path d=\"m4 8 5 5h30l5-5M4 40l5-5h30l5 5\"/>"
+    }
+  },
+  "presets": [
+    {
+      "id": "generic-line",
+      "label": "Linha de manobra",
+      "kind": "line",
+      "style": {
+        "normStyle": "plain"
+      },
+      "code": "140000",
+      "manual": "MD33-C-01",
+      "page": 182
+    },
+    {
+      "id": "boundary",
+      "label": "Limite entre unidades",
+      "kind": "line",
+      "style": {
+        "normStyle": "boundary"
+      },
+      "code": "110100",
+      "manual": "MD33-C-01",
+      "page": 182
+    },
+    {
+      "id": "control-line",
+      "label": "Linha de controle",
+      "kind": "line",
+      "style": {
+        "normStyle": "plain",
+        "normType": "L Ct"
+      },
+      "code": "140000",
+      "manual": "MD33-C-01",
+      "page": 182
+    },
+    {
+      "id": "departure",
+      "label": "Linha de partida",
+      "kind": "line",
+      "style": {
+        "normStyle": "plain",
+        "normType": "LP"
+      },
+      "code": "140000",
+      "manual": "MD33-C-01",
+      "page": 182
+    },
+    {
+      "id": "contact",
+      "label": "Linha de contato",
+      "kind": "line",
+      "style": {
+        "normStyle": "plain",
+        "normType": "LC"
+      },
+      "code": "140200",
+      "manual": "MD33-C-01",
+      "page": 182
+    },
+    {
+      "id": "lsaa",
+      "label": "Linha de segurança de apoio de artilharia",
+      "kind": "line",
+      "style": {
+        "normStyle": "plain",
+        "normType": "LSAA",
+        "color": "#111111",
+        "normFire": true,
+        "cartographicLabel": true,
+        "labelPlacement": "ends"
+      },
+      "code": "140000",
+      "manual": "MD33-C-01",
+      "page": 182,
+      "group": "Coor Fogos"
+    },
+    {
+      "id": "lcaf",
+      "label": "Linha de coordenação de apoio de fogo",
+      "kind": "line",
+      "style": {
+        "normStyle": "plain",
+        "normType": "LCAF",
+        "color": "#111111",
+        "normFire": true,
+        "cartographicLabel": true,
+        "labelPlacement": "ends"
+      },
+      "code": "140000",
+      "manual": "MD33-C-01",
+      "page": 182,
+      "group": "Coor Fogos"
+    },
+    {
+      "id": "axis",
+      "label": "Eixo / corredor de progressão",
+      "kind": "arrow",
+      "style": {
+        "normStyle": "axis",
+        "normWidth": 28
+      },
+      "code": "151400",
+      "manual": "MD33-C-01",
+      "page": 183
+    },
+    {
+      "id": "main-attack",
+      "label": "Direção de ataque principal",
+      "kind": "arrow",
+      "style": {
+        "normStyle": "axis",
+        "normWidth": 18
+      },
+      "code": "140602",
+      "manual": "MD33-C-01",
+      "page": 183
+    },
+    {
+      "id": "attack",
+      "label": "Direção de ataque",
+      "kind": "arrow",
+      "style": {
+        "normStyle": "plain"
+      },
+      "code": "140603",
+      "manual": "MD33-C-01",
+      "page": 183
+    },
+    {
+      "id": "airborne",
+      "label": "Ataque aeromóvel / aeroterrestre",
+      "kind": "arrow",
+      "style": {
+        "normStyle": "airborne",
+        "normWidth": 24
+      },
+      "code": "151401",
+      "manual": "MD33-C-01",
+      "page": 183
+    },
+    {
+      "id": "barrier",
+      "label": "Barreira",
+      "kind": "line",
+      "style": {
+        "normStyle": "barrier",
+        "color": "#237e36"
+      },
+      "code": "290199 ext. 01",
+      "manual": "MD33-C-01",
+      "page": 189
+    },
+    {
+      "id": "ditch",
+      "label": "Fosso anticarro",
+      "kind": "line",
+      "style": {
+        "normStyle": "ditch",
+        "color": "#237e36"
+      },
+      "code": "290202",
+      "manual": "MD33-C-01",
+      "page": 190
+    },
+    {
+      "id": "restrictive",
+      "label": "Terreno restritivo",
+      "kind": "area",
+      "style": {
+        "normHatch": "single",
+        "color": "#237e36",
+        "fillOpacity": 0.45
+      },
+      "code": "151100",
+      "manual": "MD33-C-01",
+      "page": 184
+    },
+    {
+      "id": "impassable",
+      "label": "Terreno impeditivo",
+      "kind": "area",
+      "style": {
+        "normHatch": "cross",
+        "color": "#237e36",
+        "fillOpacity": 0.45
+      },
+      "code": "151199 ext. 01",
+      "manual": "MD33-C-01",
+      "page": 184
+    },
+    {
+      "id": "objective",
+      "label": "Objetivo",
+      "kind": "area",
+      "style": {
+        "normType": "",
+        "fillOpacity": 0,
+        "normArea": "objective"
+      },
+      "code": "general",
+      "manual": "MD33-M-02",
+      "page": 345
+    },
+    {
+      "id": "nucleus-pel-occupied",
+      "label": "Núcleo Pel ocupado",
+      "kind": "area",
+      "shape": "ellipse",
+      "sizeMeters": [
+        500,
+        400
+      ],
+      "group": "Manobra",
+      "defaultsReference": "CE 5.80 (2025), 3.2.2; média das frentes máximas e das profundidades entre naturezas",
+      "style": {
+        "normType": "",
+        "normEchelon": "•••",
+        "fillOpacity": 0,
+        "color": "#235ca8",
+        "dash": false,
+        "labelPlacement": "center",
+        "normArea": "nucleus"
+      },
+      "code": "general",
+      "manual": "MD33-C-01",
+      "page": 187
+    },
+    {
+      "id": "nucleus-pel-prepared",
+      "label": "Núcleo Pel preparado, não ocupado",
+      "kind": "area",
+      "shape": "ellipse",
+      "sizeMeters": [
+        500,
+        400
+      ],
+      "group": "Manobra",
+      "defaultsReference": "CE 5.80 (2025), 3.2.2; média das frentes máximas e das profundidades entre naturezas",
+      "style": {
+        "normType": "",
+        "normEchelon": "•••",
+        "fillOpacity": 0,
+        "color": "#235ca8",
+        "dash": true,
+        "labelPlacement": "center",
+        "normArea": "nucleus"
+      },
+      "code": "general",
+      "manual": "MD33-C-01",
+      "page": 187
+    },
+    {
+      "id": "nucleus-cia-occupied",
+      "label": "Núcleo Cia ocupado",
+      "kind": "area",
+      "shape": "ellipse",
+      "sizeMeters": [
+        2150,
+        1250
+      ],
+      "group": "Manobra",
+      "defaultsReference": "CE 5.80 (2025), 3.2.2; média das frentes máximas e das profundidades entre naturezas",
+      "style": {
+        "normType": "",
+        "normEchelon": "I",
+        "fillOpacity": 0,
+        "color": "#235ca8",
+        "dash": false,
+        "labelPlacement": "center",
+        "normArea": "nucleus"
+      },
+      "code": "general",
+      "manual": "MD33-C-01",
+      "page": 187
+    },
+    {
+      "id": "nucleus-cia-prepared",
+      "label": "Núcleo Cia preparado, não ocupado",
+      "kind": "area",
+      "shape": "ellipse",
+      "sizeMeters": [
+        2150,
+        1250
+      ],
+      "group": "Manobra",
+      "defaultsReference": "CE 5.80 (2025), 3.2.2; média das frentes máximas e das profundidades entre naturezas",
+      "style": {
+        "normType": "",
+        "normEchelon": "I",
+        "fillOpacity": 0,
+        "color": "#235ca8",
+        "dash": true,
+        "labelPlacement": "center",
+        "normArea": "nucleus"
+      },
+      "code": "general",
+      "manual": "MD33-C-01",
+      "page": 187
+    },
+    {
+      "id": "nucleus-btl-occupied",
+      "label": "Núcleo Btl ocupado",
+      "kind": "area",
+      "shape": "ellipse",
+      "sizeMeters": [
+        6000,
+        4500
+      ],
+      "group": "Manobra",
+      "defaultsReference": "CE 5.80 (2025), 3.2.2; média das frentes máximas e das profundidades entre naturezas",
+      "style": {
+        "normType": "",
+        "normEchelon": "II",
+        "fillOpacity": 0,
+        "color": "#235ca8",
+        "dash": false,
+        "labelPlacement": "center",
+        "normArea": "nucleus"
+      },
+      "code": "general",
+      "manual": "MD33-C-01",
+      "page": 187
+    },
+    {
+      "id": "nucleus-btl-prepared",
+      "label": "Núcleo Btl preparado, não ocupado",
+      "kind": "area",
+      "shape": "ellipse",
+      "sizeMeters": [
+        6000,
+        4500
+      ],
+      "group": "Manobra",
+      "defaultsReference": "CE 5.80 (2025), 3.2.2; média das frentes máximas e das profundidades entre naturezas",
+      "style": {
+        "normType": "",
+        "normEchelon": "II",
+        "fillOpacity": 0,
+        "color": "#235ca8",
+        "dash": true,
+        "labelPlacement": "center",
+        "normArea": "nucleus"
+      },
+      "code": "general",
+      "manual": "MD33-C-01",
+      "page": 187
+    },
+    {
+      "id": "nucleus-rgt-occupied",
+      "label": "Núcleo Rgt ocupado",
+      "kind": "area",
+      "shape": "ellipse",
+      "sizeMeters": [
+        4000,
+        5000
+      ],
+      "group": "Manobra",
+      "defaultsReference": "CE 5.80 (2025), 3.2.2; média das frentes máximas e das profundidades entre naturezas",
+      "style": {
+        "normType": "",
+        "normEchelon": "III",
+        "fillOpacity": 0,
+        "color": "#235ca8",
+        "dash": false,
+        "labelPlacement": "center",
+        "normArea": "nucleus"
+      },
+      "code": "general",
+      "manual": "MD33-C-01",
+      "page": 187
+    },
+    {
+      "id": "nucleus-rgt-prepared",
+      "label": "Núcleo Rgt preparado, não ocupado",
+      "kind": "area",
+      "shape": "ellipse",
+      "sizeMeters": [
+        4000,
+        5000
+      ],
+      "group": "Manobra",
+      "defaultsReference": "CE 5.80 (2025), 3.2.2; média das frentes máximas e das profundidades entre naturezas",
+      "style": {
+        "normType": "",
+        "normEchelon": "III",
+        "fillOpacity": 0,
+        "color": "#235ca8",
+        "dash": true,
+        "labelPlacement": "center",
+        "normArea": "nucleus"
+      },
+      "code": "general",
+      "manual": "MD33-C-01",
+      "page": 187
+    },
+    {
+      "id": "ripi",
+      "label": "RIPI",
+      "kind": "area",
+      "group": "Manobra",
+      "style": {
+        "normType": "RIPI",
+        "fillOpacity": 0,
+        "color": "#235ca8",
+        "labelPlacement": "center"
+      },
+      "code": "general",
+      "manual": "MD33-C-01",
+      "page": 187
+    },
+    {
+      "id": "afl",
+      "label": "Área de fogo livre (AFL)",
+      "kind": "area",
+      "group": "Coor Fogos",
+      "style": {
+        "normStyle": "plain",
+        "normType": "ÁREA DE FOGO LIVRE",
+        "color": "#111111",
+        "fill": "#111111",
+        "fillOpacity": 0,
+        "normFire": true,
+        "cartographicLabel": true,
+        "labelPlacement": "center",
+        "normCommand": "",
+        "normRestrictions": "",
+        "normCeiling": "",
+        "normSeparation": "",
+        "normGDHStart": "",
+        "normGDHEnd": ""
+      },
+      "manual": "EB70-MC-10.346",
+      "edition": 2017,
+      "page": "3-33",
+      "code": "3.6.3.4.5",
+      "abbreviation": "AFL"
+    },
+    {
+      "id": "lrf",
+      "label": "Linha de restrição de fogos (LRF)",
+      "kind": "line",
+      "group": "Coor Fogos",
+      "style": {
+        "normStyle": "plain",
+        "normType": "LRF",
+        "color": "#c62828",
+        "fill": "#c62828",
+        "fillOpacity": 0,
+        "normFire": true,
+        "cartographicLabel": true,
+        "labelPlacement": "ends",
+        "normCommand": "",
+        "normRestrictions": "",
+        "normCeiling": "",
+        "normSeparation": "",
+        "normGDHStart": "",
+        "normGDHEnd": ""
+      },
+      "manual": "EB70-MC-10.346",
+      "edition": 2017,
+      "page": "3-35",
+      "code": "3.6.3.5.3",
+      "abbreviation": "LRF"
+    },
+    {
+      "id": "arf",
+      "label": "Área de restrição de fogos (ARF)",
+      "kind": "area",
+      "group": "Coor Fogos",
+      "style": {
+        "normStyle": "plain",
+        "normType": "ÁREA DE RESTRIÇÃO DE FOGOS",
+        "color": "#c62828",
+        "fill": "#c62828",
+        "fillOpacity": 0,
+        "normFire": true,
+        "cartographicLabel": true,
+        "labelPlacement": "center",
+        "normCommand": "",
+        "normRestrictions": "",
+        "normCeiling": "",
+        "normSeparation": "",
+        "normGDHStart": "",
+        "normGDHEnd": ""
+      },
+      "manual": "EB70-MC-10.346",
+      "edition": 2017,
+      "page": "3-36",
+      "code": "3.6.3.5.4",
+      "abbreviation": "ARF"
+    },
+    {
+      "id": "afp",
+      "label": "Área de fogo proibido (AFP)",
+      "kind": "area",
+      "group": "Coor Fogos",
+      "style": {
+        "normStyle": "plain",
+        "normType": "ÁREA DE FOGO PROIBIDO",
+        "color": "#c62828",
+        "fill": "#c62828",
+        "fillOpacity": 0,
+        "normFire": true,
+        "cartographicLabel": true,
+        "labelPlacement": "center",
+        "normCommand": "",
+        "normRestrictions": "",
+        "normCeiling": "",
+        "normSeparation": "",
+        "normGDHStart": "",
+        "normGDHEnd": ""
+      },
+      "manual": "EB70-MC-10.346",
+      "edition": 2017,
+      "page": "3-37",
+      "code": "3.6.3.5.5",
+      "abbreviation": "AFP"
+    },
+    {
+      "id": "qia",
+      "label": "Quadrícula de interdição azul (QIA)",
+      "kind": "area",
+      "group": "Coor Fogos",
+      "style": {
+        "normStyle": "plain",
+        "normType": "QIA",
+        "color": "#111111",
+        "fill": "#111111",
+        "fillOpacity": 0.65,
+        "normFire": true,
+        "cartographicLabel": true,
+        "labelPlacement": "center",
+        "normCommand": "",
+        "normRestrictions": "",
+        "normCeiling": "",
+        "normSeparation": "",
+        "normGDHStart": "",
+        "normGDHEnd": "",
+        "normHatch": "single"
+      },
+      "manual": "EB70-MC-10.346",
+      "edition": 2017,
+      "page": "3-34",
+      "code": "3.6.3.4.6",
+      "abbreviation": "QIA",
+      "shape": "rectangle"
+    },
+    {
+      "id": "qiv",
+      "label": "Quadrícula de interdição verde (QIV)",
+      "kind": "area",
+      "group": "Coor Fogos",
+      "style": {
+        "normStyle": "plain",
+        "normType": "QIV",
+        "color": "#111111",
+        "fill": "#111111",
+        "fillOpacity": 0.65,
+        "normFire": true,
+        "cartographicLabel": true,
+        "labelPlacement": "center",
+        "normCommand": "",
+        "normRestrictions": "",
+        "normCeiling": "",
+        "normSeparation": "",
+        "normGDHStart": "",
+        "normGDHEnd": "",
+        "normHatch": "single"
+      },
+      "manual": "EB70-MC-10.346",
+      "edition": 2017,
+      "page": "3-34",
+      "code": "3.6.3.4.6",
+      "abbreviation": "QIV",
+      "shape": "rectangle"
+    },
+    {
+      "id": "qip",
+      "label": "Quadrícula de interdição púrpura (QIP)",
+      "kind": "area",
+      "group": "Coor Fogos",
+      "style": {
+        "normStyle": "plain",
+        "normType": "QIP",
+        "color": "#111111",
+        "fill": "#111111",
+        "fillOpacity": 0.65,
+        "normFire": true,
+        "cartographicLabel": true,
+        "labelPlacement": "center",
+        "normCommand": "",
+        "normRestrictions": "",
+        "normCeiling": "",
+        "normSeparation": "",
+        "normGDHStart": "",
+        "normGDHEnd": "",
+        "normHatch": "single"
+      },
+      "manual": "EB70-MC-10.346",
+      "edition": 2017,
+      "page": "3-34",
+      "code": "3.6.3.4.6",
+      "abbreviation": "QIP",
+      "shape": "rectangle"
+    }
+  ]
+}

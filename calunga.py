@@ -70,6 +70,9 @@ def passive_svg(text):
 
 def normalize_calunga(item):
     if not isinstance(item,dict):raise ValueError('Calunga inválida.')
+    if item.get('norm_symbol') is not None:
+        from norm_symbols import validate_geometry
+        validate_geometry(item)
     if ('symbol_svg' in item or 'hostile_symbol_svg' in item) and (item.get('kind')!='point' or 'calunga' not in item):raise ValueError('Informe a composição do símbolo vetorial.')
     if item.get('kind')!='point' or 'calunga' not in item:return item
     identity=identify(item['calunga'])

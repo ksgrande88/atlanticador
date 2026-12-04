@@ -1,3 +1,5 @@
+import {textStyle} from './cartographic-text.mjs';
+import {commandPointStyle} from './command-symbols.mjs';
 import {applyConditionChange} from './unit-conditions.mjs';
 import {styleDefaults} from './scene.mjs';
 import {effectSymbolPreview} from './effect-symbol-preview.mjs';
@@ -18,10 +20,13 @@ export function appendEffectWorkspace(scene,effects,{party:workspaceParty='direx
   for(const[index,item]of(effect.additions||[]).entries()){
    if(item.kind==='layer'){scene.nodes.push({id:parent+'-empty-'+index,name:item.name,type:'group',parent,visible:true,kmzParty:workspaceParty});continue;}
    if(!item.coordinates?.length)continue;const id=parent+'-add-'+index,type=item.kind==='point'?'point':item.kind==='area'?'area':'line';let image=null;
-   if(type==='point'){const svg=effectSymbolPreview({...item,affiliation:item.source});image={type:'svg',data:new XMLSerializer().serializeToString(svg),ratio:(svg.viewBox.baseVal.width/svg.viewBox.baseVal.height)||128/140,monochrome:false};}
+   if(type==='point'&&!item.norm_symbol&&item.style?.textContent===undefined){const svg=effectSymbolPreview({...item,affiliation:item.source});image={type:'svg',data:new XMLSerializer().serializeToString(svg),ratio:(svg.viewBox.baseVal.width/svg.viewBox.baseVal.height)||128/140,monochrome:false};}
    const node=layer(id,item.name+' · '+label,type,{...(item.style||{}),symbol:type==='point'?'image':'circle',image,calunga:type==='point',sizeMode:'screen',screenSize:48,arrows:item.kind==='arrow'?(item.arrows||'end'):'none',dash:item.style?.dash?'7 5':''});
+   if(item.command_layer_id){const groupId=parent+'-norms-'+item.command_layer_id;if(!scene.nodes.some(n=>n.id===groupId))scene.nodes.push({id:groupId,name:(item.command_layer_name||item.layer).replace(/ - Menu Editar$/,'')+' - Menu Editar',parent,type:'group',visible:true,kmzParty:workspaceParty,effectPreview:true});node.parent=groupId;}
+   if(item.style?.textContent!==undefined){Object.assign(node.style,textStyle(item));node.style.calunga=false;}
+   if(item.norm_symbol)Object.assign(node.style,commandPointStyle(item.norm_symbol,item.style?.color,item.style?.normSize,item.style?.normRotation));
    const vertices=item.coordinates.map((coord,i)=>({id:id+'-v'+i,coord:[...coord]})),feature={id:id+'-feature',name:'['+label+'] '+item.name,layerId:node.id,description:'Prévia de efeito ainda não efetivado.',badges:{},twist:null};
-   if(type==='area')feature.rings=[vertices];else feature.vertices=vertices;
+   if(type==='area')feature.rings=[vertices,...(item.holes||[]).map((r,k)=>r.map((coord,i)=>({id:id+'-h'+k+'-'+i,coord:[...coord]})))];else feature.vertices=vertices;
    if(type==='point'&&item.visual)feature.badges[vertices[0].id]=[...item.visual];scene.features.push(feature);
   }
 

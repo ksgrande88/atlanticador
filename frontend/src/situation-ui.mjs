@@ -13,7 +13,7 @@ const condition=element=>element.condition==='destruido'?'Destruído':element.co
 const statusLabels={proposto:'Proposto',em_aprovacao:'Em aprovação',efetivado:'Efetivado',rejeitado:'Rejeitado'};
 const stageLabels={proposta:'Preparação da proposta',celula:'Revisão da célula',direx:'Aprovação final DIREx',efetivacao:'Aprovado · aguardando efetivação',encerrado:'Encerrado'};
 
-export function installSituationUI({session,refreshSources,focusElement,onActor=()=>{},map,onMapMode=()=>{},onWorkspace=()=>{},onPreview=()=>{}}) {
+export function installSituationUI({session,refreshSources,focusElement,onActor=()=>{},map,onMapMode=()=>{},onWorkspace=()=>{},onPreview=()=>{},getCommandLayers=()=>[]}) {
   const trigger=document.getElementById('edit-situation'),menu=el('div',null,'export-tools situation-menu'),dialog=el('dialog',null,'situation-dialog metal');
   menu.id='situation-menu';menu.hidden=true;menu.setAttribute('role','menu');menu.setAttribute('aria-label','Editar');dialog.id='situation-dialog';dialog.setAttribute('aria-label','Controle da situação do jogo');document.body.append(menu,dialog);
   let state=null,catalog=[],items=[],view='status',busy=false,currentEvent=null,detailIdentity=null;
@@ -191,7 +191,7 @@ export function installSituationUI({session,refreshSources,focusElement,onActor=
   trigger.onclick=()=>{const openMenu=menu.hidden;closeMenu();if(!openMenu)return;const box=trigger.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(innerWidth-240,box.left))+'px';menu.style.top=box.bottom+6+'px';menu.hidden=false;trigger.setAttribute('aria-expanded','true');menu.querySelector('button:not([hidden])').focus();};
   document.addEventListener('pointerdown',event=>{if(!event.target.closest('#situation-menu')&&!event.target.closest('#edit-situation'))closeMenu();});
   document.addEventListener('keydown',event=>{if(event.key==='Escape')closeMenu();});
-  const effects=installEffectsPanel({session,map,onMapMode,onWorkspace,onPreview,refreshSources,openUtility:show});
+  const effects=installEffectsPanel({session,map,onMapMode,onWorkspace,onPreview,refreshSources,openUtility:show,getCommandLayers});
   const originalRefresh=refresh;
-  refresh();return {refresh:async()=>{await originalRefresh();await effects.refresh();},openHistory};
+  refresh();return {refresh:async()=>{await originalRefresh();await effects.refresh();},openHistory,addCartography:effects.addCartography,openCalungas:effects.openCalungas};
 }

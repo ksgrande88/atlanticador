@@ -1,3 +1,4 @@
+from norm_symbols import validate_geometry as validate_cartographic_geometry
 """Cell-shared effects, two approvals and scheduled atomic effectiveness."""
 from copy import deepcopy
 from datetime import datetime, timezone, timedelta
@@ -202,13 +203,15 @@ class EffectWorkflow(PartyProposals):
             points=[coordinates(point) for point in points]
             minimum={'point':1,'line':2,'area':3,'arrow':2,'layer':0}[item['kind']]
             if len(points)<minimum or (item['kind']=='point' and len(points)!=1) or (minimum>1 and len({tuple(p) for p in points})<minimum): fail('Conclua o desenho da adição com posições distintas.')
+            try:validate_cartographic_geometry(item)
+            except ValueError as exc:fail(str(exc))
             style=item.get('style',{})
             if not isinstance(style,dict): fail('Estilo inválido.')
             for color in ('color','fill'):
                 if color in style and not re.fullmatch(r'#[0-9a-fA-F]{6}',str(style[color])): fail('Cor inválida.')
             for field,low,high in (('width',1,30),('fillOpacity',0,1)):
                 if field in style and (type(style[field]) not in (int,float) or not math.isfinite(style[field]) or not low<=style[field]<=high): fail('Espessura ou transparência inválida.')
-            for field in ('nature','echelon','designation','subordination','force','affiliation','layer'):
+            for field in ('nature','echelon','designation','subordination','force','affiliation','layer','command_layer_id','command_layer_name'):
                 if field in item and (not isinstance(item[field],str) or len(item[field])>120): fail('Campo da calunga inválido.')
             if item.get('visual'): coordinates(item['visual'])
             normalized.append({**item,'coordinates':points,'id':hashlib.sha256((effect['id']+'/'+str(index)).encode()).hexdigest()[:32]})
@@ -244,8 +247,10 @@ class EffectWorkflow(PartyProposals):
                 if addition.get('kind') not in ('point','line','area','arrow','layer') or addition.get('source') not in ('azul','vermelho','direx'): fail('Adição inválida.')
                 if not isinstance(addition.get('coordinates'),list) or len(addition['coordinates'])>2000: fail('Geometria inválida.')
                 for point in addition['coordinates']: coordinates(point)
+                try:validate_cartographic_geometry(addition)
+                except ValueError as exc:fail(str(exc))
                 if addition.get('visual'): coordinates(addition['visual'])
-            if not isinstance(effect.get('categories'),list) or any(x not in ('addition','movement','damage','condition') for x in effect['categories']): fail('Seleção de ferramentas inválida.')
+            if not isinstance(effect.get('categories'),list) or any(x not in ('addition','movement','damage','condition','command') for x in effect['categories']): fail('Seleção de ferramentas inválida.')
             for key,limit in (('description',2000),('public_description',1000)):
                 if not isinstance(effect.get(key),str) or len(effect[key])>limit: fail('Descrição inválida.')
             if not isinstance(effect['name'],str) or len(effect['name'])>120: fail('Nome inválido.')
@@ -265,7 +270,7 @@ class EffectWorkflow(PartyProposals):
             if item['kind']=='layer': continue
             points=item['coordinates'];anchor=points[0] if item['kind']=='point' else [(min(p[0] for p in points)+max(p[0] for p in points))/2,(min(p[1] for p in points)+max(p[1] for p in points))/2]
             state={'id':item['id'],'source':item['source'],'name':item['name'],'path':'Efeitos DIREx / '+effect['trigger_name']+' / '+effect['name'],'kind':'line' if item['kind']=='arrow' else item['kind'],
-                   'geometry':[points],'anchor':anchor,'revision':0,'damage':0,'condition':'operacional','addition':item,'effect_id':effect['id'],'direx_changed':True,'public_history':[clock()[:16].replace('T',' ')+'Z - Adicionado pela DIREx']}
+                   'geometry':[points,*item.get('holes',[])],'anchor':anchor,'revision':0,'damage':0,'condition':'operacional','addition':item,'effect_id':effect['id'],'direx_changed':True,'public_history':[clock()[:16].replace('T',' ')+'Z - Adicionado pela DIREx']}
             if state['id'] in states: fail('Identificador de adição já aplicado.',409)
             if item.get('confirmed') is True: state.update(confirmed=True,conditions=['confirmado'],condition='confirmado')
             states[state['id']]=state;db.execute('INSERT INTO elements VALUES(?,?)',(state['id'],encode(state)))

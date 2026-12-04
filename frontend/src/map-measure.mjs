@@ -123,7 +123,7 @@ export function installMapMeasure({map,trigger,canCreateArea,createArea,onMode,c
     if(ring.some(([lng,lat])=>Math.abs(lng)>180||Math.abs(lat)>85.051129)){
       summary.textContent='O círculo ultrapassa os limites de edição do mapa.';return;
     }
-    createArea(ring);stop();
+    createArea(ring,{center:[points[0].lng,points[0].lat],radius:radius()});stop();
   });
   const radius=()=>entered||(points[0]&&(points[1]||hover)?map.distance(points[0],points[1]||hover):0);
   function draw(kind,coords){
@@ -137,13 +137,22 @@ export function installMapMeasure({map,trigger,canCreateArea,createArea,onMode,c
     for(const [value,item] of choices)item.setAttribute('aria-pressed',String(value===mode));
     const coords=hover&&!done&&points.length?[...points,hover]:points;
     if(refreshHandles){
-      points.forEach((point,index)=>{
-        if(mode==='line'){
+      const editable=mode==='radius'&&done&&radius()>0?[points[0],circleRing(points[0],radius())[24]]:points;
+      editable.forEach((point,index)=>{
+        if(mode==='line'||(mode==='radius'&&done)){
           const marker=L.marker(point,{pane:'measurement',draggable:true,bubblingMouseEvents:false,
-            title:'Mover extremo '+(index+1),icon:L.divIcon({className:'measure-endpoint',iconSize:[14,14]})}).addTo(handles);
+            title:mode==='radius'?(index?'Ajustar raio':'Mover centro'):'Mover extremo '+(index+1),icon:L.divIcon({className:'measure-endpoint',iconSize:[14,14]})}).addTo(handles);
           marker.on('click',event=>L.DomEvent.stopPropagation(event.originalEvent));
-          marker.on('dragstart',()=>{moving=true;hover=null;container.classList.add('measure-dragging');});
-          marker.on('drag',()=>{points[index]=marker.getLatLng();render(false);});
+          marker.on('dragstart',()=>{if(mode==='radius')entered=radius();moving=true;hover=null;container.classList.add('measure-dragging');});
+          marker.on('drag',()=>{
+            if(mode==='radius'){
+              if(index)entered=Math.max(1,Math.min(5000000,map.distance(points[0],marker.getLatLng())));
+              else points[0]=marker.getLatLng();
+              points[1]=circleRing(points[0],entered)[24];radiusInput.value=String(Number((entered/1000).toFixed(6)));
+              if(!index)handles.eachLayer(handle=>{if(handle!==marker&&handle.setLatLng)handle.setLatLng(points[1]);});
+            }else points[index]=marker.getLatLng();
+            render(false);
+          });
           marker.on('dragend',()=>{moving=false;container.classList.remove('measure-dragging');render();});
         }else L.circleMarker(point,{...style,color:'#fff',weight:2,radius:5,fillColor:'#111',fillOpacity:1}).addTo(handles);
       });

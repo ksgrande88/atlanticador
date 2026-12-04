@@ -129,7 +129,7 @@ class StructuredMap:
 
     @staticmethod
     def _public_addition(item):
-        fields=('id','kind','source','name','coordinates','style','visual','layer','nature','echelon','designation','subordination','force','affiliation','symbol_svg','hostile_symbol_svg','sidc','arrows')
+        fields=('id','kind','source','name','coordinates','style','visual','layer','nature','echelon','designation','subordination','force','affiliation','symbol_svg','hostile_symbol_svg','sidc','arrows','holes','norm_symbol','command_layer_id','command_layer_name')
         return {k:item[k] for k in fields if k in item}
 
     def _map_sources(self, db, keys):

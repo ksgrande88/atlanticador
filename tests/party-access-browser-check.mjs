@@ -32,7 +32,7 @@ try{
     assert.equal((await page.request.get(url+'/api/kmz/'+foreign)).status(),403);
     assert.equal((await page.request.get(url+'/api/kmz/'+party+'/'+foreign)).status(),404);
    }
-   await page.locator('#export-points').click();await page.locator('#export-coordinate-tool').click();
+   if(await page.locator('#image-export-dialog').isHidden())await page.locator('#export-points').click();if(!await page.locator('.export-coordinates-section').evaluate(n=>n.open))await page.locator('.export-coordinates-section summary').click();await page.locator('#export-coordinate-tool').click();
    const download=page.waitForEvent('download');await page.locator('#download-points').click();
    const result=await download,stream=await result.createReadStream();const chunks=[];for await(const chunk of stream)chunks.push(chunk);const csv=Buffer.concat(chunks).toString('utf8');
    assert(csv.includes('EXCLUSIVO '+party));for(const foreign of ['azul','vermelho','direx'].filter(p=>p!==party))assert(!csv.includes('EXCLUSIVO '+foreign));

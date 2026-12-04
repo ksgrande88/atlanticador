@@ -1,3 +1,4 @@
+import {commandLayerSnapshot} from './cartographic-geometry.mjs';
 import {superiorPicker} from './superior-picker.mjs';
 import {calungaChoice} from './calunga-choice.mjs';
 import {recordPages} from './record-pages.mjs';
@@ -17,11 +18,11 @@ const select=choices=>{const n=el('select');for(const [value,label]of choices){c
 const field=(label,control)=>{const wrap=el('label',null,'effect-field');wrap.append(el('span',label),control);return wrap;};
 const localNow=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date()).replace(' ','T');
 const labels={aprovacao_partido:'Aprovação interna',enviada_direx:'Enviada para DIREx',aprovada_parcial:'Aprovada parcial',aprovada_total:'Aprovada total',implementada_parcial:'Implementada parcial',implementada_total:'Implementada total',rascunho:'Rascunho',devolvido:'Devolvido à célula',em_aprovacao:'Em aprovação',agendado:'Aguardando GDH',efetivado:'Em vigor',revertido:'Revertido',anulado:'Anulado',negado:'Negado',conflito:'Revisão necessária'};
-const categories=[['addition','Adição'],['movement','Movimentação'],['damage','Degradação'],['condition','Estado']];
+const categories=[['addition','Adição'],['movement','Movimentação'],['damage','Degradação'],['condition','Estado'],['command','Normas de comando']];
 const decimal=value=>Number(value).toFixed(1).replace('.',',');
 const condition=e=>e.condition==='destruido'?'Destruído':e.condition==='neutralizado'?'Neutralizado':e.condition==='bloqueado'?'Bloqueado/barrado':e.damage?`Degradado ${decimal(e.damage)}%`:'Operacional';
 function effectsForList(records,direction){return direction?records.filter(effect=>effect.proposal||(effect.approvals?.length||0)>0).sort((a,b)=>Math.min(a.approvals.length,2)-Math.min(b.approvals.length,2)):records;}
-export function installEffectsPanel({session,map,onMapMode,onWorkspace=()=>{},onPreview=()=>{},refreshSources,openUtility}){
+export function installEffectsPanel({session,map,onMapMode,onWorkspace=()=>{},onPreview=()=>{},refreshSources,openUtility,getCommandLayers=()=>[]}){
  const main=document.querySelector('main'),trigger=document.getElementById('edit-situation'),workspace=el('section',null,'effects-workspace');workspace.hidden=true;workspace.id='effects-workspace';workspace.setAttribute('aria-label','Efeitos da DIREx');main.append(workspace);
  const panel=el('aside',null,'effect-box effects-box metal');panel.id='effects-panel';panel.setAttribute('aria-label','Efeitos');const heading=el('div',null,'panel-heading');heading.append(el('h2','Efeitos'),button('×',close));
  const toolbar=el('div',null,'effect-list-toolbar'),add=button('+ Adicionar efeito',create),cancel=button('Cancelar',archive),renameButton=button('Renomear efeito',()=>run(async()=>{await flush();if(editable())renderList('rename');})),list=el('div',null,'effects-list');list.setAttribute('role','listbox');list.setAttribute('aria-label','Lista de efeitos');
@@ -68,8 +69,9 @@ export function installEffectsPanel({session,map,onMapMode,onWorkspace=()=>{},on
   document.dispatchEvent(new CustomEvent('atl-effect-edit',{detail:{ids:[...ids],movements,states,focus,reviewing,additionEffect:activeDraft&&draft?.additions?.length?draft.id:null}}));
  }
  async function close(){try{await changesQueue;await flush();await releaseEditor();}catch(e){error(e);return;}tools.stop();tools.clearPreviews();workspace.hidden=true;trigger.setAttribute('aria-expanded','false');emitEditing();}
- async function open(){document.dispatchEvent(new CustomEvent('atl-effects-open'));document.dispatchEvent(new CustomEvent('atl-layers',{detail:true}));effectsDock.setCollapsed(false);for(const box of toolBoxes.values())box.dock.setCollapsed(true);workspace.hidden=false;trigger.setAttribute('aria-expanded','true');await refresh();if(draft){await acquireEditor();renderList();renderDetail();}}
- function change(){dirty=true;clearTimeout(timer);timer=setTimeout(()=>run(save),650);}
+ async function open(){document.dispatchEvent(new CustomEvent('atl-effects-open'));document.dispatchEvent(new CustomEvent('atl-layers',{detail:true}));effectsDock.setCollapsed(false);for(const box of toolBoxes.values())box.dock.setCollapsed(true);workspace.hidden=false;trigger.setAttribute('aria-expanded','true');if(draft){renderList();renderDetail();}await refresh();if(draft){await acquireEditor();renderList();renderDetail();}}
+ function updateCommandButton(){const control=detail.querySelector('[data-command-picker]');if(!control)return;const count=new Set((draft?.additions||[]).map(x=>x.command_layer_id).filter(Boolean)).size;control.textContent='Normas de comando · '+count+' '+(count===1?'camada':'camadas');control.setAttribute('aria-pressed',String((draft?.categories||[]).includes('command')));}
+ function change(){updateCommandButton();dirty=true;clearTimeout(timer);timer=setTimeout(()=>run(save),650);}
  const payload=e=>Object.fromEntries(['name','trigger','event_gdh','effective_from','description','public_description','operations','additions','employed','categories','recipients'].map(k=>[k,e[k]]));
  async function flush(){if(dirty&&!editable())throw Error('Suas alterações não foram salvas porque a edição não está reservada para você. Use Retomar edição para consultar a versão salva.');while(saving)await new Promise(resolve=>setTimeout(resolve,30));if(dirty){await save();if(dirty)await flush();}}
  async function save(){if(!draft||!dirty||saving||!editable())return;if(rename){draft.name=rename.value;rename=null;}saving=true;
@@ -97,7 +99,7 @@ export function installEffectsPanel({session,map,onMapMode,onWorkspace=()=>{},on
   if(draft.origin_party){detail.dataset.origin=draft.origin_party;detail.append(el('p',`${draft.origin_command} · Partido ${draft.origin_party}`,'proposal-origin'));}else delete detail.dataset.origin;
   if(draft.proposal){detail.append(el('p','Células DIREx: '+((draft.recipients||[]).join(', ')||'Selecione os destinatários')));if(canEdit&&proposalEditable()||partyFinal()&&draft.status==='aprovacao_partido')detail.append(button('Selecionar células DIREx',()=>run(async()=>{const selected=await pickRecipients(draft.recipients||[]);if(selected===null)return;draft.recipients=selected;if(editable()&&proposalEditable()){dirty=true;await flush();}renderDetail(true);})));}
 
-  if(!final()){const types=el('div',null,'effect-type-options');for(const [key,label]of categories){const checkbox=input('checkbox');checkbox.checked=(draft.categories||[]).includes(key);checkbox.disabled=!canEdit;checkbox.onchange=()=>{draft.categories=categories.filter(([k])=>k===key?checkbox.checked:(draft.categories||[]).includes(k)).map(([k])=>k);change();renderTools(checkbox.checked?key:null);};checkbox.dataset.effectCategory=key;const wrap=field(label,checkbox);types.append(wrap);}detail.append(types);}
+  if(!final()){detail.append(el('div','Tropas','effect-category-heading'));const types=el('div',null,'effect-type-options');for(const [key,label]of categories.filter(([key])=>key!=='command')){const checkbox=input('checkbox');checkbox.checked=(draft.categories||[]).includes(key);checkbox.disabled=!canEdit;checkbox.onchange=()=>{draft.categories=categories.filter(([k])=>k===key?checkbox.checked:(draft.categories||[]).includes(k)).map(([k])=>k);change();renderTools(checkbox.checked?key:null);};checkbox.dataset.effectCategory=key;const wrap=field(label,checkbox);types.append(wrap);}detail.append(types);const command=button('Normas de comando',()=>{if(!(draft.categories||[]).includes('command')){draft.categories=[...(draft.categories||[]),'command'];change();}renderTools('command');},'control effect-command-button');command.disabled=!canEdit;command.dataset.commandPicker='true';command.title='Selecionar camadas preparadas em Editar';detail.append(command);updateCommandButton();}
   const models=select((status.triggers||[]).map(t=>[t.id,t.name]));models.value=draft.trigger;models.disabled=!canEdit;models.onchange=()=>{draft.trigger=models.value;draft.trigger_name=models.selectedOptions[0]?.textContent;change();};detail.append(field('Evento deflagrador',models));
   if(canEdit&&!party()){const expansion=el('details'),name=input();expansion.append(el('summary','Adicionar evento deflagrador'),field('Nome',name),button('Adicionar opção',()=>run(async()=>{const result=await request('triggers',{name:name.value});await save();draft.trigger=result.id;draft.trigger_name=name.value;await refresh();dirty=true;await save();renderDetail(true);})));detail.append(expansion);}
   for(const [key,label,type]of [['event_gdh','GDH do registro · Brasília','datetime-local'],['description','Descrição sumária','textarea'],['public_description','Resumo para o partido · opcional','textarea'],['effective_from','Tomar efeito a partir de (GDH) · opcional','datetime-local']]){
@@ -154,10 +156,25 @@ export function installEffectsPanel({session,map,onMapMode,onWorkspace=()=>{},on
    function hideTool(){if(!editable()){box.remove();toolBoxes.delete(key);return;}tools.stop();if(key==='addition')tools.clearPreviews();draft.categories=(draft.categories||[]).filter(k=>k!==key);const check=detail.querySelector('[data-effect-category="'+key+'"]');if(check)check.checked=false;change();renderTools();}
    box.dock=dockBox(box,{kind:key,title:label,onClose:hideTool});box.dock.setCollapsed(true);
    const cancel=button('Cancelar',()=>{if(key==='addition')additionEditing.delete(draft.id);toolCache.delete(cacheKey);toolSelections.delete(draft.id+'/'+key);toolMovements.delete(draft.id+'/'+key);hideTool();emitEditing();});cancel.title='Descartar o preenchimento ainda não incluído no efeito';const ok=button('OK',()=>box.dock.setCollapsed(true));ok.title='Recolher a ferramenta';footer.append(cancel,ok);
-   if(!editable()){footer.hidden=true;body.append(el('p','Alterações encaminhadas para decisão.'));const changes=key==='addition'?(draft.additions||[]):(draft.operations||[]).filter(o=>key==='movement'?o.action==='mover':key==='damage'?o.action==='degradar':['neutralizar','bloquear','destruir','recuperar','confirmar'].includes(o.action));for(const change of changes){const target=catalog.find(e=>e.id===change.element_id);body.append(el('p',(change.name||target?.name||'Feição')+(change.action?' · '+change.action:'')+(change.destination?' → '+change.destination[1]+', '+change.destination[0]:'')));}continue;}
-   if(key==='addition')additionTools(body).catch(error);else targetTools(body,key);
+   if(!editable()){footer.hidden=true;body.append(el('p','Alterações encaminhadas para decisão.'));const changes=key==='command'?(draft.additions||[]).filter(x=>x.command_layer_id):key==='addition'?(draft.additions||[]).filter(x=>!x.command_layer_id):(draft.operations||[]).filter(o=>key==='movement'?o.action==='mover':key==='damage'?o.action==='degradar':['neutralizar','bloquear','destruir','recuperar','confirmar'].includes(o.action));for(const change of changes){const target=catalog.find(e=>e.id===change.element_id);body.append(el('p',(change.name||target?.name||'Feição')+(change.action?' · '+change.action:'')+(change.destination?' → '+change.destination[1]+', '+change.destination[0]:'')));}continue;}
+   if(key==='command')commandTools(body);else if(key==='addition')additionTools(body).catch(error);else targetTools(body,key);
   }
   if(preferred){effectsDock.setCollapsed(false);document.dispatchEvent(new CustomEvent('atl-layers',{detail:false}));for(const [key,box]of toolBoxes)box.dock.setCollapsed(key!==preferred);}
+ }
+ let commandRefreshTimer;document.addEventListener('atl-private-layers-changed',()=>{clearTimeout(commandRefreshTimer);commandRefreshTimer=setTimeout(()=>{const box=toolBoxes.get('command');if(box&&!workspace.hidden&&editable()){const body=box.querySelector('.effect-tool-body');body.replaceChildren();commandTools(body);}},120);});
+ function commandTools(host){
+  host.append(el('p','Selecione as camadas privadas preparadas em Editar. O efeito recebe uma cópia para revisão; edições privadas posteriores não alteram esta proposta.'));
+  const available=new Map(getCommandLayers().map(layer=>[layer.id,layer]));
+  for(const item of draft.additions||[])if(item.command_layer_id&&!available.has(item.command_layer_id))available.set(item.command_layer_id,{id:item.command_layer_id,name:item.command_layer_name||item.layer,items:[],saved:true});
+  if(!available.size){host.append(el('p','Nenhuma camada privada com feições. Prepare suas camadas na aba Editar.'));return;}
+  for(const layer of available.values()){
+   const check=input('checkbox');check.checked=(draft.additions||[]).some(x=>x.command_layer_id===layer.id);
+   check.onchange=()=>run(async()=>{const include=check.checked;check.disabled=true;try{await mutateChanges(()=>{
+    if(include){const latest=getCommandLayers().find(x=>x.id===layer.id);const snapshot=latest?commandLayerSnapshot(latest):[];if(!snapshot.length)throw Error('Esta camada não está disponível para uma nova inclusão.');if(party()&&snapshot.some(x=>x.source!==actor().party))throw Error('Selecione camadas do seu partido.');if(draft.operations.length+draft.additions.length+snapshot.length>200)throw Error('O efeito aceita até 200 alterações.');draft.additions.push(...snapshot);}
+    else draft.additions=draft.additions.filter(x=>x.command_layer_id!==layer.id);
+   });}catch(e){check.checked=!include;throw e;}finally{check.disabled=false;}});
+   host.append(field(layer.name+(layer.saved?' · versão do efeito':' · '+layer.items.length+' feições'),check));
+  }
  }
  async function pickRecipients(previous){
   const dialog=el('dialog',null,'proposal-recipient-dialog metal'),choices=new Map();dialog.setAttribute('aria-label','Células destinatárias da DIREx');dialog.append(el('h3','Encaminhar às células DIREx'));
@@ -193,23 +210,23 @@ export function installEffectsPanel({session,map,onMapMode,onWorkspace=()=>{},on
   const position=el('p','Posição ainda não indicada.');let points=null;calunga.append(button('Posicionar no mapa',()=>tools.begin('point',{previewKey:draft.id+'/point',pointIcon:()=>generated?new XMLSerializer().serializeToString(effectSymbolPreview({...generated,affiliation:source.value})):null,onDone:value=>{points=value;position.textContent='GEO: '+value[0][1].toFixed(6)+', '+value[0][0].toFixed(6);}})),position,button('Adicionar calunga ao efeito',()=>run(async()=>{updatePreview();if(!generated)throw Error('Confira a composição da calunga.');if(!designation.value.trim())throw Error('Informe o número ou designação.');if(!superior.selected()||!/^[0-9]{1,6}$/.test(subordination.value))throw Error('Selecione a organização superior na lista de subordinação.');if(!points)throw Error('Indique a posição real e a posição gráfica no mapa.');draft.additions.push({kind:'point',...generated,source:source.value,...(party()&&source.value!==actor().party?{confirmed:true,conditions:['confirmado']}:{}),affiliation:source.value,coordinates:[points[0]],visual:points[1]});dirty=true;await save();additionEditing.add(draft.id);renderDetail(true);tools.clearPreview(draft.id+'/point');})));host.append(calunga);
   const shapeHost=el('section',null,'effect-shapes');for(const [kind,title]of [['line','Linha'],['area','Polígono'],['arrow','Seta']]){
    const menu=el('details'),shapeName=input('text',(kind==='area'?'Novo ':'Nova ')+title.toLowerCase()),color=input('color','#d1a94f'),width=input('number',3),fill=input('color','#d1a94f'),opacity=input('number',.2),dash=input('checkbox'),arrows=select([['end','Ponta no fim'],['start','Ponta no início'],['both','Pontas nas duas extremidades']]);width.min=1;width.max=30;opacity.min=0;opacity.max=1;opacity.step=.1;menu.append(el('summary',title),field('Nome',shapeName),field('Cor',color),field('Espessura',width));if(kind==='area')menu.append(field('Preenchimento',fill),field('Opacidade do preenchimento',opacity));else menu.append(field('Tracejada',dash));if(kind==='arrow')menu.append(field('Ponta da seta',arrows));
-   let geometry=null;const count=el('p','Nenhum desenho.');menu.append(button('Desenhar '+title.toLowerCase(),()=>tools.begin(kind,{previewKey:draft.id+'/'+kind,drawStyle:{color:color.value,width:Number(width.value),fill:fill.value,fillOpacity:Number(opacity.value)},onDone:value=>{geometry=value;count.textContent=value.length+' vértices';}})),count,button('Adicionar '+title.toLowerCase()+' ao efeito',()=>run(async()=>{if(!geometry)throw Error('Conclua o desenho no mapa.');draft.additions.push({kind,name:shapeName.value,source:source.value,coordinates:geometry,arrows:arrows.value,style:{color:color.value,width:Number(width.value),fill:fill.value,fillOpacity:Number(opacity.value),dash:dash.checked}});dirty=true;await save();additionEditing.add(draft.id);renderDetail(true);tools.clearPreview(draft.id+'/'+kind);})));shapeHost.append(menu);
+   let geometry=null;const count=el('p','Nenhum desenho.');menu.append(button('Desenhar '+title.toLowerCase(),()=>tools.begin(kind,{previewKey:draft.id+'/'+kind,drawStyle:{color:color.value,width:Number(width.value),fill:fill.value,fillOpacity:Number(opacity.value),dash:dash.checked},onDone:value=>{geometry=value;count.textContent=value.length+' vértices';}})),count,button('Adicionar '+title.toLowerCase()+' ao efeito',()=>run(async()=>{if(!geometry)throw Error('Conclua o desenho no mapa.');draft.additions.push({kind,name:shapeName.value,source:source.value,coordinates:geometry,arrows:arrows.value,style:{color:color.value,width:Number(width.value),fill:fill.value,fillOpacity:Number(opacity.value),dash:dash.checked}});dirty=true;await save();additionEditing.add(draft.id);renderDetail(true);tools.clearPreview(draft.id+'/'+kind);})));shapeHost.append(menu);
   }const layerName=input();shapeHost.append(field('Nova camada · nome',layerName),button('Adicionar camada ao efeito',()=>run(async()=>{if(!layerName.value.trim())throw Error('Informe o nome da camada.');draft.additions.push({kind:'layer',name:layerName.value,source:source.value,coordinates:[]});dirty=true;await save();additionEditing.add(draft.id);renderDetail(true);})));host.append(shapeHost);
   function showGeometry(value){
    tools.stop();calunga.hidden=value;shapeHost.hidden=!value;
    calungaMode.setAttribute('aria-pressed',String(!value));geometryMode.setAttribute('aria-pressed',String(value));
   }
   const calungaMode=button('Calunga',()=>showGeometry(false)),geometryMode=button('Geometria',()=>showGeometry(true));
-  modes.append(calungaMode,geometryMode);
+  modes.append(calungaMode,geometryMode);modes.hidden=true;shapeHost.remove();
   calungaMode.setAttribute('aria-pressed','true');geometryMode.setAttribute('aria-pressed','false');shapeHost.hidden=true;
  }
  function mutateChanges(mutation){
   const identity=current;
   const task=changesQueue.then(async()=>{
    if(current!==identity||!editable())throw Error('Abra novamente o efeito antes de alterar.');
-   await flush();const previousOperations=structuredClone(draft.operations),previousAdditions=structuredClone(draft.additions);
+   await flush();const previousOperations=structuredClone(draft.operations),previousAdditions=structuredClone(draft.additions),previousCategories=structuredClone(draft.categories);
    try{mutation();dirty=true;await flush();renderDetail(true);emitEditing();return true;}
-   catch(e){if(current===identity){draft.operations=previousOperations;draft.additions=previousAdditions;dirty=false;renderDetail(true);}throw e;}
+   catch(e){if(current===identity){draft.operations=previousOperations;draft.additions=previousAdditions;draft.categories=previousCategories;dirty=false;renderDetail(true);}throw e;}
   });changesQueue=task.catch(()=>{});return task;
  }
  function selectionGroup(id){const target=catalog.find(e=>e.id===id);if(!target)return [id];const base=name=>String(name).replace(/\s*\(contorno\)(?=\s*(?:·|$))/ig,'').trim().toLocaleLowerCase();const matches=catalog.filter(e=>e.source===target.source&&e.path===target.path&&base(e.name)===base(target.name)&&Math.abs(e.anchor[0]-target.anchor[0])<1e-6&&Math.abs(e.anchor[1]-target.anchor[1])<1e-6);return matches.map(e=>e.id);}
@@ -236,5 +253,12 @@ export function installEffectsPanel({session,map,onMapMode,onWorkspace=()=>{},on
  trigger.onclick=()=>run(()=>workspace.hidden?open():close());trigger.setAttribute('aria-haspopup','false');trigger.setAttribute('aria-expanded','false');
  setInterval(renewEditor,15000);
  window.addEventListener('pagehide',()=>{if(editLease)fetch('/api/control/effects/'+editLease.id+'/edit'+(viewParty?'?view_party='+viewParty:''),{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrf},body:JSON.stringify({action:'release',edit_token:editToken}),keepalive:true}).catch(()=>{});});
- setInterval(()=>{if(!workspace.hidden)refresh();},5000);return {refresh,open,close};
+ async function addCartography(items){
+  if(!editable())throw Error('Abra um efeito em rascunho com permissão de edição antes de incluir os desenhos.');
+  if(items.some(item=>!['line','area','arrow'].includes(item.kind)||!['direx','azul','vermelho'].includes(item.source)||party()&&item.source!==actor().party))throw Error('Inclua somente desenhos do seu partido.');
+  if((draft.additions?.length||0)+(draft.operations?.length||0)+items.length>200)throw Error('O efeito aceita até 200 alterações.');
+  return mutateChanges(()=>{draft.additions.push(...structuredClone(items));if(!draft.categories.includes('addition'))draft.categories.push('addition');});
+ }
+ async function openCalungas(){await open();if(!editable()){if(!cellAuthor())throw Error('A inclusão de calungas requer um operador autorizado a criar efeitos.');await create();}if(!editable())throw Error('Não foi possível reservar o rascunho para adicionar calungas.');if(!draft.categories.includes('addition'))await mutateChanges(()=>draft.categories.push('addition'));renderTools('addition');}
+ setInterval(()=>{if(!workspace.hidden)refresh();},5000);return {refresh,open,close,addCartography,openCalungas};
 }

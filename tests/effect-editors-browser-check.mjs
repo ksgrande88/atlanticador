@@ -34,7 +34,7 @@ try{
  await a.locator('#edit-situation').click();await a.locator('#effects-panel').waitFor({state:'hidden'});
  await b.getByRole('button',{name:'Retomar edição',exact:true}).click();await b.waitForFunction(()=>{const n=document.querySelector('.effect-detail textarea');return n&&!n.disabled;});assert(await description(b).isEnabled());
  await description(b).fill('Continuação autorizada');await b.waitForResponse(r=>r.url().endsWith('/revise')&&r.request().method()==='POST'&&r.ok());
- record=(await(await api(b,'effects')).json()).effects.find(e=>e.id===record.id);assert.equal(record.description,'Continuação autorizada');pass('fechar salva o trabalho e libera a edição para o outro operador');
+ record=await(await api(b,'effects/'+record.id)).json();assert.equal(record.description,'Continuação autorizada');pass('fechar salva o trabalho e libera a edição para o outro operador');
  await a.locator('#edit-situation').click();await a.getByText(/Em edição por Maj CASTRO/).waitFor();assert(await description(a).isDisabled());
  await a.getByRole('button',{name:'+ Adicionar efeito',exact:true}).click();await a.getByRole('textbox',{name:'Nome do novo efeito'}).press('Enter');await a.waitForFunction(()=>{const n=document.querySelector('.effect-detail textarea');return n&&!n.disabled;});assert(await description(a).isEnabled());pass('efeitos diferentes continuam editáveis ao mesmo tempo');
  await b.close();

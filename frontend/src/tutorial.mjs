@@ -1,65 +1,119 @@
-// Visual viewer based on the native lightbox in ksgrande88/MonitorFPV.
 const slides = [
   [
-    "Interface e camadas",
-    "O menu superior reúne as principais funções em boxes. Até três ficam abertas lado a lado, conforme o espaço. Ao abrir mais uma, a mais antiga recolhe ao ícone; clique nele para reabrir. Camadas permanece fixa à esquerda. Nela, organize as informações do mapa e ajuste Tamanho e Transparência."
+    "Conheça o menu",
+    "Importar: prepara instituições, cenário, unidades e operadores, conforme sua permissão.\n\nExportar: salva imagens e camadas do mapa.\n\nEditar: cria e ajusta desenhos em camadas privadas.\n\nMedir: consulta distâncias, raios e áreas.\n\nEfeitos: propõe alterações e acompanha sua aprovação e aplicação.\n\nConfronto: reúne pareceres, simulação e decisão sobre um confronto.\n\nTutorial: consulta este guia. Sobre: apresenta a versão e as referências.\n\nAs boxes abrem lado a lado; quando falta espaço, as anteriores recolhem ao ícone. Camadas permanece à esquerda.",
+    "menu-superior.png"
   ],
   [
-    "Menu superior e Exportar",
-    "Selecione Exportar para abrir sua box. Escolha PNG para uma imagem, GeoTIFF para uma imagem com posição geográfica ou KMZ para camadas e feições. Em imagens, ajuste a largura e use a tela inteira ou desenhe a porção desejada. Depois, clique em Baixar arquivo. A lista de coordenadas também está disponível na box."
+    "Importar: instituições, cenário e unidades",
+    "Ch DIREx, SCh DIREx e administradores autorizados da DIREx podem preparar o cenário. Crie as instituições e adicione estados ou países com as cores desejadas. As áreas podem ser combinadas ou ajustadas pelos vértices.\n\nPara incluir tropas em lote, baixe o CSV modelo e preencha partido, unidade, subordinação e localização. Confira a prévia antes de adicionar ao mapa. Gravar na base inicial exige Ch DIREx, cenário independente e base ainda aberta.",
+    "importar-inicio.svg"
   ],
   [
-    "Efeitos e aprovação",
-    "Um efeito reúne alterações propostas à situação do exercício. O fluxo de aprovação é Ch Seç → Cmt. A aplicação à situação oficial ocorre somente após as duas confirmações."
+    "Importar: operadores",
+    "A importação de operadores aparece somente para Ch DIREx, abaixo de Criar unidades.\n\nBaixe o CSV modelo, substitua os exemplos fictícios e confira o arquivo antes de gravar. As credenciais iniciais podem ser baixadas ou impressas em folhas separadas por partido, para entrega individual. As permissões de cada operador seguem o papel e o vínculo cadastrados.",
+    "importar-operadores.jpg"
   ],
   [
-    "Tipos de alteração",
-    "Marque as caixas Adição, Movimentação, Degradação e Estado conforme a alteração desejada. Cada caixa abre o respectivo painel de edição."
+    "Exportar: mapa ou camadas",
+    "Exporte a tela inteira ou delimite uma porção do mapa. Escolha todas as camadas visíveis ou apenas as camadas desejadas.\n\nJPG e PNG geram imagens; GeoTIFF preserva a referência geográfica; KMZ leva as feições para outros visualizadores. PNG sem mapa-base e sem grade mantém o fundo transparente. A lista de coordenadas fica na mesma box.",
+    "2.jpg"
   ],
   [
-    "Inclusão de símbolos militares",
-    "Em Adição, escolha o símbolo militar e preencha os dados da tropa. Prepare o símbolo para posicioná-lo no mapa."
+    "Editar: criar e ajustar camadas",
+    "Operadores com permissão de edição podem criar desenhos privados. Dê um nome à camada; ela aparece em Camadas com o sufixo “- Menu Editar”. Nova camada inicia outro conjunto sem apagar o anterior.\n\nOs grupos Manobra, Linhas, Pontos, Eixos, Coor Fogos e Mobilidade reúnem os modelos disponíveis. Escolha um desenho no catálogo e posicione-o no mapa. Texto e calungas também podem integrar a camada.\n\nNa seleção, arraste o interior para mover, as bordas para alongar e os cantos para escalar. Alt + clique alcança a feição abaixo; Ctrl e Shift combinam seleções. Editar geometria ajusta vértices ou centro e raio de círculos. F2 renomeia o item selecionado.\n\nA camada é privada do operador neste navegador; desenhar não altera a situação oficial.",
+    "editar-inicio.png"
   ],
   [
-    "Posicionamento e inclusão",
-    "Defina a posição do símbolo no mapa ou pelas coordenadas, confira os dados e confirme sua inclusão no efeito."
+    "Medir: distâncias, raio e áreas",
+    "Todos os usuários com acesso ao mapa podem medir. O resultado aparece na minibox no alto do mapa.\n\nLinha reta mede entre dois extremos ajustáveis; Caminho soma trechos. Raio mede do centro à borda. Área retangular e Área de polígono medem superfícies. Termine caminhos e polígonos com dois cliques ou botão direito. A DIREx pode transformar uma medição de raio em camada circular.",
+    "medir-inicio.jpg"
   ],
   [
-    "Movimentação de tropas",
-    "Em Movimentação, selecione as tropas, indique o destino no mapa ou informe as coordenadas e adicione a movimentação ao efeito."
+    "Efeitos: propor mudanças",
+    "Efeitos coordena alterações da situação do exercício; Editar prepara desenhos privados.\n\nOperadores autorizados elaboram propostas dentro do seu partido e vínculo. A DIREx revisa e decide sua aplicação. Um efeito pode reunir alterações de tropas e camadas de normas de comando. Rascunhos e propostas em aprovação ainda não são a situação oficial.",
+    "3.jpg"
   ],
   [
-    "Degradação, recuperação e estado",
-    "Em Degradação, ajuste a degradação ou recuperação das tropas. Qualquer recuperação efetiva acrescenta Rcp. Em Estado, as marcações se acumulam: Blq impede movimentar; Ntz impede o emprego hostil. Uma anotação Rcp não apaga os demais estados."
+    "Efeitos: tipos de alteração",
+    "Adição inclui tropas; Movimentação altera posições; Degradação ajusta capacidade; Estado registra condições. Normas de comando permite selecionar camadas preparadas em Editar.\n\nCombine as alterações necessárias no mesmo efeito e confira o conjunto antes de enviar.",
+    "4.jpg"
   ],
   [
-    "Enviar para aprovação",
-    "Confira as alterações e selecione Enviar para aprovação. O efeito seguirá para as confirmações do Ch Seç e do Cmt antes da aplicação à situação oficial."
+    "Efeitos: inclusão de tropas",
+    "Em Adição, monte o símbolo e informe os dados da tropa e sua subordinação. Essa inclusão pertence ao efeito e seguirá seu processo de aprovação.\n\nPara apenas preparar um desenho privado, use Calungas em Editar.",
+    "5.jpg"
+  ],
+  [
+    "Efeitos: posicionamento da tropa",
+    "Defina a posição no mapa ou pelas coordenadas e confira a identificação antes de incluir a tropa no efeito. A posição do símbolo pode ser deslocada para facilitar a leitura, mantendo a referência da tropa.",
+    "6.jpg"
+  ],
+  [
+    "Efeitos: movimentação",
+    "Selecione as tropas e indique seus destinos no mapa ou por coordenadas. Confira as movimentações propostas antes de enviar o efeito para aprovação.",
+    "7.jpg"
+  ],
+  [
+    "Efeitos: degradação, recuperação e estado",
+    "Degradação ajusta a capacidade da tropa; uma recuperação efetiva acrescenta Rcp. Os estados se acumulam: Blq impede movimentação e Ntz impede emprego hostil. Rcp não apaga automaticamente as demais condições.",
+    "8.jpg"
+  ],
+  [
+    "Efeitos: enviar para aprovação",
+    "Confira descrição, alterações, partido de destino e momento previsto de aplicação. Envie a proposta para aprovação.\n\nNa DIREx, o fluxo normal passa pela chefia responsável e pela aprovação final de SCh DIREx ou Ch DIREx. Propostas iniciadas por um partido passam também pela revisão interna antes de chegar à DIREx.",
+    "9.jpg"
+  ],
+  [
+    "Efeitos: fluxo de aprovação",
+    "O partido prepara e revisa a proposta antes de encaminhá-la à DIREx. A DIREx revisa e aprova, devolve ou nega.\n\nA aprovação não deve ser confundida com um rascunho salvo: a alteração só integra a situação oficial quando é efetivada, respeitando o momento de aplicação definido.",
+    "fluxo-aprovacao.svg"
+  ],
+  [
+    "Efeitos: como ler a situação da tropa",
+    "A porcentagem mostra a capacidade remanescente. D identifica alteração realizada pela DIREx. Estados podem aparecer juntos, como Cfm / Ntz. Cfm torna a tropa visível também ao partido inimigo. Rcp registra recuperação sem apagar automaticamente os estados anteriores.",
+    "10.svg"
+  ],
+  [
+    "Editar → Efeitos: publicar normas de comando",
+    "Os desenhos preparados em Editar permanecem privados até serem incluídos em um efeito.\n\nEm Efeitos, escolha Normas de comando e selecione as camadas. Confira o partido de destino e envie para aprovação. O efeito guarda uma cópia: alterações posteriores na camada privada não mudam essa proposta.\n\nSomente após as aprovações e a efetivação as normas passam a integrar a situação oficial e aparecem para o partido escolhido. O sufixo “- Menu Editar” identifica o trabalho privado; a cópia oficial publicada recebe o nome da camada.",
+    [
+      "editar-inicio.png",
+      "fluxo-aprovacao.svg"
+    ]
+  ],
+  [
+    "Confronto: registro e conferência",
+    "Crie o registro, descreva o confronto e selecione os itens analisados. Confira escalão e natureza de cada linha antes de confirmar. As avaliações e pareceres ficam no próprio fluxo de Confronto.",
+    "confronto-11-12.svg"
+  ],
+  [
+    "Confronto: pareceres",
+    "Cada responsável registra o parecer da sua área na DIREx. Consulte as referências e justifique avaliações subjetivas. Se não houver responsável disponível, o operador autorizado de Movimento e Manobra pode usar Bypassar Célula com justificativa.",
+    "confronto-13-14.svg"
+  ],
+  [
+    "Confronto: Fogos e simulação",
+    "Confira as linhas e respostas de Fogos antes de usar Simular Confronto. Na interface atual, o botão fica em destaque abaixo de Salvar rascunho; a imagem mostra sua disposição anterior.",
+    "confronto-15-16.svg"
+  ],
+  [
+    "Confronto: tela de simulação",
+    "Compare as colunas DAMEPLAN, CombaTer, SBE adaptado e ATLANTICADOR e consulte a Memória de cálculo.\n\nSalvar simulação atual mantém o rascunho e a janela aberta. Aceitar simulação salva o resultado e abre as opções de reposicionamento. Voltar para confronto descarta mudanças posteriores ao último salvamento. Desfazer simulação retorna ao registro anterior preservando os pareceres.",
+    "confronto-17.jpg"
+  ],
+  [
+    "Confronto: decisão final",
+    "Após aceitar a simulação, o reposicionamento e as observações são opcionais. Envie para aprovação quando houver alteração efetiva.\n\nConfronto tem sua própria dupla aprovação, independente da fila de Efeitos. Clonar cria outro rascunho com a situação vigente.",
+    "confronto-18.jpg"
   ]
-,
-  ["Como ler a situação de uma tropa", "A porcentagem indica a capacidade remanescente após a degradação. D identifica uma alteração realizada pela DIREx. Os estados podem aparecer juntos: Cfm / Ntz significa uma tropa confirmada e neutralizada. Uma tropa confirmada (Cfm) fica visível também para o partido inimigo, mesmo após outras alterações de estado. As siglas se acumulam com / entre elas; qualquer recuperação efetiva acrescenta Rcp sem apagar as anteriores."]
 ];
-// Explicit assets keep existing images stable when new steps are inserted.
-slides.forEach((slide,index)=>slide.push(index===9?'10.svg':`${index+1}.jpg`));
-slides.splice(9,0,["Fluxo de revisão e aprovação", "O partido prepara a proposta e realiza sua revisão interna. Após a aprovação, o registro segue para revisão e decisão da DIREx. O fluxograma apresenta os responsáveis e os caminhos de aprovação ou descarte antes da aplicação à situação oficial.", "fluxo-aprovacao.svg"]);
-slides.push(
- ["Confronto: registro e conferência", "No menu Confronto, crie o registro, preencha sua descrição e selecione os itens que serão analisados. Abra Conferir escalão e natureza, revise os campos de cada linha e marque Conferido antes de confirmar com OK.", "confronto-11-12.svg"],
- ["Pareceres das células", "O painel reúne as respostas de cada célula da DIREx. Abra Responder para preencher e revisar os campos. Quando não houver responsável disponível, o operador autorizado de Movimento e Manobra pode usar Bypassar Célula e registrar a justificativa. Consulte as referências e documente as avaliações subjetivas.", "confronto-13-14.svg"],
- ["Parecer de Fogos e acesso à simulação", "A janela de Fogos permite incluir, revisar e remover linhas do formulário. Confira as respostas registradas e as marcações de conferência. Depois, use Simular Confronto. As imagens mostram a disposição anterior do botão; na interface atual ele aparece em destaque abaixo de Salvar rascunho.", "confronto-15-16.svg"],
- ["Tela de simulação", "A tela reúne as colunas DAMEPLAN, CombaTer, SBE adaptado e ATLANTICADOR, além dos campos de resultado e da Memória de cálculo. Salvar simulação atual guarda o rascunho, mantém a janela aberta e confirma o salvamento no canto direito. Ao reabrir, a mesma rodada e os ajustes salvos são recuperados. Aceitar simulação salva, aceita e abre as opções de reposicionamento. Voltar para confronto descarta mudanças posteriores ao último salvamento. Desfazer simulação, no painel principal, retorna ao registro anterior e preserva os pareceres.", "confronto-17.jpg"],
- ["Conferência final e aprovação", "Depois de aceitar a simulação, reposicionar é opcional e não exige checks individuais. Observações são opcionais. Envie para aprovação quando houver alteração efetiva. O confronto tem sua própria dupla aprovação, independente da fila de Efeitos. Clonar cria um rascunho separado com a situação vigente.", "confronto-18.jpg"]
-);
-slides.unshift(
- ["Importar: instituições, cenário e unidades", "Quem pode: Ch DIREx, SCh DIREx e administrador autorizado da DIREx. Crie as instituições pelo nome. Em Criar cenário, busque um estado ou país, escolha cor e transparência e adicione. Selecione áreas para unir, subtrair ou fazer a intersecção; Editar ajusta vértices e Criar desenha uma área. Em Criar unidades, baixe o CSV modelo, preencha partido, unidade e localização e confira o lote antes de adicionar ao mapa. Gravar tropas na base inicial exige Ch DIREx, em cenário independente e antes do fechamento.", "importar-inicio.svg"],
- ["Importar operadores: acesso de Ch DIREx", "Somente Ch DIREx pode importar usuários. A seção fica em Importar, abaixo de Criar unidades, e não aparece para as demais funções. Baixe o modelo CSV, substitua ou apague os exemplos fictícios e preencha os operadores reais. Escolha o arquivo, clique em Conferir arquivo e corrija os erros indicados. Depois, use Gravar usuários. Baixe as senhas iniciais ou imprima as folhas separadas por partido e entregue cada acesso ao respectivo operador. Cada pessoa define sua senha no primeiro acesso.", "importar-operadores.jpg"],
- ["Medir: distâncias, raio e áreas", "Todos os usuários com acesso ao mapa podem medir. Linha reta mede entre dois pontos; arraste os extremos para ajustar. Caminho soma os trechos marcados. Termine caminhos e polígonos com dois cliques ou botão direito. Raio mede do centro à borda. Área retangular e Área de polígono medem superfícies. O resultado aparece na minibox no alto do mapa; Desfazer ponto corrige e Fechar encerra. Criar uma camada circular a partir do raio está disponível à DIREx.", "medir-inicio.jpg"]
-);
 const trigger = document.getElementById('open-tutorial');
 const dialog = document.createElement('dialog');
 dialog.id = 'tutorial-dialog';
 dialog.setAttribute('aria-labelledby', 'tutorial-title');
 dialog.classList.add('metal');
-dialog.innerHTML = `<header class="tutorial-toolbar"><h2 id="tutorial-title">Tutorial ATLANTICADOR</h2><button type="button" id="tutorial-zoom" aria-label="Ampliar imagem" aria-pressed="false">+</button><button type="button" id="tutorial-close" aria-label="Fechar tutorial"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 18 18M18 6 6 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button></header><div class="tutorial-layout"><div class="tutorial-media" tabindex="0" aria-label="Imagem do tutorial; clique para ampliar"><img id="tutorial-image" alt=""></div><aside class="tutorial-copy"><div aria-live="polite" aria-atomic="true"><span id="tutorial-count"></span><h3 id="tutorial-heading"></h3><p id="tutorial-caption"></p></div><div class="tutorial-navigation"><label class="tutorial-step-label" for="tutorial-step">Etapa<select id="tutorial-step" aria-label="Ir para uma etapa do tutorial"></select></label><progress id="tutorial-progress" max="10" value="1" aria-label="Progresso do tutorial"></progress><div class="tutorial-arrows"><button type="button" id="tutorial-prev" aria-label="Imagem anterior">‹</button><span>Anterior · Próxima</span><button type="button" id="tutorial-next" aria-label="Próxima imagem">›</button></div><p class="tutorial-hint">← → ou deslize para navegar<br>+ amplia a imagem · Esc fecha</p></div></aside></div>`;
+dialog.innerHTML = `<header class="tutorial-toolbar"><h2 id="tutorial-title">Tutorial ATLANTICADOR</h2><button type="button" id="tutorial-zoom" aria-label="Ampliar imagem" aria-pressed="false">+</button><button type="button" id="tutorial-close" aria-label="Fechar tutorial"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 18 18M18 6 6 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button></header><div class="tutorial-layout"><div class="tutorial-media" tabindex="0" aria-label="Imagem do tutorial; clique para ampliar"><img id="tutorial-image" alt=""></div><aside class="tutorial-copy"><div class="tutorial-text" tabindex="0" aria-label="Texto da etapa" aria-live="polite" aria-atomic="true"><span id="tutorial-count"></span><h3 id="tutorial-heading"></h3><p id="tutorial-caption"></p></div><div class="tutorial-navigation"><label class="tutorial-step-label" for="tutorial-step">Etapa<select id="tutorial-step" aria-label="Ir para uma etapa do tutorial"></select></label><progress id="tutorial-progress" max="10" value="1" aria-label="Progresso do tutorial"></progress><div class="tutorial-arrows"><button type="button" id="tutorial-prev" aria-label="Imagem anterior">‹</button><span>Anterior · Próxima</span><button type="button" id="tutorial-next" aria-label="Próxima imagem">›</button></div><p class="tutorial-hint">← → ou deslize para navegar<br>+ amplia a imagem · Esc fecha</p></div></aside></div>`;
 
 document.body.append(dialog);
 const find = id => dialog.querySelector('#tutorial-' + id);
@@ -91,11 +145,16 @@ function zoom(value) {
 function show(index) {
  current = Math.max(0, Math.min(slides.length - 1, index));
  const [title, caption, asset] = slides[current];
- find('image').src = new URL('../assets/tutorial/' + asset, import.meta.url).href;
+ const assets=Array.isArray(asset)?asset:[asset];
+ media.querySelectorAll('.tutorial-secondary-image').forEach(n=>n.remove());
+ media.classList.toggle('is-menu',asset==='menu-superior.png');media.classList.toggle('is-paired',assets.length>1);
+ find('image').src = new URL('../assets/tutorial/' + assets[0], import.meta.url).href;
+ for(const file of assets.slice(1)){const img=document.createElement('img');img.className='tutorial-secondary-image';img.alt='Fluxo de aprovação';img.src=new URL('../assets/tutorial/'+file,import.meta.url).href;media.append(img);}
  find('image').alt = title;
  find('count').textContent = (current + 1) + ' / ' + slides.length;
  find('heading').textContent = title;
  find('caption').textContent = caption;
+ dialog.querySelector('.tutorial-text').scrollTop=0;
  step.value = String(current);
  find('progress').value = current + 1;
  find('prev').disabled = current === 0;

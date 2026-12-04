@@ -1,3 +1,5 @@
+> Versão 2.9 · edição cartográfica, camadas privadas, normas de comando, texto, medições e exportação por camadas. [Notas da versão](docs/VERSAO-2.9.md) · [Guia de edição](docs/EDICAO-CARTOGRAFICA.md). A preparação para distribuição pertence à versão 3.
+
 > Versão 2.6 · medições no mapa, áreas circulares editáveis e impressão de credenciais por partido.
 
 > Versão 2.1 · criação de cenários independentes, edição de áreas e importação de usuários e unidades por CSV. [Guia de instalação e uso](LEIA-ME.md).

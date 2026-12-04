@@ -258,7 +258,7 @@ main:has(#grid-toggle.is-geographic) .map-controls{right:64px}
 .scenario-vertex-editing .scenario-vertex-handle{cursor:grab;background:#ffd18a;border:2px solid #20364e;border-radius:50%;box-shadow:0 0 0 1px #fff}
 .scenario-vertex-dragging,.scenario-vertex-dragging .scenario-vertex-handle,.scenario-vertex-editing.leaflet-dragging,.leaflet-dragging .scenario-vertex-editing{cursor:grabbing}
 .scenario-edge-add{display:grid;place-items:center;border-radius:50%;background:#20364e;color:#ffd18a;border:1px solid currentColor;font-size:17px;line-height:1;cursor:cell}
-[data-layer="scenario-area-preview"]{animation:scenario-area-pulse .85s ease-in-out infinite alternate;pointer-events:none}
+[data-layer="scenario-area-preview"]{animation:none;pointer-events:none}
 [data-layer="scenario-area-preview"] path{pointer-events:none}
 @keyframes scenario-area-pulse{to{opacity:.25}}
 @media(prefers-reduced-motion:reduce){[data-layer="scenario-area-preview"]{animation:none}}
@@ -360,7 +360,7 @@ dialog.situation-dialog.metal::before{inset:0;padding:4px}dialog.situation-dialo
 }
 
 @keyframes effect-edit-pulse{0%,100%{opacity:1}50%{opacity:0}}
-.effect-edit-blink{animation:effect-edit-pulse 1s ease-in-out infinite;animation-delay:var(--edit-pulse-delay,0ms)}
+.effect-edit-blink{animation:none;opacity:1}
 
 .effect-selecting,.effect-selecting.leaflet-grab{cursor:crosshair!important}.effect-selecting [data-official-id][data-fid]{cursor:pointer!important}.effect-selection-rectangle{position:absolute;z-index:600;border:2px dashed #ffd18a;background:#ffd18a25;pointer-events:none}
 
@@ -438,3 +438,221 @@ main:has(#layers-panel:not(.is-open)) .measure-panel{left:64px}
 .managed-dock{transition:none!important;pointer-events:auto;z-index:1000}
 .managed-dock.image-export-panel{z-index:1200}
 .managed-dock.measure-panel{z-index:1201}
+.circle-edit-hint>div{flex-wrap:wrap;align-items:center}
+.circle-edit-hint label{display:flex;align-items:center;gap:5px;font-size:13px}
+.circle-edit-hint input[type=number]{width:100px}
+.circle-edit-hint input[type=range]{width:100px}
+.circle-center-handle{background:#fff!important;border:3px solid #111!important;border-radius:50%;box-shadow:0 0 0 2px #fff}
+.circle-radius-handle{background:#111!important;border:3px solid #fff!important;border-radius:50%;box-shadow:0 0 0 2px #111}
+.cartographic-editor .panel-body{overflow:auto;padding:10px;min-height:0;display:grid;gap:9px}
+.cartographic-body label{display:grid;gap:4px;font-size:14px;min-width:0}
+.cartographic-body input,.cartographic-body select{width:100%;min-width:0;box-sizing:border-box}
+.cartographic-body input:not([type=range]):not([type=checkbox]),.cartographic-body select{padding:7px;border:1px solid #a7b1c17d;border-radius:6px;background:#14263bdc;color:#fff;font:inherit}
+.cartographic-body select option{background:#182b4c}
+.cartographic-body input[type=checkbox]{width:auto;justify-self:start}
+.cartographic-body input[type=color]{height:34px}
+.cartographic-body select[multiple]{min-height:130px}
+.cartographic-actions{display:flex;flex-wrap:wrap;gap:6px}
+.cartographic-body p{font-size:13px;line-height:1.45;margin:4px 0}
+.cartographic-context{position:fixed;z-index:5000;min-width:200px;max-width:calc(100vw - 8px);padding:5px;border-radius:9px;background:rgba(28,44,65,.97)}
+.cartographic-context:not([hidden]){display:grid;gap:3px}
+.cartographic-context button{text-align:left;padding:8px}
+.cartographic-vertex{border:0;background:transparent;box-shadow:none;border-radius:50%;cursor:move}
+.cartographic-midpoint{font-size:20px;line-height:18px;text-align:center;background:#fff;color:#10283d;border:1px solid #10283d;border-radius:50%;opacity:0;cursor:copy}
+.cartographic-midpoint:hover,.cartographic-midpoint:focus{opacity:1}
+.cartographic-moving{cursor:move}
+.cartographic-vertex-editing .vector-scene [data-fid]{pointer-events:none}
+@media(max-width:800px){.modes{overflow-x:auto;justify-content:flex-start;max-width:100%}.modes button{flex-shrink:0}}
+
+.effect-type-options{grid-template-columns:repeat(auto-fit,minmax(58px,1fr))}
+
+.image-export-fields #image-export-base-label{display:flex;align-items:center;gap:8px;margin:0;padding:6px 0}
+#image-export-base{width:15px;height:15px;flex:0 0 15px;margin:0;accent-color:#ffd18a}
+.export-coordinates-section{border-top:1px solid #a7b1c166;margin-top:16px;padding-top:12px}
+.export-coordinates-section summary{cursor:pointer;font-size:13px;color:#ffe0aa}
+.export-coordinates-section p{font-size:12px}
+
+.cartographic-marquee{position:absolute;z-index:900;pointer-events:none;border:2px dashed #000;outline:2px dashed #fff;background:#ffffff18}
+.cartographic-selecting,.cartographic-cutting{cursor:crosshair}
+.cartographic-control{background:#fff;border:2px solid #a329b0;border-radius:2px;box-shadow:0 0 0 1px #fff}
+
+.command-symbol-preview img{width:48px;height:48px}
+.cartographic-body details{padding:8px;border:1px solid #a7b1c166;border-radius:7px}
+.cartographic-body details label{margin:8px 0}
+
+.cartographic-toolbar{position:absolute;top:9px;left:50%;transform:translateX(-50%);z-index:1400;display:flex;align-items:center;gap:4px;padding:5px 7px;max-width:calc(100% - 20px);box-sizing:border-box;border:1px solid #a7b1c1;border-radius:10px;background:linear-gradient(120deg,#182b4cf7,#333e52f7);box-shadow:0 3px 12px #0007;overflow-x:auto;scrollbar-width:thin}
+.cartographic-toolbar[hidden],.cartographic-tool-menu[hidden]{display:none!important}
+.cartographic-toolbar .control,.cartographic-tool-menu .control{display:inline-flex;align-items:center;justify-content:center;flex:0 0 34px;width:34px;height:34px;min-width:34px;min-height:34px;padding:5px;border-radius:7px;color:#ffe0aa}
+.cartographic-toolbar svg,.cartographic-tool-menu svg{width:23px;height:23px;display:block}
+.cartographic-toolbar [aria-pressed=true],.cartographic-tool-menu [aria-pressed=true],.cartographic-toolbar .has-active-tool{background:#49627e;outline:1px solid #ffd18a}
+.cartographic-toolbar .edit-tool-group::after{content:'';position:absolute;margin-top:23px;margin-left:24px;border:3px solid transparent;border-top-color:#ffe0aa}
+.cartographic-tool-menu{position:fixed;z-index:5000;display:grid;grid-template-columns:repeat(4,34px);gap:7px;padding:9px;border:1px solid #a7b1c1;border-radius:10px;background:#1c2d45f5;box-shadow:0 3px 14px #0008}
+.cartographic-tool-menu[aria-label=Recortar]{grid-template-columns:repeat(2,34px)}
+.cartographic-actions:empty{display:none}
+.editing-toolbar-open .measure-assistant{top:64px}
+@media(max-width:600px){.cartographic-toolbar{gap:3px;padding:4px;max-width:calc(100% - 12px)}.cartographic-toolbar .control{flex-basis:32px;min-width:32px;width:32px;height:32px}}
+
+.cartographic-toolbar .edit-tool-group{position:relative}.cartographic-toolbar .edit-tool-group::after{right:1px;bottom:0;margin:0}
+
+.cartographic-toolbar{width:max-content;flex-wrap:wrap;overflow:visible;scrollbar-width:none;justify-content:center;row-gap:5px}
+.cartographic-toolbar::-webkit-scrollbar,.cartographic-tool-menu::-webkit-scrollbar{display:none}
+.cartographic-tool-menu{overflow:visible}
+.cartographic-toolbar .control,.cartographic-tool-menu .control{box-shadow:none;background:#16283ddd;border:1px solid #9aa9bb90;border-radius:6px}
+.cartographic-toolbar .control:hover,.cartographic-tool-menu .control:hover{background:#385371;border-color:#ffe0aa}
+.cartographic-toolbar [aria-pressed=true],.cartographic-tool-menu [aria-pressed=true],.cartographic-toolbar .has-active-tool{background:#49627e;border-color:#ffd18a;outline:1px solid #ffd18a}
+.cartographic-toolbar svg,.cartographic-tool-menu svg{width:24px;height:24px}
+.cartographic-tool-menu.has-properties{grid-template-columns:repeat(4,34px);width:204px;box-sizing:border-box}
+.edit-tool-property{grid-column:1/-1;display:grid;gap:6px;margin:2px 0 8px;font:13px system-ui;color:#fff;min-width:0}
+.edit-tool-property input{box-sizing:border-box;min-width:0;width:100%;padding:7px;background:#14263b;color:#fff;border:1px solid #899bb3;border-radius:6px;font:inherit}
+.edit-tool-property input[type=color]{height:40px;padding:4px}
+
+.editing-toolbar-open .measure-assistant{top:calc(var(--editing-tools-height,44px) + 20px)}
+
+:root{--dock-panel-fill:linear-gradient(160deg,rgba(24,43,76,.88) 0%,rgba(99,106,118,.74) 52%,rgba(171,23,40,.82) 100%)}
+main .managed-dock.metal,.cartographic-toolbar.metal,.cartographic-tool-menu.metal{border:2px solid transparent!important;border-radius:14px;background:var(--dock-panel-fill)!important;backdrop-filter:blur(8px);box-shadow:0 5px 18px #0005,inset 0 1px #fff3}
+main .managed-dock.metal::before,.cartographic-toolbar.metal::before,.cartographic-tool-menu.metal::before{inset:0;padding:2px;border-radius:inherit;background:linear-gradient(135deg,#fdfefe,#a7b1c1 10%,#4d596d 18%,#e5eaf3 27%,#fff 35%,#8995a9 44%,#dfe5ef 52%,#fdfefe 59%,#68768d 70%,#c7d0df 82%,#fff 91%,#8490a6)}
+.cartographic-toolbar{position:absolute;left:10px;top:10px;transform:none;flex-direction:column;flex-wrap:nowrap;justify-content:flex-start;align-items:center;gap:4px;padding:5px 3px;width:44px;max-width:44px;box-sizing:border-box;overflow:visible}
+.cartographic-toolbar.metal{border-radius:14px 0 0 14px;border-right-width:0!important}
+.editing-toolbar-open #cartographic-editor{border-top-left-radius:0;border-bottom-left-radius:0}
+.cartographic-toolbar .control{flex:0 1 34px;width:34px;min-width:34px;min-height:16px;height:34px;padding:5px;box-sizing:border-box}
+.cartographic-toolbar svg{max-height:100%;width:23px;flex-shrink:1}
+.cartographic-toolbar .edit-tool-group::after{border:3px solid transparent;border-left-color:#ffe0aa;right:-2px;bottom:1px;margin:0}
+.cartographic-tool-menu.metal{border-radius:0 12px 12px 0}
+.editing-toolbar-open .measure-assistant{top:10px}
+@media(max-width:600px){.cartographic-toolbar{max-width:44px;width:44px;gap:3px;padding:4px 3px}.cartographic-toolbar .control{flex-basis:32px;height:32px;width:34px;min-width:34px}}
+
+/* Compact inscription controls, with less frequent adjustments kept folded. */
+.cartographic-switches,.cartographic-inscription-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 8px}
+.cartographic-inscription-grid[hidden]{display:none}
+.cartographic-inscription-grid>label{min-width:0;margin:0}
+.cartographic-inscription-grid input,.cartographic-inscription-grid select{width:100%;min-width:0;box-sizing:border-box}
+.cartographic-inscription-grid>button,.cartographic-inscription-advanced{grid-column:1/-1}
+.cartographic-body .cartographic-switch{display:flex;align-items:center;gap:6px;margin:0;font-size:12px}
+.cartographic-body .cartographic-switch input{width:auto;margin:0;flex:0 0 auto;order:-1}
+
+/* Keep the metallic frame opaque and leave room around tool buttons. */
+main .managed-dock.metal,.cartographic-toolbar.metal,.cartographic-tool-menu.metal{border-width:4px!important;border-color:#a7b1c1!important;background-clip:padding-box!important;isolation:isolate}
+main .managed-dock.metal::before,.cartographic-toolbar.metal::before,.cartographic-tool-menu.metal::before{inset:-4px;padding:4px;z-index:2}
+.cartographic-toolbar,.cartographic-toolbar.metal{width:52px;max-width:52px;padding:6px 5px;border-right-width:4px!important}
+.cartographic-toolbar .control{width:32px;min-width:32px;flex-shrink:1}
+.cartographic-toolbar .edit-tool-group::after{right:1px}
+
+/* The tool rail touches the editor's right frame; both retain rounded corners. */
+.editing-toolbar-open #cartographic-editor,.cartographic-toolbar.metal{border-radius:14px}
+.cartographic-tool-menu.metal{border-radius:14px}
+
+/* Keep the compact editing form readable without squeezing button captions. */
+#cartographic-editor .cartographic-body{gap:6px;padding:7px 8px;box-sizing:border-box}
+#cartographic-editor .cartographic-body>button.control{display:flex;align-items:center;justify-content:center;flex:0 0 30px;height:30px;min-height:30px;padding:4px 8px;line-height:20px;box-sizing:border-box}
+#cartographic-editor .cartographic-body label{font-size:12px;gap:3px}
+#cartographic-editor .cartographic-body input:not([type=range]):not([type=checkbox]),#cartographic-editor .cartographic-body select:not([multiple]){padding:5px 7px;font-size:13px;min-height:30px}
+#cartographic-editor .cartographic-body p{font-size:11px;line-height:1.35;margin:2px 0}
+#cartographic-editor .cartographic-body p:empty,#cartographic-editor .command-symbol-preview:empty{display:none}
+#cartographic-editor .cartographic-body>select[multiple]{min-height:85px;height:100px;flex:1 0 85px;font-size:13px}
+#cartographic-editor .cartographic-body>input[type=range]{margin:0}
+
+/* Larger direct tools and vertical flyouts, aligned with their trigger. */
+.cartographic-toolbar,.cartographic-toolbar.metal{width:62px;max-width:62px;padding:6px;gap:3px}
+.cartographic-toolbar .control,.cartographic-tool-menu .control{width:40px;min-width:40px;height:40px;flex-basis:40px;padding:5px}
+.cartographic-toolbar svg,.cartographic-tool-menu svg{width:29px;height:29px}
+.cartographic-toolbar .edit-tool-group::after{border:5px solid transparent;border-right-color:#ffe0aa;border-bottom-color:#ffe0aa;right:2px;bottom:2px}
+.cartographic-tool-menu,.cartographic-tool-menu[aria-label=Recortar]{grid-template-columns:40px;gap:4px;padding:6px}
+.cartographic-tool-menu.has-properties{grid-template-columns:minmax(0,1fr);width:204px}
+.cartographic-toolbar .control{min-height:22px}
+
+.cartographic-tool-menu .edit-tool-property-inline{display:grid;grid-template-columns:36px minmax(0,1fr);align-items:center;gap:8px;margin:3px 0}
+.cartographic-tool-menu .edit-tool-property-inline .edit-property-icon{width:32px;height:32px;color:#ffe0aa}
+.cartographic-tool-menu .edit-tool-property-inline>span.visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.cartographic-tool-menu .edit-tool-property-inline input{grid-column:2}
+
+.cartographic-tool-menu .edit-tool-property-inline{grid-template-columns:36px 35px;justify-content:start}.cartographic-tool-menu .edit-tool-property-inline input{width:35px;padding:5px 3px;appearance:textfield}.cartographic-tool-menu .edit-tool-property-inline input::-webkit-inner-spin-button,.cartographic-tool-menu .edit-tool-property-inline input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+
+.cartographic-label-moving .vector-scene [data-fid]{pointer-events:none}
+.cartographic-label-handle{cursor:move;background:#fff;border:3px solid #101c2c;box-shadow:0 0 0 2px #fff;color:#101c2c}
+.cartographic-label-handle::after{content:"✥";display:block;text-align:center;font:18px/16px Arial}
+
+.cartographic-toolbar .edit-snap-toggle[data-enabled=false]{outline:none;box-shadow:none;background:#16283ddd;border:1px solid #9aa9bb90;color:#ffe0aa}
+.cartographic-toolbar .edit-snap-toggle[data-enabled=true]{background:#49627e;border:1px solid #ffd18a;outline:1px solid #ffd18a;color:#ffe0aa}
+
+.cartographic-layer-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px}
+.cartographic-layer-row>.control{height:30px;min-height:30px;box-sizing:border-box;font-size:12px;padding:4px 8px;white-space:nowrap;line-height:20px;display:flex;align-items:center;justify-content:center}
+.cartographic-layer-row input:disabled{opacity:1;color:#ffe0aa}
+
+.norm-categories{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.norm-categories .control{font-size:11px;min-height:29px;line-height:16px;padding:4px}
+.norm-carousel{position:absolute;z-index:1399;width:196px;box-sizing:border-box;display:flex;flex-direction:column;padding:6px;gap:4px;border:4px solid #a7b1c1;border-radius:14px;background:var(--dock-panel-fill)!important;background-clip:padding-box!important;overflow:hidden}
+.norm-carousel[hidden]{display:none}
+.norm-carousel::before{inset:-4px;padding:4px}
+.norm-carousel-heading{display:flex;align-items:center;justify-content:space-between;font-size:13px}
+.norm-carousel-heading .control{min-height:25px;height:25px;font-size:20px;line-height:20px;padding:0 5px}
+.norm-carousel-arrow{height:27px;min-height:27px;flex:0 0 27px;padding:1px}
+.norm-carousel-items{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+.norm-card{display:flex;align-items:center;gap:5px;width:100%;height:70px;flex:0 0 70px;padding:5px;border:1px solid #a7b1c155;border-radius:7px;background:#14263baa;color:#fff;text-align:left;font:11px/1.25 system-ui;box-sizing:border-box}
+.norm-card svg,.norm-card img{width:76px;height:48px;flex:0 0 76px;background:#f1f2e7;border-radius:4px}
+.norm-card[aria-pressed=true]{border:2px solid #ffd18a;background:#435670}
+.norm-card:hover{border-color:#ffe0aa}
+
+/* A compact continuous carousel fills the available height, with explicit blocks. */
+.norm-carousel{width:137px;padding:5px 3px;gap:3px}
+.norm-carousel-heading{font-size:11px;min-height:25px}
+.norm-card{height:58px;flex-basis:58px;gap:4px;padding:3px 2px;font-size:10px;line-height:1.15;border-radius:5px}
+.norm-card svg,.norm-card img{width:44px;height:34px;flex-basis:44px;border-radius:3px}
+.norm-card-caption{display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere}
+.norm-block-tag{font-size:8px;line-height:1.1;color:#ffe0aa;font-weight:600}
+
+/* Larger previews within the same narrow carousel. */
+.norm-card{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:3px;padding:4px;height:98px;flex-basis:98px;text-align:left}
+.norm-card svg,.norm-card img{width:100%;height:48px;max-height:48px;flex:0 0 48px;box-sizing:border-box;object-fit:contain}
+.norm-card-caption{gap:2px;font-size:10px;line-height:1.15}
+.norm-block-tag{font-size:8px}
+
+.cartographic-layer-row{grid-template-columns:minmax(0,1fr) auto 28px;gap:4px}
+.cartographic-layer-row .cartographic-delete-layer{width:28px;min-width:28px;padding:3px}
+.cartographic-delete-layer svg{width:19px;height:19px}
+.norm-card{padding:2px 3px;gap:1px;justify-content:flex-start}
+.norm-card-caption{gap:1px;line-height:1.08}
+.norm-carousel{gap:2px;padding-top:3px;padding-bottom:3px}
+@media(max-height:800px){.norm-card svg,.norm-card img{height:40px;max-height:40px;flex-basis:40px}.norm-card-caption{font-size:9px}.norm-carousel-arrow{height:23px;min-height:23px;flex-basis:23px}}
+
+.norm-categories .control:not(.norm-typography-trigger),.norm-card{background:linear-gradient(155deg,color-mix(in srgb,var(--norm-tone) 85%,#a0a7b0 15%),color-mix(in srgb,var(--norm-tone) 78%,#101a29 22%))}
+.norm-categories .control[aria-pressed=true],.norm-card[aria-pressed=true]{border-color:#ffd18a;box-shadow:inset 0 0 0 1px #ffd18a66}
+.norm-categories .norm-typography-trigger{position:relative;background:linear-gradient(155deg,#595267,#343748);color:#f0f2f8;padding-right:13px}
+.norm-categories .norm-typography-trigger::after{content:'';position:absolute;bottom:4px;right:4px;border:4px solid transparent;border-bottom-color:#ffe0aa;border-right-color:#ffe0aa}
+.cartographic-tool-menu[aria-label=Tipografia]{grid-template-columns:minmax(0,1fr)}
+.cartographic-tool-menu[aria-label=Tipografia] .edit-icon-tool{justify-self:start}
+
+.cartographic-tool-menu .edit-tool-property select{box-sizing:border-box;width:100%;min-width:0;padding:7px;background:#14263b;color:#fff;border:1px solid #899bb3;border-radius:6px;font:inherit}
+
+.cartographic-tool-menu[aria-label=Transformar].has-properties{width:110px;padding:6px;gap:5px}
+.cartographic-tool-menu[aria-label=Transformar] .edit-tool-property-inline{grid-template-columns:32px 35px;gap:5px;margin:0}
+.cartographic-rotation{position:absolute;inset:0;z-index:790;pointer-events:none}
+.cartographic-rotation-frame{position:absolute;box-sizing:border-box;border:2px dashed #000;outline:2px dashed #fff;border-radius:3px;pointer-events:none}
+.cartographic-rotation-handle{position:absolute;transform:translate(-50%,-50%);width:25px;height:25px;border:2px solid #fff;border-radius:50%;background:#14263b;color:#ffe0aa;box-shadow:0 0 0 1px #000;pointer-events:auto;cursor:grab;font:bold 21px/20px Arial;padding:0;touch-action:none}
+.cartographic-rotation-handle:active{cursor:grabbing}
+.cartographic-rotation-handle.is-pivot{background:#fff;color:#15263d;border-color:#15263d;border-radius:4px;font-size:23px}
+.cartographic-rotation-indicator{position:absolute;transform:translateX(-50%);width:22px;height:22px;background:#16283ddd;border:1px solid #ffe0aa;border-radius:5px;color:#ffe0aa;text-align:center;font:bold 20px/20px Arial}
+main:has(.cartographic-rotating) .effect-selection-outline{display:none}
+
+#layers-panel .party-tabs button{flex:1 0 auto;white-space:nowrap}
+
+.effect-draw-hint{pointer-events:none}.effect-draw-hint button,.effect-draw-hint input,.effect-draw-hint select{pointer-events:auto}
+
+.cartographic-rotation-frame{inset:0;width:100%;height:100%;border:0;outline:0;overflow:visible}
+.cartographic-rotation-handle:not(.is-pivot){width:30px;height:30px;border:0;border-radius:0;background:transparent;box-shadow:none}
+.cartographic-rotation-handle:not(.is-pivot) svg{display:block;width:30px;height:30px;overflow:visible}
+
+.private-calunga-editor .panel-body{overflow:auto;opacity:1;transform:none}.private-calunga-preview{text-align:center}.private-calunga-preview>svg{width:100%;max-height:160px}.private-calunga-editor output{font-size:14px;font-weight:600;color:#ffe0aa}
+
+.cartographic-rotation-handle.is-pivot{width:28px;height:28px;padding:0;border:0;border-radius:50%;background:transparent;box-shadow:none;outline:none}.cartographic-rotation-handle.is-pivot svg{width:28px;height:28px;display:block}.cartographic-rotation-handle.is-pivot:focus-visible{outline:2px solid #ffd18a}
+
+.cartographic-vertex-faces{position:absolute;inset:0;width:100%;height:100%;z-index:650;pointer-events:none;overflow:hidden}
+
+#cartographic-text textarea{width:100%;resize:vertical;min-height:90px}.text-format-bar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.text-format-bar label{min-width:0}.text-format-bar input,.text-format-bar select{width:100%;min-width:0}
+
+.cartographic-select-transform{position:absolute;inset:0;z-index:650;pointer-events:none}.cartographic-select-transform>svg{position:absolute;width:100%;height:100%;overflow:visible;pointer-events:none}.select-transform-handle{position:absolute;transform:translate(-50%,-50%);padding:0;margin:0;pointer-events:auto;min-width:0;min-height:0}.select-transform-handle.is-corner{width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid #111;box-shadow:0 0 0 2px #fff}.select-transform-handle.is-edge{width:12px;height:12px;border:0;background:transparent;box-shadow:none;border-radius:0}.cartographic-transform-selecting .effect-selection-outline{visibility:hidden}.cartographic-transform-selecting [data-fid]{cursor:inherit!important}
+
+#cartographic-text .panel-body{gap:9px;padding:9px;font-size:14px}#cartographic-text .text-format-bar{grid-template-columns:46px minmax(0,1fr) 62px;gap:8px}#cartographic-text .text-format-bar>label:nth-child(1){grid-column:1/3}#cartographic-text .text-format-bar>label:nth-child(2){grid-column:3}#cartographic-text .text-format-bar>label:nth-child(3){grid-column:1}#cartographic-text .text-format-bar>label:nth-child(4){grid-column:2/4}#cartographic-text input,#cartographic-text select,#cartographic-text textarea{box-sizing:border-box;font-size:14px}#cartographic-text input[type=color]{padding:3px;height:34px}#cartographic-text textarea{min-height:96px}#cartographic-text .cartographic-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#cartographic-text .panel-body button{font-size:14px;padding:6px;min-height:34px;white-space:normal}
+
+#cartographic-text .text-format-bar{grid-template-columns:40px minmax(0,1fr) 52px;gap:6px}#cartographic-text .panel-body{padding:8px;gap:8px}#cartographic-text .panel-heading{gap:4px}#cartographic-text .panel-heading h2{font-size:17px}#cartographic-text .panel-body button{font-size:13px}
+
+#cartographic-text .text-extra-format{display:grid;grid-template-columns:36px minmax(0,1fr);gap:8px;align-items:end}#cartographic-text .text-bold-button{font-weight:750;font-size:17px;min-height:35px}#cartographic-text .text-bold-button[aria-pressed=true]{color:#ffd18a;border-color:#ffd18a;background:#4b586b}#cartographic-text .text-extra-format input{width:100%;min-width:0}

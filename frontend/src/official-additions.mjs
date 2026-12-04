@@ -1,3 +1,5 @@
+import {textStyle} from './cartographic-text.mjs';
+import {commandPointStyle} from './command-symbols.mjs';
 import {styleDefaults} from './scene.mjs';
 import {sanitizeSVG} from './assets.mjs';
 import {effectSymbolPreview} from './effect-symbol-preview.mjs';
@@ -17,13 +19,15 @@ function additionTemplate(item){
   if(!Array.isArray(points)||!points.length||!points.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=180&&Math.abs(p[1])<=90))throw Error('Geometria oficial inválida.');
   const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
   const style={...styleDefaults(),...(item.style||{}),custom:true,symbol:'circle',arrows:item.kind==='arrow'?(item.arrows||'end'):'none',dash:item.style?.dash?'7 5':''};
-  if(type==='point'){
+  if(type==='point'&&item.norm_symbol)Object.assign(style,commandPointStyle(item.norm_symbol,style.color,style.normSize,style.normRotation));
+  if(type==='point'&&item.style?.textContent!==undefined)Object.assign(style,textStyle(item));
+  if(type==='point'&&!item.norm_symbol&&item.style?.textContent===undefined){
     const svg=effectSymbolPreview({...item,affiliation:item.source==='direx'?item.affiliation:'azul'});
     style.image=sanitizeSVG(new XMLSerializer().serializeToString(svg));
     if(item.hostile_symbol_svg)style.image.hostile=sanitizeSVG(item.hostile_symbol_svg);
     style.symbol='image';style.calunga=true;style.sizeMode='screen';style.screenSize=44.8;
   }
-  return {id:item.id,name:item.name,anchor:[(Math.min(...xs)+Math.max(...xs))/2,(Math.min(...ys)+Math.max(...ys))/2],visual:item.visual,parts:[{kind:type,geometry:type==='point'?[points]:[points],style}]};
+  return {id:item.id,name:item.name,anchor:[(Math.min(...xs)+Math.max(...xs))/2,(Math.min(...ys)+Math.max(...ys))/2],visual:item.visual,parts:[{kind:type,geometry:type==='area'?[points,...item.holes||[]]:type==='point'?[points]:[points],style}]};
 }
 export function appendTemplate(scene,template,state,{parent,prefix,source,confirmed=false}){
   if(!template.parts?.length)throw Error('Feição oficial sem geometria.');

@@ -1,6 +1,8 @@
 """Full self-contained browser regression; no operational server or accounts."""
 import os,subprocess,sys,json
 from pathlib import Path
+os.environ.setdefault('PYTHONUTF8','1')
+os.environ.setdefault('PYTHONIOENCODING','utf-8')
 root=Path(__file__).resolve().parents[1]
 files=sorted((root/'tests').glob('*browser-check.mjs'))
 # Explicit snapshot test requires private input; never infer or download that input.

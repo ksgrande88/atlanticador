@@ -1,4 +1,5 @@
 import {GEOGRAPHY_PRESETS, readGeographyPreset} from './geography-workspace.mjs';
+import {circleDefinition} from './scenario-circle-editor.mjs';
 
 let catalog;
 function areas() {
@@ -81,7 +82,13 @@ export function createAreaPicker({preview,add,remove,current,draw,edit}) {
   combinations[1].title='Subtrai as demais áreas selecionadas da primeira na lista.';
   const editButton=control(tools,'Editar',()=>{
     const id=chosen()[0],entry=current().get(id);
-    edit(entry.area,entry.style,area=>{add(area,entry.style);refresh(id);status.textContent='Vértices atualizados.';});
+    edit(entry.area,entry.style,(area,appearance)=>{add(area,appearance||entry.style);refresh(id);status.textContent='Área atualizada.';});
+  });
+  const convertButton=control(tools,'Converter em polígono',()=>{
+    const id=chosen()[0],entry=current().get(id),area=structuredClone(entry.area);
+    delete area.circle;
+    if(area.name.startsWith('Área circular'))area.name=area.name.replace('Área circular','Polígono');
+    add(area,entry.style);refresh(id);status.textContent='Convertido em polígono. Use Editar para ajustar os vértices.';
   });
   control(tools,'Criar',()=>{
     draw(style(),coords=>{
@@ -93,6 +100,7 @@ export function createAreaPicker({preview,add,remove,current,draw,edit}) {
   function updateButtons(){
     removeButton.disabled=!selectedForRemoval().length;
     editButton.disabled=chosen().length!==1;
+    convertButton.hidden=chosen().length!==1||!circleDefinition(current().get(chosen()[0]).area);
     for(const item of combinations)item.disabled=chosen().length<2;
   }
   function refresh(id){
