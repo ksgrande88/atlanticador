@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {gameCalendar} from '../frontend/src/game-calendar.mjs';
 
 test('jornadas e referências X seguem o slide 20 das Regras', () => {
-  for (const [date,day] of [['2026-10-29','X−2'],['2026-10-30','X−1'],['2026-11-03','X+1'],['2026-11-04','X+2'],['2026-11-05','X+3']]) {
+  for (const [date,day] of [['2026-10-29','D−2'],['2026-10-30','D−1'],['2026-11-03','D+1'],['2026-11-04','D+2'],['2026-11-05','D+3']]) {
     assert.equal(gameCalendar(new Date(date+'T12:00:00-03:00')).day, day);
   }
 });
@@ -20,7 +20,7 @@ test('relógio 3× entre 08h e 16h, com limites e minutos', () => {
   }
 });
 test('dia e hora independem do fuso do computador do visitante', () => {
-  assert.equal(gameCalendar(new Date('2026-10-30T02:59:00Z')).day, 'X−2');
-  assert.equal(gameCalendar(new Date('2026-10-30T03:00:00Z')).day, 'X−1');
+  assert.equal(gameCalendar(new Date('2026-10-30T02:59:00Z')).day, 'D−2');
+  assert.equal(gameCalendar(new Date('2026-10-30T03:00:00Z')).day, 'D−1');
   assert.equal(gameCalendar(new Date('2026-10-30T12:00:00Z')).time, '03:00');
 });

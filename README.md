@@ -1,4 +1,8 @@
-> Versão 2.9 · edição cartográfica, camadas privadas, normas de comando, texto, medições e exportação por camadas. [Notas da versão](docs/VERSAO-2.9.md) · [Guia de edição](docs/EDICAO-CARTOGRAFICA.md). A preparação para distribuição pertence à versão 3.
+> Para instalar ou operar a distribuição 3.0, leia o [guia completo](README-DISTRIBUICAO.md): estrutura de pastas, dados privados, mapas, cadastro de operadores, perfis, aprovações e ferramentas. No ZIP, esse guia é o próprio README.md.
+
+> Versão 3.0 · abertura com novo exercício e legado AZUVER por sessão. [Instalação da distribuição](README-DISTRIBUICAO.md) · [Orientações para IA](INSTRUCOES-PARA-IA.md) · [Separação dos ambientes](docs/VERSAO-3.0.md). Distribuição com exercício independente e legado temporário.
+
+> Versão 2.9 · edição cartográfica, camadas privadas, normas de comando, texto, medições e exportação por camadas. [Notas da versão](docs/VERSAO-2.9.md) · [Guia de edição](docs/EDICAO-CARTOGRAFICA.md).
 
 > Versão 2.6 · medições no mapa, áreas circulares editáveis e impressão de credenciais por partido.
 

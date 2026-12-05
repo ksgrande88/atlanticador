@@ -1,4 +1,5 @@
 import './button-feedback.mjs';
+import {bindWorkspace} from './workspace-fetch.mjs';
 import {installCartographicEditor} from './cartographic-editor.mjs';
 import {appendCartographicDrafts,cartographicLayers} from './cartographic-geometry.mjs';
 import {showError} from './feedback.mjs';
@@ -29,6 +30,7 @@ import {installScenarioSetup} from './scenario-setup.mjs';
 import {installScenarioUsers} from './scenario-users.mjs';
 import {installZoomTransition} from './zoom-transition.mjs';
 import {gameCalendar} from './game-calendar.mjs';
+import {installExerciseClock} from './exercise-clock.mjs';
 import {overlappingPoints,spiderLayout} from './spiderfy.mjs';
 import {displayStyle} from './viewer-style.mjs';
 import {Renderer, svg,selectionFrame} from './renderer.mjs';
@@ -36,12 +38,15 @@ import {LayerTree, moveLayers, setLayerVisibility, ungroupLayers} from './layer-
 import {groupNodes, stepNode, children, nodeIdsBelow, verticesOf, visibleNode, safeName} from './scene.mjs';
 import {readMapFile,checkedScene} from './exchange.mjs';
 import {latLonToUtm, isUtmLatitudeSupported} from './utm.mjs';
+import {installCopyCoordinates} from './copy-coordinates.mjs';
 import {drawUtmGrid, drawGeographicGrid} from './map-grids.mjs';
 import {icon} from './viewer-icons.mjs';
 
 const $ = id => document.getElementById(id);
 
+let exerciseClock=null;
 function updateGameCalendar() {
+  if(exerciseClock?.custom)return;
   const value=gameCalendar();
   $('game-day').textContent=value.day;
   $('game-day').title=value.title;
@@ -52,9 +57,11 @@ updateGameCalendar();
 setInterval(updateGameCalendar, 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) updateGameCalendar(); });
 
+bindWorkspace(document.querySelector('meta[name="atlanticador-workspace"]')?.content);
 const sessionResponse = await fetch('/api/session');
 if (!sessionResponse.ok) { location.replace('/'); throw Error('Sessão encerrada'); }
 const session = await sessionResponse.json();
+exerciseClock=installExerciseClock({session});
 const sourceNames = {...session.source_names};
 const sourceName = key => sourceNames[key] || SOURCE_LABELS[key];
 function updatePartyTabs() {
@@ -64,15 +71,29 @@ function updatePartyTabs() {
 }
 if (session.scenario_name) {
   document.title = `ATLANTICADOR · ${session.scenario_name}`;
+  const emblem = document.querySelector('.identity > img');
+  emblem.src = '/assets/login/atlanticador.png';
+  emblem.alt = 'Brasão do Atlanticador';
+  let favicon = document.querySelector('link[rel="icon"]');
+  if (!favicon) { favicon = document.createElement('link'); favicon.rel = 'icon'; document.head.append(favicon); }
+  favicon.href = '/assets/login/atlanticador.png';
+  document.querySelector('.viewer-release span').textContent = 'Versão 3.0';
   document.querySelector('.edition').textContent = session.scenario_name;
   document.querySelector('.brand-copy p').textContent = 'Carta de situação do exercício';
   $('map').setAttribute('aria-label', 'Carta de situação do exercício');
   updatePartyTabs();
 }
+if(session.legacy_experiment){
+  document.title='ATLANTICADOR · AZUVER 2026 — Legado';
+  document.querySelector('.edition').textContent='AZUVER 2026 · Legado';
+  $('logout').textContent='Encerrar experimento';
+  $('logout').title='Descartar as alterações desta sessão e voltar à abertura';
+  document.body.classList.add('legacy-experiment');
+}
 const mapCache=createMapCache(session.user);
 const allowedSources = new Set(session.user.allowed_sources || []);
 $('user-name').textContent = `${session.user.rank} ${session.user.name}`;
-$('user-role').textContent = session.user.party === 'tutor' ? 'Tutor · acesso geral' : 'DIREx · acesso geral';
+$('user-role').textContent = session.legacy_experiment ? 'Experimento · poderes completos' : session.user.party === 'tutor' ? 'Tutor · acesso geral' : 'DIREx · acesso geral';
 for (const button of document.querySelectorAll('[data-icon]')) button.innerHTML = icon(button.dataset.icon);
 $('logout').onclick = async () => {
   try {
@@ -85,8 +106,8 @@ $('logout').onclick = async () => {
 addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 
 const map = L.map('map', {rotate:true, bearing:0, rotateControl:false, touchRotate:false,
-  shiftKeyRotate:false, compassBearing:false, doubleClickZoom:true, zoomControl:false, minZoom:3, maxZoom:19, zoomSnap:.25})
-  .setView([-21.7, -44.7], 7);
+  shiftKeyRotate:false, compassBearing:false, doubleClickZoom:true, zoomControl:false, minZoom:3, maxZoom:19, zoomSnap:.5, zoomDelta:.5, wheelPxPerZoomLevel:120})
+  .setView(session.scenario_name ? [-15.7939, -47.8828] : [-21.7, -44.7], session.scenario_name ? 10 : 7);
 const startupViewKey=`atlanticador.viewer.${session.user.login}.${session.user.party}.startup-bounds`;
 try{const bounds=JSON.parse(localStorage.getItem(startupViewKey));if(Array.isArray(bounds)&&bounds.length===2&&bounds.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))&&bounds.every(p=>Math.abs(p[0])<=90&&Math.abs(p[1])<=180))map.fitBounds(bounds,{paddingTopLeft:[innerWidth>800?$('layers-panel').offsetWidth+32:24,65],paddingBottomRight:[30,120],maxZoom:12,animate:false});}catch{}
 const grid = svg('svg', {class:'map-grid', 'aria-hidden':'true'});
@@ -838,7 +859,12 @@ const measurement=installMapMeasure({
   notify('Área circular criada em Camadas.');
  },
 });
-stopMeasurement=measurement.stop;
+const copyCoordinateButton=document.createElement('button');copyCoordinateButton.id='copy-coordinates';copyCoordinateButton.className='control';copyCoordinateButton.textContent='Copiar coordenadas';copyCoordinateButton.setAttribute('aria-pressed','false');$('coordinates').after(copyCoordinateButton);
+const coordinateCopy=installCopyCoordinates({map,trigger:copyCoordinateButton,
+ canStart:()=>{if(effectMapMode||cropPicker||map.getContainer().classList.contains('scenario-vertex-editing')){notify('Conclua a ferramenta ativa antes de copiar coordenadas.');return false;}return true;},
+ beforeStart:()=>{measurement.stop();stopAreaTools();cartographicEditor?.stop();closeSpider();},onMode:value=>{effectMapMode=value;},
+});
+stopMeasurement=()=>{measurement.stop();coordinateCopy.stop();};
 installMapImport({trigger:$('import-scenario'),sources:[...allowedSources],sourceName,
  militaryEnabled:true,canSaveInitial:!!session.scenario_name,csrf:session.csrf,operatorImport,
  onMixedPreview:features=>{

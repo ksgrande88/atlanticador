@@ -69,3 +69,7 @@ dialog.confrontation-dialog.metal::before{display:none}dialog.confrontation-dial
 .confrontation-list-tools{display:inline-flex;align-items:center;gap:7px}
 
 .confrontation-list .effect-pending-check{color:#edc777;font-size:17px;font-weight:900;opacity:.8}
+/* Keep both rows aligned when the dock is narrowed. */
+.confrontation-panel>.confrontation-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px;width:100%;box-sizing:border-box;align-items:stretch}
+.confrontation-panel>.confrontation-actions>.confrontation-list-tools{display:contents}
+.confrontation-panel>.confrontation-actions .control{width:100%;min-width:0;box-sizing:border-box;min-height:32px;padding:5px 4px;text-align:center;white-space:normal;line-height:1.2;font-size:11px}

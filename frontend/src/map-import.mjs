@@ -235,6 +235,10 @@ export function installMapImport({trigger,sources,sourceName,militaryEnabled=fal
   dialog.append(body);
   document.querySelector('main').append(dialog);
   onPanelChange?.(true);
+  if(operatorImport&&canSaveInitial&&new URLSearchParams(location.search).has('operadores')){
+   requestAnimationFrame(()=>operatorImport.scrollIntoView({block:'start'}));
+   const url=new URL(location.href);url.searchParams.delete('operadores');url.searchParams.delete('importar');history.replaceState(null,'',url);
+  }
  }
  trigger.onclick=()=>open().catch(()=>{});
  if(new URLSearchParams(location.search).has('importar'))open().catch(()=>{});

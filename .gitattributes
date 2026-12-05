@@ -1,1 +1,2 @@
 frontend/vendor/calunga/dependencies.js -text -diff
+/distribution/legacy/** -text

@@ -1,4 +1,4 @@
-// Real/game dates and X references: Regras do Jogo, slide 20.
+// Real/game dates and D references: Regras do Jogo, slide 20.
 const days = new Map([
   ['2026-10-29', ['2026-10-29', -2]],
   ['2026-10-30', ['2026-10-30', -1]],
@@ -21,7 +21,7 @@ export function gameCalendar(now = new Date()) {
     return {day,time:'00:00',title:day==='Pausa'?'Sem jornada de jogo prevista nas Regras.':'Fora das jornadas previstas nas Regras.'};
   }
   const [gameDate,offset]=entry;
-  const day=offset===0?'X':offset<0?`X−${-offset}`:`X+${offset}`;
+  const day=offset===0?'D':offset<0?`D−${-offset}`:`D+${offset}`;
   const realMinutes=Number(parts.hour)*60+Number(parts.minute);
   const gameMinutes=realMinutes>=480&&realMinutes<960?(realMinutes-480)*3:0;
   const time=`${String(Math.floor(gameMinutes/60)).padStart(2,'0')}:${String(gameMinutes%60).padStart(2,'0')}`;

@@ -111,7 +111,7 @@ class Handler(SimpleHTTPRequestHandler):
         return f'{COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={age}' + ('; Secure' if self.secure_cookie else '')
 
     def scenario_home(self):
-        data = scenario_page(scenario_name(self.situation)).encode('utf-8')
+        data = scenario_page(scenario_name(self.situation), (ROOT / 'frontend/viewer.html').read_text(encoding='utf-8')).encode('utf-8')
         self.send_response(200)
         self.send_header('Content-Type', 'text/html; charset=utf-8')
         self.send_header('Content-Length', str(len(data)))
@@ -185,6 +185,9 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         self.resource_cache = 'no-store, private'
         path = posixpath.normpath(unquote(urlsplit(self.path).path))
+        if path in ('/inicio', '/inicio.html'):
+            self.path = '/inicio.html'
+            return super().do_GET()
         if self.scenario_mode and path in ('/', '/index.html', '/login', '/login.html'):
             return self.scenario_home()
         session = self.auth.session(self.headers)
@@ -200,6 +203,9 @@ class Handler(SimpleHTTPRequestHandler):
                        'password_change_required': session.get('password_change_required', False),
                        'confrontation_permissions': rights}
             payload['can_import_users'] = bool(actor and actor['function'] == 'ch_direx')
+            if actor and actor.get('legacy_experiment'):
+                payload['legacy_experiment'] = True
+                payload['experiment_expires'] = session['expires']
             if self.scenario_mode:
                 payload['scenario_name'] = scenario_name(self.situation)
                 payload['can_configure_scenario'] = actor['function'] == 'ch_direx' and not self.situation.closed
@@ -233,6 +239,7 @@ class Handler(SimpleHTTPRequestHandler):
                     return
                 except SituationError as error:return self.reply(error.status,{'error':str(error)})
             if path == '/api/map-state':
+                if not self.situation:return self.reply(503,{'error':'Situação oficial ainda não configurada.'})
                 try:return self.reply(200,self.situation.map_state(session['user']))
                 except SituationError as error:return self.reply(error.status,{'error':str(error)})
             if path.startswith(('/api/map-baseline-index/','/api/map-baseline-features/')):
@@ -260,6 +267,9 @@ class Handler(SimpleHTTPRequestHandler):
                             if actor.get('admin_demo') is not True or view not in ('azul','vermelho'):
                                 raise SituationError('Consulta de partido reservada ao administrador.',403)
                         user={**user,'party':view,'role':'chefe','structure':'EM_Cj_'+view,'section':'Teste TO','title':'Ch Seção','_effects_view_party':view}
+                    if path=='/api/control/clock':
+                        from exercise_clock import read_clock
+                        return self.reply(200,read_clock(self.situation,user))
                     if path=='/api/control/status':return self.reply(200,self.situation.status(user))
                     if path=='/api/control/confrontations':return self.record_page(user,'confrontations')
                     if path.startswith('/api/control/confrontations/'):
@@ -344,7 +354,9 @@ class Handler(SimpleHTTPRequestHandler):
                     self.wfile.write(data)
                 return
             return self.reply(404, {'error': 'Serviço desconhecido.'})
+        scenario_asset = self.scenario_mode and path in ('/vendor/leaflet/leaflet.js', '/vendor/leaflet/leaflet.css', '/src/viewer.css', '/src/effects-panel.css', '/src/confrontations.css', '/src/tutorial.css', '/src/about.css', '/src/scenario-entry.css', '/src/scenario-entry.mjs', '/src/viewer-icons.mjs')
         public = path in ('/', '/index.html', '/login', '/login.html', '/azul', '/vermelho', '/azul.html', '/vermelho.html', '/tutores', '/tutores.html', '/src/tutor-entry.mjs', '/src/login.mjs', '/src/login.css', '/src/party-entry.mjs', '/src/party-entry.css', '/src/access-card.css') or path.startswith('/assets/login/')
+        public = public or scenario_asset
         if not public and not session:
             if path.endswith('.html') or path in ('/mapa','/direx','/importar'):
                 self.send_response(303)
@@ -366,6 +378,19 @@ class Handler(SimpleHTTPRequestHandler):
             path += '.html'
         if path == '/mapa':
             path = '/viewer.html'
+        if path == '/viewer.html' and (self.scenario_mode or getattr(self,'workspace_identity',None)):
+            from html import escape
+            shell=(ROOT/'frontend/viewer.html').read_text(encoding='utf-8')
+            if self.scenario_mode:
+                from scenario import brand
+                shell=brand(scenario_name(self.situation),shell)
+            if getattr(self,'workspace_identity',None):
+                identity=escape(self.workspace_identity,quote=True)
+                shell=shell.replace('</head>','<meta name="atlanticador-workspace" content="'+identity+'"></head>')
+            data=shell.encode('utf-8')
+            self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(data)));self.end_headers()
+            if self.command!='HEAD':self.wfile.write(data)
+            return
         candidate = (ROOT / 'frontend' / path.lstrip('/')).resolve()
         if not candidate.is_relative_to((ROOT / 'frontend').resolve()) or (candidate.is_dir() and path != '/'):
             return self.reply(404, {'error': 'Arquivo não encontrado.'})
@@ -482,6 +507,9 @@ class Handler(SimpleHTTPRequestHandler):
                             raise SituationError('Perfil de teste reservado ao administrador.',403)
                     user={**user,'party':view,'role':'chefe','structure':'EM_Cj_'+view,'section':'Teste TO','title':'Ch Seção','_effects_view_party':view}
                 if party_of(user)!='direx' and not (party_of(user) in ('azul','vermelho') and (path=='/api/control/effects' or re.fullmatch(r'/api/control/effects/[a-f0-9]{32}/(?:revise|decision|edit)',path))):return self.reply(403,{'error':'Alterações operacionais reservadas às funções da DIREx.'})
+                if path=='/api/control/clock':
+                    from exercise_clock import set_clock
+                    return self.reply(200,set_clock(self.situation,user,data))
                 if path=='/api/control/freeze':
                     with self.sources.lock:
                         if {s['id'] for s in self.sources.status() if s.get('status')=='ok'}!=set(SOURCE_IDS):return self.reply(409,{'error':'Aguarde as três fontes sem erros de sincronização.'})
@@ -539,13 +567,19 @@ def main():
     parser.add_argument('--port', type=int, default=8787)
     parser.add_argument('--data-dir', type=Path)
     parser.add_argument('--scenario', action='store_true', help='Instância independente para um exercício')
+    parser.add_argument('--distribution', action='store_true', help='Abertura 3.0: exercício novo e experimentos AZUVER isolados')
+    parser.add_argument('--legacy-dir', type=Path, help='Cópia higienizada do legado; nunca a pasta de dados operacionais')
+    parser.add_argument('--legacy-limit', type=int, default=8, help='Máximo de experimentos simultâneos por servidor')
     parser.add_argument('--secure-cookie', action='store_true', help='Ativar quando servido por HTTPS')
     parser.add_argument('--sync-interval', type=int, default=60)
     parser.add_argument('--no-sync', action='store_true', help='Somente usar o cache validado')
     parser.add_argument('--allow-party-preview', action='store_true', help='Teste local: consulta segregada dos partidos antes do fechamento')
     parser.add_argument('--structured-map', action='store_true', help='Laboratório: estado por JSON e KMZ sob demanda')
     args = parser.parse_args()
-    args.data_dir = args.data_dir or ROOT / ('scenario-data' if args.scenario else 'data')
+    if args.legacy_limit<1:parser.error('O limite de experimentos deve ser pelo menos 1.')
+    if args.distribution:
+        args.scenario = True
+    args.data_dir = args.data_dir or ROOT / ('distribution-data/scenario' if args.distribution else 'scenario-data' if args.scenario else 'data')
     if args.structured_map and args.host not in ('127.0.0.1','localhost','::1'):
         parser.error('Transporte estruturado experimental restrito a loopback.')
     if args.allow_party_preview and args.host not in ('127.0.0.1', 'localhost', '::1'):
@@ -558,8 +592,12 @@ def main():
     else:
         args.data_dir.mkdir(parents=True, exist_ok=True)
         initialize_source_config(args.data_dir, ROOT / 'config/sources.example.json')
-    auth = Auth(args.data_dir / 'accounts.json')
-    situation = Situation(args.data_dir, ROOT / 'frontend/assets/status', auth.accounts, structured_map=args.structured_map)
+    auth_type,situation_type=Auth,Situation
+    if args.scenario:
+        from scenario_auth import ScenarioAuth,ScenarioSituation
+        auth_type,situation_type=ScenarioAuth,ScenarioSituation
+    auth = auth_type(args.data_dir / 'accounts.json')
+    situation = situation_type(args.data_dir, ROOT / 'frontend/assets/status', auth.accounts, structured_map=args.structured_map)
     if args.scenario and not scenario_name(situation) and (
         args.host not in ('127.0.0.1', 'localhost') or args.secure_cookie
     ):
@@ -569,14 +607,30 @@ def main():
     sources.official = situation
     if not args.no_sync and not args.scenario:
         sources.start()
+    experiments = None
+    experiment_directory = None
+    handler_type = Handler
+    if args.distribution:
+        import tempfile
+        from distribution import Experiments, handler_class
+        seed = args.legacy_dir or ROOT / 'distribution/legacy'
+        if not seed.is_dir():
+            parser.error('O pacote higienizado do legado não foi encontrado. Prepare-o antes de iniciar a distribuição.')
+        experiment_directory = tempfile.TemporaryDirectory(prefix='atlanticador-experiments-')
+        try:
+            experiments = Experiments(experiment_directory.name, seed, ROOT / 'frontend/assets/status',limit=args.legacy_limit)
+        except (ValueError, OSError) as error:
+            parser.error(str(error))
+        handler_type = handler_class(Handler, experiments)
     def scheduled_effects():
         while not sources.stop.wait(1):
             try:
                 auth.expire_entries()
                 situation.effects_due()
+                if experiments: experiments.expire()
             except Exception as error: print('Agendamento: não foi possível verificar efeitos ('+type(error).__name__+').',flush=True)
     threading.Thread(target=scheduled_effects,daemon=True).start()
-    handler = partial(Handler, auth=auth, sources=sources, situation=situation,
+    handler = partial(handler_type, auth=auth, sources=sources, situation=situation,
                       secure_cookie=args.secure_cookie, scenario_mode=args.scenario)
     with ThreadingHTTPServer((args.host, args.port), handler) as server:
         print(f'ATLANTICADOR: http://{args.host}:{args.port}', flush=True)
@@ -587,6 +641,8 @@ def main():
             pass
         finally:
             sources.stop.set()
+            if experiments: experiments.close()
+            if experiment_directory: experiment_directory.cleanup()
 
 
 if __name__ == '__main__':

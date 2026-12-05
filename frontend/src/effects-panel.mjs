@@ -34,11 +34,11 @@ export function installEffectsPanel({session,map,onMapMode,onWorkspace=()=>{},on
  const effectsDock=dockBox(panel,{kind:'effects',title:'Efeitos',onClose:close});
  const tools=effectMapTools(map,{onMode:onMapMode});
  document.addEventListener('atl-confrontations-open',()=>{close();});
- const actor=()=>status?.actor,final=()=>['sch_direx','ch_direx'].includes(actor()?.function),cellAuthor=()=>party()?actor()?.function!=='leitor':['adjunto','chefe_celula'].includes(actor()?.function)&&!!actor()?.cell;
+ const actor=()=>status?.actor,final=()=>['sch_direx','ch_direx'].includes(actor()?.function),cellAuthor=()=>session.legacy_experiment?true:party()?actor()?.function!=='leitor':['adjunto','chefe_celula'].includes(actor()?.function)&&!!actor()?.cell;
  const party=()=>['azul','vermelho'].includes(actor()?.party),partyFinal=()=>actor()?.function==='party_final';
  const proposalEditable=()=>draft?.proposal&&party()&&draft.origin_party===actor().party&&draft.origin_command===actor().command&&draft.status==='rascunho'&&actor().function!=='leitor'&&(partyFinal()||draft.cell===actor().cell);
  const cancellable=()=>draft&&draft.author?.login===actor()?.login&&!draft.effective_at&&!['efetivado','agendado','anulado','revertido'].includes(draft.status);
- const eligible=()=>proposalEditable()||draft&&!draft.proposal_id&&cellAuthor()&&draft.cell===actor().cell&&['rascunho','devolvido'].includes(draft.status);
+ const eligible=()=>proposalEditable()||draft&&!draft.proposal_id&&cellAuthor()&&(session.legacy_experiment||draft.cell===actor().cell)&&['rascunho','devolvido'].includes(draft.status);
  const editable=()=>eligible()&&editLease?.id===draft?.id&&editLease.expires>Date.now()/1000;
  async function releaseEditor(){const previous=editLease;editLease=null;if(previous)await request(`effects/${previous.id}/edit`,{action:'release',edit_token:editToken});}
  async function acquireEditor(){
@@ -128,7 +128,7 @@ export function installEffectsPanel({session,map,onMapMode,onWorkspace=()=>{},on
    if(!party()&&!draft.terminal&&(draft.remaining_blocks||[]).length){detail.append(field('Fundamento',reason));for(const [label,action]of [['Rejeitar blocos','rejeitar_blocos'],['Encaminhar blocos para aprovação','acolher']])actions.append(button(label,event=>decide(action,event.currentTarget)));}
   }else if(canEdit){if(actor().function==='adjunto')actions.append(button('Cancelar',()=>run(async()=>{await flush();await releaseEditor();current=null;draft=null;dirty=false;renderList();renderDetail();})));const send=button(draft.proposal&&partyFinal()&&['Ciber','Op Esp','CLTO'].includes(draft.origin_command)?'Enviar à DIREx':'Enviar para aprovação',event=>decide('enviar',event.currentTarget));actions.append(send);}
   else if(['chefe_celula','sch_direx','ch_direx'].includes(actor()?.function)&&['em_aprovacao','agendado','conflito'].includes(draft.status)){
-   detail.append(field('Fundamento / orientação',reason));for(const [label,action]of (draft.proposal_id?[['Negar','negar'],['Aprovar','aprovar']]:[['Negar','negar'],['Devolver','devolver'],['Aprovar','aprovar']])){const b=button(label,event=>decide(action,event.currentTarget));const has=(draft.approvals||[]).length,own=(draft.approvals||[]).some(a=>a.actor.login===session.user.login);b.disabled=action==='aprovar'&&(draft.status!=='em_aprovacao'||own||has>0&&!final()||has===0&&!final()&&draft.cell!==actor().cell||has===0&&actor().function==='ch_direx');if(action!=='aprovar'&&has>=2&&!final())b.disabled=true;if(action==='aprovar'&&own){b.textContent='✓ Aprovado';b.classList.add('is-processed');}actions.append(b);}
+   detail.append(field('Fundamento / orientação',reason));for(const [label,action]of (draft.proposal_id?[['Negar','negar'],['Aprovar','aprovar']]:[['Negar','negar'],['Devolver','devolver'],['Aprovar','aprovar']])){const b=button(label,event=>decide(action,event.currentTarget));const has=(draft.approvals||[]).length,own=!session.legacy_experiment&&(draft.approvals||[]).some(a=>a.actor.login===session.user.login);b.disabled=!session.legacy_experiment&&action==='aprovar'&&(draft.status!=='em_aprovacao'||own||has>0&&!final()||has===0&&!final()&&draft.cell!==actor().cell||has===0&&actor().function==='ch_direx');if(action!=='aprovar'&&has>=2&&!final())b.disabled=true;if(action==='aprovar'&&own){b.textContent='✓ Aprovado';b.classList.add('is-processed');}actions.append(b);}
   }
   detail.append(actions);
   if(actor()?.can_divine&&!draft.proposal&&!draft.confrontation_id){
@@ -146,7 +146,7 @@ export function installEffectsPanel({session,map,onMapMode,onWorkspace=()=>{},on
   if(draft.history?.length){const history=el('details',null,'effect-history');history.append(el('summary','Histórico de decisões'));for(const entry of effectHistoryRows(draft,catalog)){const row=el('section',null,'effect-history-entry');row.append(el('p',`${entry.actor.rank||''} ${entry.actor.name} · ${entry.label}`),el('small',new Date(entry.at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})));for(const line of entry.lines)row.append(el('p',line,'effect-history-feature'));if(entry.reason)row.append(el('p','Fundamento: '+entry.reason));history.append(row);}detail.append(history);}if(!preserveTools)renderTools();detail.scrollTop=scroll;
  }
  function renderTools(preferred=null){
-  if(final()||draft?.proposal&&!editable()||!draft||!cellAuthor()||['revertido','anulado'].includes(draft.status)){for(const box of toolBoxes.values())box.remove();toolBoxes.clear();return;}
+  if(final()&&!session.legacy_experiment||draft?.proposal&&!editable()||!draft||!cellAuthor()||['revertido','anulado'].includes(draft.status)){for(const box of toolBoxes.values())box.remove();toolBoxes.clear();return;}
   for(const [key,box]of toolBoxes)if(!(draft.categories||[]).includes(key)){box.remove();toolBoxes.delete(key);}
   for(const [key,label]of categories){
    if(!(draft.categories||[]).includes(key)||toolBoxes.has(key))continue;

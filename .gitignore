@@ -9,6 +9,9 @@ venv/
 
 # Operational data must not be committed by accident
 data/
+scenario-data/
+distribution-data/
+!/distribution/legacy/situation.sqlite3.xz
 uploads/
 backups/
 *.sqlite

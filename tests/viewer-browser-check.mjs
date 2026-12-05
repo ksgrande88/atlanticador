@@ -54,7 +54,7 @@ try{
   const originalZoom=await page.evaluate(()=>window.atlanticador.getZoom());
   await page.locator('#zoom-out').click();await page.waitForTimeout(380);
   const probe=await page.evaluate(()=>{const p=window.zoomProbe;p.done=true;p.observer.disconnect();return {frames:p.frames,mutations:p.mutations};});
-  assert.equal(await page.evaluate(()=>window.atlanticador.getZoom()),originalZoom-1);
+  assert.equal(await page.evaluate(()=>window.atlanticador.getZoom()),originalZoom-.5);
   const moving=probe.frames.filter(f=>f.active),first=probe.frames[0],last=probe.frames.at(-1);
   assert(moving.length>=3);assert(new Set(moving.map(f=>f.transform)).size>=3);
   assert(Math.abs(first.width-last.width)<.1);assert(probe.mutations<=2);

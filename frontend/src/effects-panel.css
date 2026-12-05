@@ -88,3 +88,10 @@ main:has(#layers-panel:not(.is-open)) .effects-workspace{left:62px;max-width:cal
 .effect-detail .effect-type-options{grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:0;padding-bottom:0;gap:4px}
 .effect-detail .effect-type-options .effect-field{margin:5px 0 8px}
 .effect-command-button{display:flex;align-items:center;justify-content:center;width:100%;box-sizing:border-box;min-height:30px;margin:0 0 10px;font-size:12px;line-height:18px}
+/* Utilities align with the panel content instead of wrapping by text width. */
+.effect-box>.effect-utilities{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;box-sizing:border-box;width:100%;align-items:stretch}
+.effect-box>.effect-utilities>.control{width:100%;min-width:0;min-height:30px;box-sizing:border-box;text-align:center;white-space:normal;line-height:1.2;padding:5px 4px}
+.effect-box>.effect-utilities>.control:last-child{grid-column:1/-1}
+.effect-box>.effect-list-toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch}
+.effect-box>.effect-list-toolbar>.control{min-width:0;width:100%;box-sizing:border-box;white-space:normal;text-align:center}
+.effect-box>.effect-list-toolbar>.control:first-child{grid-column:1/-1}

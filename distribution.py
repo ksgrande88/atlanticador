@@ -1,0 +1,248 @@
+"""One package, a persistent exercise and isolated, expiring AZUVER experiments."""
+from contextlib import contextmanager
+from contextvars import ContextVar
+from http.cookies import SimpleCookie
+from pathlib import Path
+import json
+import secrets
+import shutil
+import threading
+import time
+
+from auth import Auth, SESSION_SECONDS
+from situation import Situation, SituationError
+from sources import SourceStore
+
+ENV_COOKIE = 'atlanticador_environment'
+LEGACY_ACTOR = ContextVar('legacy_actor', default=None)
+
+
+class ExperimentAuth(Auth):
+    def __init__(self, directory, identity, expires):
+        super().__init__(directory / 'accounts.json')
+        self.account = {'login': 'visitante_' + identity[:16], 'name': 'Visitante',
+                        'rank': '', 'party': 'direx', 'role': 'comandante', 'admin_demo': True}
+        self.current = {'user': self.public(self.account), 'csrf': secrets.token_urlsafe(32),
+                        'expires': expires, 'password_change_required': False}
+
+    def accounts(self):
+        return {self.account['login']: self.account} if hasattr(self, 'account') else {}
+
+    def session(self, headers):
+        return self.current if self.current['expires'] > time.time() else None
+
+
+class ExperimentSituation(Situation):
+    """Extra powers exist only in the temporary experiment, never in the real exercise."""
+    def actor(self, db, user):
+        actor = super().actor(db, user)
+        acting = LEGACY_ACTOR.get()
+        return {**actor, 'function': acting[0] if acting else 'ch_direx',
+                'role': 'chefe' if acting else 'comandante',
+                'cell': acting[1] if acting else 'Experimento',
+                'admin_demo': True, 'can_divine': True, 'legacy_experiment': True}
+
+    @contextmanager
+    def author(self, identity=None):
+        cell = 'Experimento'
+        if identity:
+            with self.transaction(write=False) as db:
+                row = db.execute('SELECT body FROM effect_records WHERE id=?', (identity,)).fetchone()
+                if row: cell = json.loads(row[0]).get('cell') or cell
+        token = LEGACY_ACTOR.set(('chefe_celula', cell))
+        try: yield
+        finally: LEGACY_ACTOR.reset(token)
+
+    def effect_create(self, user):
+        with self.author(): return super().effect_create(user)
+
+    def effect_update(self, user, identity, body):
+        with self.author(identity): return super().effect_update(user, identity, body)
+
+    def effect_edit(self, user, identity, body):
+        with self.author(identity): return super().effect_edit(user, identity, body)
+
+    def effect_decide(self, user, identity, body):
+        if body.get('action') == 'aprovar':
+            with self.transaction(write=False) as db:
+                row = db.execute('SELECT body FROM effect_records WHERE id=?', (identity,)).fetchone()
+                effect = json.loads(row[0]) if row else {}
+            if not effect.get('proposal'):
+                body = {**body, 'action': 'efetivar_admin', 'reason': body.get('reason') or 'Aprovação livre no experimento legado.'}
+        if body.get('action') in ('enviar', 'cancelar'):
+            with self.author(identity): return super().effect_decide(user, identity, body)
+        return super().effect_decide(user, identity, body)
+
+    def proposal_visible(self, actor, effect):
+        return True
+
+    def proposal_intake(self, db, actor, effect, body):
+        if body.get('action')=='acolher' and effect['status'] in ('rascunho','aprovacao_partido'):
+            if body.get('expected_revision')!=effect['revision']:
+                raise SituationError('A proposta mudou. Atualize antes de decidir.',409)
+            effect=self.effect_validate(db,effect)
+            effect['status']='enviada_direx'
+        return super().proposal_intake(db,actor,effect,body)
+
+    def confrontation_decide(self, user, identity, body):
+        if body.get('action')=='aprovar':
+            body={**body,'action':'efetivar_admin','reason':body.get('reason') or 'Aprovação livre no experimento legado.'}
+        return super().confrontation_decide(user,identity,body)
+
+
+class Experiments:
+    def __init__(self, directory, seed, assets, *, lifetime=SESSION_SECONDS, limit=8):
+        self.directory = Path(directory).resolve()
+        self.directory.mkdir(parents=True, exist_ok=True)
+        self.seed = Path(seed).resolve() if seed else None
+        self.assets = assets
+        self.lifetime, self.limit = lifetime, limit
+        self.lock = threading.RLock()
+        self.items = {}
+        self.pending = set()
+        self.closing = False
+        self.condition = threading.Condition(self.lock)
+        if self.seed:
+            from legacy_export import validate_seed
+            validate_seed(self.seed)
+
+    def start(self, previous=None):
+        self.expire()
+        with self.lock:
+            if self.closing: raise SituationError('O servidor está encerrando.',503)
+            if previous in self.items: return previous
+            if not self.seed: raise SituationError('O pacote do legado ainda não foi preparado.',503)
+            if len(self.items)+len(self.pending)>=self.limit: raise SituationError('Todos os espaços de experimentação estão ocupados. Tente novamente mais tarde.',503)
+            identity=secrets.token_urlsafe(32)
+            self.pending.add(identity)
+        folder=self.directory/identity
+        try:
+            shutil.copytree(self.seed,folder)
+            compressed=next((folder/name for name in ('situation.sqlite3.xz','situation.sqlite3.gz') if (folder/name).is_file()),None)
+            if compressed:
+                from legacy_export import unpack_database
+                unpack_database(compressed,folder/'situation.sqlite3')
+                compressed.unlink()
+            expires=time.time()+self.lifetime
+            auth=ExperimentAuth(folder,identity,expires)
+            situation=ExperimentSituation(folder,self.assets,auth.accounts,structured_map=True)
+            with situation.transaction() as db:
+                db.execute('CREATE TABLE IF NOT EXISTS profile_meta(key TEXT PRIMARY KEY,value TEXT NOT NULL)')
+                db.execute('CREATE TABLE IF NOT EXISTS user_accounts(login TEXT PRIMARY KEY,body TEXT NOT NULL,assignments TEXT NOT NULL)')
+                db.execute("UPDATE roles SET function='ch_direx',cell='Experimento' WHERE login=?",(auth.account['login'],))
+            sources=SourceStore(folder);sources.official=situation
+            with self.lock:
+                if self.closing: raise SituationError('O servidor está encerrando.',503)
+                self.items[identity]={'directory':folder,'expires':expires,'auth':auth,'situation':situation,'sources':sources,'lock':threading.RLock()}
+            return identity
+        except BaseException:
+            if folder.exists():shutil.rmtree(folder)
+            raise
+        finally:
+            with self.condition:
+                self.pending.discard(identity);self.condition.notify_all()
+
+    def discard(self, identity):
+        with self.lock:
+            item = self.items.pop(identity, None)
+        if not item: return
+        with item['lock']:
+            item['closed'] = True
+            item['sources'].stop.set()
+            shutil.rmtree(item['directory'])
+
+    def expire(self):
+        with self.lock:
+            expired = [identity for identity,item in self.items.items() if item['expires'] <= time.time()]
+        for identity in expired: self.discard(identity)
+
+    def close(self):
+        with self.condition:
+            self.closing=True
+            while self.pending:self.condition.wait()
+            identities=list(self.items)
+        for identity in identities:self.discard(identity)
+
+
+def handler_class(base, experiments):
+    class DistributionHandler(base):
+        def environment_cookie(self, value, age=SESSION_SECONDS):
+            return f'{ENV_COOKIE}={value}; Path=/; HttpOnly; SameSite=Strict; Max-Age={age}' + ('; Secure' if self.secure_cookie else '')
+
+        def environment(self):
+            cookies = SimpleCookie()
+            try:
+                cookies.load(self.headers.get('Cookie', ''))
+                return cookies[ENV_COOKIE].value if ENV_COOKIE in cookies else 'scenario'
+            except Exception: return 'scenario'
+
+        def dispatch(self, post=False):
+            from urllib.parse import urlsplit
+            path = urlsplit(self.path).path
+            env = self.environment()
+            if not post and path=='/api/distribution/info':
+                return self.reply(200,{'application':'Atlanticador','version':'3.0','distribution':True})
+            if not post and path in ('/', '/index.html', '/inicio', '/inicio.html'):
+                self.path = '/inicio.html'
+                return super().do_GET()
+            if post and path in ('/api/distribution/new', '/api/distribution/legacy'):
+                scheme = 'https' if self.secure_cookie else 'http'
+                if self.headers.get('Origin') != scheme + '://' + self.headers.get('Host', ''):
+                    return self.reply(403, {'error': 'Origem inválida.'})
+                try: length=int(self.headers.get('Content-Length','0'))
+                except ValueError: return self.reply(400,{'error':'Requisição inválida.'})
+                if not 0<=length<=1024:
+                    return self.reply(413, {'error': 'Requisição grande demais.'})
+                self.rfile.read(length)
+                if path.endswith('/new'):
+                    previous = env.partition('.')[2] if env.startswith(('legacy.', 'scenario.')) else ''
+                    return self.reply(200, {'url': '/login'}, {'Set-Cookie': self.environment_cookie('scenario.'+previous if previous else 'scenario')})
+                previous = env.partition('.')[2] if env.startswith(('legacy.', 'scenario.')) else None
+                try: identity = experiments.start(previous)
+                except SituationError as error: return self.reply(error.status, {'error': str(error)})
+                except OSError: return self.reply(503,{'error':'Não foi possível preparar o experimento neste servidor.'})
+                return self.reply(200, {'url': '/mapa'}, {'Set-Cookie': self.environment_cookie('legacy.' + identity)})
+            if env.startswith('legacy.'):
+                identity = env[7:]
+                with experiments.lock:
+                    item = experiments.items.get(identity)
+                if item: item['lock'].acquire()
+                if not item or item.get('closed') or item['expires'] <= time.time():
+                    if item: item['lock'].release()
+                    if not post and path in ('/mapa', '/login', '/viewer.html'):
+                        self.send_response(303); self.send_header('Location', '/inicio'); self.end_headers(); return
+                    return self.reply(401, {'error': 'Experimento encerrado. Abra o legado novamente.', 'experiment_expired': True})
+                try:
+                    self.auth, self.situation, self.sources = item['auth'], item['situation'], item['sources']
+                    self.scenario_mode = False
+                    self.workspace_identity=self.auth.current['user']['login']
+                    binding=self.headers.get('X-Atlanticador-Workspace')
+                    if binding and binding!=self.workspace_identity:
+                        return self.reply(401,{'error':'O ambiente desta aba mudou. Volte à abertura para continuar.','workspace_changed':True})
+                    if not post and path in ('/login','/login.html','/azul','/azul.html','/vermelho','/vermelho.html','/tutores','/tutores.html'):
+                        self.send_response(303);self.send_header('Location','/mapa');self.end_headers();return
+                    if post and path in ('/api/login', '/api/password/change', '/api/scenario/setup'):
+                        return self.reply(403, {'error': 'O experimento legado não usa login nem senha.'})
+                    if post and path == '/api/logout':
+                        session = self.auth.session(self.headers)
+                        if not session: return self.reply(401,{'error':'Experimento expirado.'})
+                        scheme = 'https' if self.secure_cookie else 'http'
+                        import hmac
+                        if self.headers.get('Origin') != scheme + '://' + self.headers.get('Host', '') or not hmac.compare_digest(self.headers.get('X-CSRF-Token',''), session['csrf']):
+                            return self.reply(403, {'error': 'Sessão inválida.'})
+                        # RLock permits removing this context while its last request is active.
+                        experiments.discard(identity)
+                        return self.reply(200, {'ok': True}, {'Set-Cookie': self.environment_cookie('scenario')})
+                    self.situation.effects_due()
+                    return super().do_POST() if post else super().do_GET()
+                finally: item['lock'].release()
+            session=self.auth.session(self.headers)
+            if session:self.workspace_identity=session['user']['login']
+            binding=self.headers.get('X-Atlanticador-Workspace')
+            if binding and (not session or binding!=session['user']['login']):
+                return self.reply(401,{'error':'O ambiente desta aba mudou. Volte à abertura para continuar.','workspace_changed':True})
+            return super().do_POST() if post else super().do_GET()
+
+        def do_GET(self): return self.dispatch()
+        def do_POST(self): return self.dispatch(True)
+    return DistributionHandler

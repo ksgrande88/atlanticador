@@ -47,81 +47,24 @@ def create_scenario(situation, payload):
         db.execute('INSERT INTO roles VALUES(?,?,?)', (login, 'ch_direx', ''))
         db.execute('INSERT INTO profile_meta VALUES(?,?)', ('migration_complete', now()))
         db.execute('INSERT INTO meta VALUES(?,?)', ('scenario_name', name))
+        db.execute('INSERT INTO meta VALUES(?,?)', ('scenario_owner', login))
         situation.log(db, public_profile(account), 'criar_cenario')
 
 
-def page(name):
-    title = escape(name) if name else 'Criar cenário'
-    name_field = '<label>Nome do cenário<input name="name" required maxlength="100"></label>' if not name else ''
-    explanation = 'Defina o login e a senha do administrador mestre.' if not name else 'Entre com sua conta do exercício.'
-    button = 'Entrar' if name else 'Criar cenário'
-    autocomplete = 'current-password' if name else 'new-password'
-    minimum = '' if name else 'minlength="12"'
-    endpoint = '/api/login' if name else '/api/scenario/setup'
-    destination = '/mapa' if name else '/'
-    return f"""<!doctype html>
-<html lang="pt-BR">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title} · Atlanticador</title>
-<style>
-body {{margin:0; background:#eef3f7; color:#172b43; font:1rem system-ui,sans-serif}}
-main {{max-width:28rem; margin:8vh auto; padding:2rem; background:white; border-radius:12px}}
-h1 {{margin:.5rem 0}} label {{display:grid; gap:.35rem; margin-top:1rem}}
-input,button {{font:inherit; border:1px solid #718095; border-radius:5px; padding:.65rem}}
-button {{margin-top:1.25rem; color:white; background:#1d466d; cursor:pointer}}
-[role=alert] {{color:#9e2929}}
-[hidden] {{display:none}}
-</style>
-<main>
-<strong>ATLANTICADOR</strong>
-<h1>{title}</h1>
-<p>{explanation}</p>
-<form method="post">
-{name_field}
-<label>Login<input name="username" autocomplete="username" required maxlength="100"></label>
-<label>Senha<input name="password" type="password" autocomplete="{autocomplete}" required {minimum} maxlength="128"></label>
-<button>{button}</button>
-<p role="alert"></p>
-</form>
-</main>
-<script>
-const form = document.querySelector('form');
-const button = form.querySelector('button');
-const message = form.querySelector('[role=alert]');
-let csrf = '';
-form.addEventListener('submit', async event => {{
-    event.preventDefault();
-    button.disabled = true;
-    message.textContent = '';
-    try {{
-        const response = await fetch(csrf ? '/api/password/change' : '{endpoint}', {{
-            method: 'POST',
-            headers: {{'Content-Type': 'application/json', ...(csrf && {{'X-CSRF-Token': csrf}})}},
-            body: JSON.stringify(Object.fromEntries(new FormData(form)))
-        }});
-        const result = await response.json();
-        if (!response.ok) throw Error(result.error);
-        if (result.password_change_required) {{
-            csrf = result.csrf;
-            form.elements.username.closest('label').hidden = true;
-            form.elements.username.disabled = true;
-            const password = form.elements.password;
-            password.value = '';
-            password.autocomplete = 'new-password';
-            password.minLength = 8;
-            password.closest('label').firstChild.textContent = 'Nova senha';
-            document.querySelector('main > p').textContent = 'Troque a senha inicial para entrar no exercício.';
-            button.textContent = 'Salvar nova senha';
-            button.disabled = false;
-            password.focus();
-            return;
-        }}
-        location.replace('{destination}');
-    }} catch (error) {{
-        message.textContent = error.message;
-        button.disabled = false;
-    }}
-}});
-</script>
-</html>"""
+def brand(name, shell):
+    shell = shell.replace('DIREx AZUVER 2026', escape(name or 'Novo cenário'))
+    shell = shell.replace('Pacificando o Atlântico Sul na AZUVER', 'Planejamento e condução de exercícios')
+    shell = shell.replace('./assets/login/direx.png', '/assets/login/atlanticador.png').replace('alt="DIREx"', 'alt="Atlanticador"')
+    shell = shell.replace('Carta de situação AZUVER', 'Carta de situação do exercício').replace('Versão 2.9', 'Versão 3.0')
+    return shell.replace('</head>','<link rel="icon" href="/assets/login/atlanticador.png"></head>')
+
+
+def page(name, shell):
+    # Reuse the real application shell; no session or operational data is exposed.
+    shell = re.sub(r'<script\b[^>]*>.*?</script>', '', shell, flags=re.S)
+    shell = brand(name, shell)
+    config = json.dumps({'name': name}, ensure_ascii=False).replace('<', '\\u003c')
+    entry = '<link rel="stylesheet" href="/src/scenario-entry.css">'
+    shell = shell.replace('</head>', entry + '</head>')
+    scripts = '<script defer src="/vendor/leaflet/leaflet.js"></script><script type="module" src="/src/scenario-entry.mjs"></script>'
+    return shell.replace('</body>', '<script id="scenario-entry-config" type="application/json">' + config + '</script>' + scripts + '</body>')
