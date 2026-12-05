@@ -1,6 +1,8 @@
 # Atlanticador 3.0 — distribuição
 
-Um pacote oferece um exercício permanente independente e um laboratório AZUVER 2026 descartável por visitante. A versão 2.9 operacional permanece preservada. O fechamento inclui testes, acervo higienizado e pacote independente para instalação local ou em servidor da TI.
+A entrega ZIP final contém somente o Atlanticador, sem acervo AZUVER, e inicia com `serve.py --scenario`. A abertura apresenta o cadastro inicial ou o login sobre o mapa centrado em Brasília. O exercício permanente fica em `scenario-data` e não acompanha o ZIP. O iniciador Windows abre esse modo automaticamente.
+
+O suporte a dois ambientes e ao legado higienizado permanece no código do repositório para a instalação histórica, mas **não integra o ZIP**: não são incluídos o banco do legado, seu manifesto, seus ícones de acervo ou a tela de escolha dos dois cartões. A documentação abaixo sobre `--distribution` descreve esse modo separado, não o procedimento de instalação do pacote entregue.
 
 ## Abertura e identidade
 

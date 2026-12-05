@@ -14,8 +14,8 @@ def open_when_ready(process, url):
     for _ in range(120):
         if process.poll() is not None: return
         try:
-            with urllib.request.urlopen(url+'api/distribution/info',timeout=1) as response:
-                if response.status==200 and json.load(response).get('distribution') is True:
+            with urllib.request.urlopen(url+'api/scenario/info',timeout=1) as response:
+                if response.status==200 and json.load(response).get('scenario') is True:
                     webbrowser.open(url);return
         except OSError: pass
         time.sleep(.25)
@@ -27,7 +27,7 @@ def main():
     root=Path(__file__).resolve().parent
     os.chdir(root)
     print('Atlanticador: mantenha esta janela aberta durante o uso. Ctrl+C encerra o servidor.')
-    process=subprocess.Popen([sys.executable,'-X','utf8','serve.py','--distribution'],cwd=root)
+    process=subprocess.Popen([sys.executable,'-X','utf8','serve.py','--scenario'],cwd=root)
     threading.Thread(target=open_when_ready,args=(process,'http://127.0.0.1:8787/'),daemon=True).start()
     try:return process.wait()
     except KeyboardInterrupt:

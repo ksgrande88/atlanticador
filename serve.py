@@ -185,6 +185,8 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         self.resource_cache = 'no-store, private'
         path = posixpath.normpath(unquote(urlsplit(self.path).path))
+        if self.scenario_mode and path == '/api/scenario/info':
+            return self.reply(200,{'application':'Atlanticador','version':'3.0','scenario':True,'legacy_included':False})
         if path in ('/inicio', '/inicio.html'):
             self.path = '/inicio.html'
             return super().do_GET()

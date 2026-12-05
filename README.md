@@ -1,3 +1,5 @@
+> O ZIP público de distribuição contém somente o Atlanticador vazio e inicia com `--scenario`, sem acervo AZUVER. O modo histórico com legado permanece separado no repositório.
+
 > Para instalar ou operar a distribuição 3.0, leia o [guia completo](README-DISTRIBUICAO.md): estrutura de pastas, dados privados, mapas, cadastro de operadores, perfis, aprovações e ferramentas. No ZIP, esse guia é o próprio README.md.
 
 > Versão 3.0 · abertura com novo exercício e legado AZUVER por sessão. [Instalação da distribuição](README-DISTRIBUICAO.md) · [Orientações para IA](INSTRUCOES-PARA-IA.md) · [Separação dos ambientes](docs/VERSAO-3.0.md). Distribuição com exercício independente e legado temporário.

@@ -4,7 +4,7 @@ O Atlanticador é uma carta de situação para preparar e conduzir exercícios s
 
 Extraia o pacote completo antes de iniciar. O Atlanticador funciona no navegador, servido pelo computador do administrador ou por um servidor da seção de informática. Precisa de Python 3.11 ou mais recente; os componentes do navegador já acompanham o pacote.
 
-No Windows, abra **Iniciar-Atlanticador.cmd**. Nos demais sistemas, a IA ou a TI pode iniciar `python3 serve.py --distribution`. Abra o endereço informado na inicialização. Não é necessário instalar Node, bibliotecas Python ou cadastrar serviços de e-mail para usar o sistema.
+No Windows, abra **Iniciar-Atlanticador.cmd**. Nos demais sistemas, a IA ou a TI pode iniciar `python3 serve.py --scenario`. Abra o endereço informado na inicialização. Não é necessário instalar Node, bibliotecas Python ou cadastrar serviços de e-mail para usar o sistema.
 
 ## Obter pelo GitHub
 
@@ -19,7 +19,7 @@ git clone https://github.com/ksgrande88/atlanticador.git
 cd atlanticador
 ```
 
-Depois leia `README-DISTRIBUICAO.md` e `INSTRUCOES-PARA-IA.md`. No repositório, o README principal também reúne documentação de desenvolvimento e versões anteriores; para iniciar a versão distribuível, use **Iniciar-Atlanticador.cmd** no Windows ou `python3 serve.py --distribution`.
+Depois leia `README-DISTRIBUICAO.md` e `INSTRUCOES-PARA-IA.md`. No repositório, o README principal também reúne documentação de desenvolvimento e versões anteriores; para iniciar a versão distribuível, use **Iniciar-Atlanticador.cmd** no Windows ou `python3 serve.py --scenario`.
 
 Para conferir a versão de uma cópia obtida pelo Git:
 
@@ -32,7 +32,7 @@ Antes de atualizar uma instalação, preserve os dados e verifique se há altera
 
 ## Estrutura das pastas e arquivos
 
-A pasta extraída reúne o programa e o acervo de estudo. Os dados do exercício novo são criados ao utilizar o sistema e ficam separados dos arquivos distribuídos.
+A pasta extraída reúne o programa. Os dados do exercício novo são criados ao utilizar o sistema e ficam separados dos arquivos distribuídos.
 
 ```text
 Atlanticador-3.0/
@@ -46,8 +46,6 @@ Atlanticador-3.0/
 │   ├── src/                      Interface, estilos e ferramentas
 │   ├── assets/                   Brasões, imagens, símbolos e tutorial
 │   └── vendor/                   Componentes de terceiros e suas licenças
-├── distribution/
-│   └── legacy/                   Acervo AZUVER higienizado, sem contas originais
 ├── docs/                         Guias complementares incluídos no pacote
 ├── README.md                     Este guia de uso e instalação
 ├── INSTRUCOES-PARA-IA.md          Orientações para a IA de apoio
@@ -57,9 +55,9 @@ Atlanticador-3.0/
 └── DISTRIBUTION-MANIFEST.json     Inventário de integridade do pacote
 ```
 
-Ao criar o exercício, o servidor acrescenta `distribution-data/scenario/`, salvo se outra pasta tiver sido indicada em `--data-dir`. Ela guarda o banco `situation.sqlite3` e os demais arquivos privados de autenticação, controle e apoio criados pelo sistema. Não organize esses arquivos manualmente nem edite o SQLite para cadastrar operadores: use os recursos do aplicativo.
+Ao criar o exercício, o servidor acrescenta `scenario-data/`, salvo se outra pasta tiver sido indicada em `--data-dir`. Ela guarda o banco `situation.sqlite3` e os demais arquivos privados de autenticação, controle e apoio criados pelo sistema. Não organize esses arquivos manualmente nem edite o SQLite para cadastrar operadores: use os recursos do aplicativo.
 
-O legado contém seu próprio manifesto, o banco compactado e os recursos cartográficos necessários. Ao abrir um experimento, o servidor descompacta uma cópia em sua área temporária. Não extraia esse banco por cima do banco do exercício permanente.
+O pacote não contém banco de situação inicial. A pasta `scenario-data` é criada no uso e pertence ao administrador; não deve acompanhar a redistribuição do programa.
 
 Há três lugares de armazenamento que o operador precisa distinguir:
 
@@ -67,7 +65,7 @@ Há três lugares de armazenamento que o operador precisa distinguir:
 - **Navegador:** desenhos privados e determinados rascunhos e preferências locais. Não acompanham automaticamente uma mudança de computador.
 - **Downloads do operador:** CSVs, credenciais, rascunhos e exportações que ele decidiu salvar.
 
-As pastas de desenvolvimento, relatórios de teste e dados de usuários não integram o ZIP distribuível. Se a instalação veio do repositório, podem existir outras pastas, como `tests/`, `tools/` e arquivos históricos; isso não altera a separação entre programa, dados privados e legado.
+As pastas de desenvolvimento, relatórios de teste e dados de usuários não integram o ZIP distribuível. Se a instalação veio do repositório, podem existir outras pastas, como `tests/`, `tools/` e arquivos históricos; isso não altera a separação entre programa e dados privados.
 
 ## Como o sistema funciona durante o exercício
 
@@ -77,15 +75,13 @@ O fluxo básico é **preparar → conferir → encaminhar → revisar/aprovar �
 
 Por exemplo: desenhar uma linha em Editar cria trabalho privado; selecionar essa camada em Efeitos → Normas de comando gera uma cópia para o processo de decisão; somente a efetivação incorpora o resultado à situação oficial. Alterar depois a linha privada não altera silenciosamente a cópia já encaminhada.
 
-## Escolha na abertura
+## Abertura do Atlanticador
 
-**Atlanticador — Novo cenário** cria um exercício independente, inicialmente sem tropas, efeitos, propostas ou usuários herdados da AZUVER. Na primeira entrada, cadastre o administrador geral com login, senha e confirmação. O mapa abre centrado em Brasília. Somente após esse primeiro cadastro, a box Importar abre diretamente em Importar operadores. Nos acessos seguintes aparece o login normal.
+Este ZIP contém **somente o Atlanticador**, sem acervo de tropas, usuários, efeitos, propostas ou bancos da AZUVER. Não há cartão de exploração do legado. O Sobre preserva o histórico do projeto.
 
-O cenário novo permanece salvo neste servidor, em `distribution-data/scenario`. Importe operadores, unidades e áreas usando os modelos e recursos da box Importar. Conclua a preparação da base oficial para liberar o ingresso dos partidos. Mantenha as permissões e aprovações do exercício; os poderes livres do legado não se aplicam a esse ambiente.
+Ao iniciar, aparece a tela do Atlanticador centrada em Brasília, escurecida, com o cadastro inicial do administrador: login, senha e confirmação. Após o cadastro, Importar abre diretamente em Importar operadores somente nesse primeiro acesso. Depois, os usuários entram por login normal.
 
-**AZUVER 2026 — Legado** abre sem senha, com um visitante de poderes completos, inclusive aprovações e Mão Divina. O acervo de estudo não contém os cadastros nem as credenciais originais. Cada sessão recebe uma cópia independente: alterações de um visitante não aparecem para os outros.
-
-Atualizar com F5, voltar à abertura ou alternar entre os cartões mantém o experimento. **Encerrar experimento** descarta sua cópia. A sessão expira após oito horas; encerrar ou reiniciar o servidor também encerra os experimentos. Uma nova sessão começa novamente do original. A exportação permite guardar um resultado antes de sair.
+O cenário fica salvo no servidor em `scenario-data`. Prepare instituições, áreas, unidades e operadores antes de liberar o exercício. Fechar o navegador não apaga o exercício.
 
 ## Computador do administrador ou servidor da TI
 
@@ -93,7 +89,7 @@ No computador do administrador, crie o primeiro usuário pelo endereço local in
 
 Em uma instalação da TI, faça esse primeiro cadastro no próprio servidor antes de habilitar o acesso pela rede. Depois a TI configura endereço, HTTPS e inicialização do serviço, conforme sua estrutura. O Atlanticador admite esse uso sem depender do Raspberry da AZUVER. As regras de primeira configuração e a opção `--secure-cookie` estão em `serve.py`; não remova essas proteções para contornar uma configuração de rede.
 
-O administrador deve providenciar cópias consistentes de `distribution-data/scenario`, com o serviço parado ou usando backup SQLite. Essa pasta guarda os dados privados do novo exercício: não a inclua em pacotes de distribuição. Experimentos do legado são temporários e não entram nesse backup.
+O administrador deve providenciar cópias consistentes de `scenario-data`, com o serviço parado ou usando backup SQLite. Essa pasta guarda os dados privados do novo exercício: não a inclua em pacotes de distribuição.
 
 ## Para pedir ajuda a uma IA
 
@@ -107,7 +103,7 @@ A máquina que inicia o programa é o servidor. O administrador e os demais oper
 
 No Windows, o iniciador tenta abrir o navegador automaticamente. Mantenha sua janela aberta durante o uso; Ctrl+C encerra o servidor. O endereço local padrão é **http://127.0.0.1:8787/**. Esse endereço aponta para o próprio computador e não serve como link para os colegas em outras máquinas. Para acesso pela rede, a TI ou a IA precisa configurar o endereço adequado.
 
-Cada instalação tem seu próprio exercício permanente. Copiar somente o programa para outra máquina não transfere o exercício preparado. Em instalações obtidas por Git, confira se o acervo higienizado `distribution/legacy` também está presente.
+Cada instalação tem seu próprio exercício permanente. Copiar somente o programa para outra máquina não transfere o exercício preparado. O repositório pode manter materiais históricos adicionais; o ZIP de distribuição não inclui o acervo AZUVER.
 
 | Decisão | Computador do administrador | Servidor da TI |
 | --- | --- | --- |
@@ -133,7 +129,7 @@ Uma sequência de preparação é:
 
 Adicionar um rascunho ao mapa não conclui a preparação da base. Confira o conteúdo efetivamente gravado antes de liberar o exercício.
 
-Depois de criado o administrador, o cartão Novo cenário conduz ao exercício existente. Ele não apaga a base nem cria outro exercício a cada clique. Para manter exercícios independentes, organize instâncias com pastas de dados distintas, com auxílio da IA ou da TI.
+Depois de criado o administrador, a abertura conduz ao login do exercício existente. Ela não apaga a base nem cria outro exercício a cada acesso. Para manter exercícios independentes, organize instâncias com pastas de dados distintas, com auxílio da IA ou da TI.
 
 ## Importar operadores: modelo, conferência e credenciais
 
@@ -275,7 +271,7 @@ A proposta pode ser devolvida ou negada; o estado e o histórico mostram o que o
 
 **Rascunho**, **em aprovação**, **aprovado**, **agendado** e **efetivado** não são equivalentes. A situação oficial muda na efetivação; uma alteração com início futuro pode ficar agendada. O relógio configurável é a referência visual do jogo e não muda os agendamentos reais dos efeitos.
 
-Mão Divina e intervenções administrativas são exceções autorizadas, registradas no histórico, e não o procedimento cotidiano. O visitante do legado possui poderes ampliados apenas na sua cópia temporária. Antes do exercício, confira o fluxo com contas fictícias de cada função e verifique o resultado na situação oficial e nas visões dos partidos.
+Mão Divina e intervenções administrativas são exceções autorizadas, registradas no histórico, e não o procedimento cotidiano. Antes do exercício, confira o fluxo com contas fictícias de cada função e verifique o resultado na situação oficial e nas visões dos partidos.
 
 ### Cadastro e primeiro ingresso dos operadores
 
@@ -313,13 +309,7 @@ No modo **Corrido**, o tempo real desde a meia-noite da referência é multiplic
 
 No modo **Expediente**, configure início, término e dias da semana em horário de Brasília. A contagem parte de 00h no início do expediente, com a velocidade escolhida. Das 08h às 16h a 3×, às 12h reais são 12h no jogo; às 16h, o dia encerra em 24h. O visor aguarda o próximo expediente, que começa automaticamente em 00h do dia D seguinte. Dias da semana desmarcados não abrem outro dia de jogo. Se a velocidade atingir 24h antes do término, o visor fica limitado a 24h até encerrar aquele expediente; o próximo dia só abre no próximo expediente. Com velocidade menor, o dia encerra no horário de jogo alcançado.
 
-A configuração é compartilhada com os operadores e permanece no servidor. Abrir ou fechar o navegador, salvar novamente ou reiniciar o serviço não reinicia a contagem. Configurações anteriores marcadas como pausadas passam a seguir esse modelo automático. Ajustar o relógio **não efetiva efeitos nem modifica seus registros de horário**. No legado, cada visitante altera apenas sua cópia; sem ajustes, mantém-se o calendário histórico da AZUVER.
-
-## Capacidade e sessão do legado
-
-Ao abrir o cartão do legado, o servidor prepara uma cópia temporária. A primeira abertura pode demorar durante essa preparação. Abas do mesmo navegador compartilham a escolha de ambiente; se uma aba informar que o ambiente mudou, retorne à abertura.
-
-O limite padrão é de oito experimentos simultâneos por servidor. Cada um ocupa espaço próprio em disco, incluindo um banco descompactado. A TI pode ajustar a capacidade conforme os recursos disponíveis. O exercício permanente não é apagado quando você encerra um experimento do legado.
+A configuração é compartilhada com os operadores e permanece no servidor. Abrir ou fechar o navegador, salvar novamente ou reiniciar o serviço não reinicia a contagem. Configurações anteriores marcadas como pausadas passam a seguir esse modelo automático. Ajustar o relógio **não efetiva efeitos nem modifica seus registros de horário**.
 
 ## Orientação para a TI
 
@@ -329,12 +319,10 @@ A execução padrão escuta somente o próprio computador. A TI configura a escu
 
 | Opção | Finalidade |
 | --- | --- |
-| `--distribution` | Abrir o pacote com exercício permanente e legado isolado. |
+| `--scenario` | Iniciar o exercício independente, vazio no primeiro uso. |
 | `--host` e `--port` | Definir endereço de escuta e porta; padrão `127.0.0.1:8787`. |
 | `--data-dir` | Definir a pasta permanente; usar uma pasta própria e preservar seu conteúdo. |
 | `--secure-cookie` | Usar cookies seguros quando servido por HTTPS. |
-| `--legacy-dir` | Selecionar outro acervo previamente higienizado e validado, nunca dados operacionais. |
-| `--legacy-limit` | Ajustar o máximo de experimentos simultâneos; padrão oito. |
 
 Ao atualizar, preserve os dados e confirme o endereço realmente usado pelos operadores. A configuração da rede deve atender ao exercício e às regras da organização.
 
@@ -342,10 +330,8 @@ Ao atualizar, preserve os dados e confirme o endereço realmente usado pelos ope
 
 | Conteúdo | Local e persistência |
 | --- | --- |
-| Exercício permanente | `distribution-data/scenario`, ou a pasta indicada em `--data-dir`; dados privados salvos no servidor. |
+| Exercício permanente | `scenario-data`, ou a pasta indicada em `--data-dir`; dados privados salvos no servidor. |
 | Desenhos e rascunhos privados | Armazenamento do navegador, associado ao operador e cenário. |
-| Acervo original do legado | `distribution/legacy`, incluído no pacote e validado por manifesto. |
-| Experimentos do legado | Pastas temporárias independentes, descartadas ao encerrar, expirar ou reiniciar. |
 | Exportações | Arquivos baixados pelo operador, no destino escolhido. |
 
 Para backup completo, pare o serviço e copie a pasta do exercício permanente ou peça à TI uma cópia consistente pelo mecanismo de backup SQLite. Copiar apenas um banco aberto pode deixar alterações de fora. Preserve também os desenhos privados importantes do navegador.
@@ -358,7 +344,7 @@ O aplicativo avisa quando há mais de 5.000 símbolos pelo risco de lentidão. �
 
 Você pode pedir: “Leia as instruções deste pacote e me ajude a iniciar o Atlanticador no meu computador. Explique as escolhas em linguagem simples, preserve qualquer exercício existente e confira a abertura no navegador.” Para uso na TI, acrescente a necessidade de acesso por outras máquinas e quem cuidará da hospedagem.
 
-Dentro do ZIP, `AGENTS.md` também apresenta as orientações para agentes de programação. A IA deve verificar os arquivos reais, distinguir exercício permanente de experimento temporário, utilizar os modelos CSV do aplicativo e preservar autenticação e aprovações. Alterações e testes devem usar cópias ou dados fictícios.
+Dentro do ZIP, `AGENTS.md` também apresenta as orientações para agentes de programação. A IA deve verificar os arquivos reais, identificar a pasta privada do exercício, utilizar os modelos CSV do aplicativo e preservar autenticação e aprovações. Alterações e testes devem usar cópias ou dados fictícios.
 
 Ao pedir suporte, informe a versão, o ambiente escolhido, a ação e a mensagem exibida. Uma captura ajuda; oculte senhas e dados pessoais. Uma dúvida de interface normalmente não exige compartilhar a base inteira.
 
@@ -366,7 +352,7 @@ Ao pedir suporte, informe a versão, o ambiente escolhido, a ação e a mensagem
 
 - **Tutorial**, no aplicativo: orientação visual das ferramentas.
 - [Guia de edição cartográfica](docs/EDICAO-CARTOGRAFICA.md): camadas, seleção, normas, texto e exportação.
-- [Separação dos ambientes 3.0](docs/VERSAO-3.0.md): distribuição e isolamento do legado.
+- [Separação dos ambientes 3.0](docs/VERSAO-3.0.md): estrutura da versão e exercício independente.
 - [Instruções para IA](INSTRUCOES-PARA-IA.md): instalação e manutenção.
 
 As convenções auxiliam a representação. Planejamento, arbitragem e conferência doutrinária permanecem sob responsabilidade da direção do exercício.

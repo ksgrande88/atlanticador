@@ -19,6 +19,8 @@ O manifesto lista 506 arquivos do acervo. Identificadores técnicos e referênci
 
 ## Instalação e entrega
 
+A entrega final foi ajustada para conter somente o Atlanticador, sem acervo AZUVER, com cadastro inicial direto e dados novos em `scenario-data`. As contagens do legado acima documentam a revisão do modo histórico separado; não indicam conteúdo do ZIP.
+
 O ZIP é construído por `tools/build_distribution.py`, com README próprio de distribuição e instruções para IA. A conferência final inclui extração em pasta nova, verificação do manifesto e abertura no navegador. O relatório da entrega identifica o commit publicado e o SHA-256 do ZIP; esses identificadores não ficam neste documento para evitar uma referência circular ao pacote.
 
 ## Limites
