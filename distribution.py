@@ -91,7 +91,7 @@ class ExperimentSituation(Situation):
 
 
 class Experiments:
-    def __init__(self, directory, seed, assets, *, lifetime=SESSION_SECONDS, limit=8):
+    def __init__(self, directory, seed, assets, *, lifetime=SESSION_SECONDS, limit=8, warm_legacy=False):
         self.directory = Path(directory).resolve()
         self.directory.mkdir(parents=True, exist_ok=True)
         self.seed = Path(seed).resolve() if seed else None
@@ -103,11 +103,53 @@ class Experiments:
         self.closing = False
         self.condition = threading.Condition(self.lock)
         self.prepared_database = None
+        self.warm_legacy = warm_legacy and bool(self.seed)
+        self.spare = self.directory / 'legacy-spare'
+        self.refill = None
         if self.seed:
             from legacy_export import validate_seed
             if not (self.seed / 'situation.sqlite3').is_file():
                 self.prepared_database = self.directory / 'legacy-template.sqlite3'
             validate_seed(self.seed, unpacked_database=self.prepared_database)
+        if self.warm_legacy:
+            self._prepare_spare()
+
+    def _copy_legacy(self, folder):
+        # Bundled icons are already validated. Their copies stay fresh for the session.
+        shutil.copytree(self.seed, folder, copy_function=shutil.copy,
+                        ignore=shutil.ignore_patterns('situation.sqlite3.xz',
+                                                      'situation.sqlite3.gz'))
+        if self.prepared_database is not None:
+            shutil.copyfile(self.prepared_database, folder / 'situation.sqlite3')
+
+    def _prepare_spare(self):
+        staging = self.directory / 'legacy-spare-staging'
+        try:
+            self._copy_legacy(staging)
+            with self.lock:
+                if not self.closing:
+                    staging.rename(self.spare)
+        except OSError:
+            # A session can still try the normal copy if prewarming fails.
+            pass
+        finally:
+            if staging.is_dir():
+                shutil.rmtree(staging, ignore_errors=True)
+            with self.lock:
+                self.refill = None
+
+    def _take_spare(self, folder):
+        if not self.warm_legacy:
+            return False
+        with self.lock:
+            if not self.spare.is_dir():
+                return False
+            self.spare.rename(folder)
+            # Replenish after the browser's initial downloads to avoid competing for disk.
+            self.refill = threading.Timer(30, self._prepare_spare)
+            self.refill.daemon = True
+            self.refill.start()
+            return True
 
     def start(self, previous=None, *, empty=False):
         self.expire()
@@ -122,14 +164,8 @@ class Experiments:
         try:
             if empty:
                 folder.mkdir(mode=0o700)
-            else:
-                # Imported icons are already bundled and validated. Give the
-                # private copies a fresh cache age for this short session.
-                shutil.copytree(self.seed, folder, copy_function=shutil.copy,
-                                ignore=shutil.ignore_patterns('situation.sqlite3.xz',
-                                                              'situation.sqlite3.gz'))
-                if self.prepared_database is not None:
-                    shutil.copyfile(self.prepared_database, folder / 'situation.sqlite3')
+            elif not self._take_spare(folder):
+                self._copy_legacy(folder)
             expires=time.time()+self.lifetime
             auth=ExperimentAuth(folder,identity,expires)
             situation=ExperimentSituation(folder,self.assets,auth.accounts,structured_map=True)
@@ -175,6 +211,11 @@ class Experiments:
             self.closing=True
             while self.pending:self.condition.wait()
             identities=list(self.items)
+            refill = self.refill
+            if refill is not None:
+                refill.cancel()
+        if refill is not None:
+            refill.join()
         for identity in identities:self.discard(identity)
 
 

@@ -628,7 +628,7 @@ def main():
             parser.error('O pacote higienizado do legado não foi encontrado. Prepare-o antes de iniciar a distribuição.')
         experiment_directory = tempfile.TemporaryDirectory(prefix='atlanticador-experiments-')
         try:
-            experiments = Experiments(experiment_directory.name, seed, ROOT / 'frontend/assets/status',limit=args.legacy_limit)
+            experiments = Experiments(experiment_directory.name, seed, ROOT / 'frontend/assets/status',limit=args.legacy_limit, warm_legacy=args.explore)
         except (ValueError, OSError) as error:
             parser.error(str(error))
         handler_type = handler_class(Handler, experiments,explore_only=args.explore)
