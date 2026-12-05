@@ -63,6 +63,8 @@ def page(name, shell, *, demo=False):
     # Reuse the real application shell; no session or operational data is exposed.
     shell = re.sub(r'<script\b[^>]*>.*?</script>', '', shell, flags=re.S)
     shell = brand(name, shell)
+    # Entry routes can be nested (/demo/login); assets belong to the site root.
+    shell = shell.replace('href="./', 'href="/').replace('src="./', 'src="/')
     config = json.dumps({'name': name,'demo':demo}, ensure_ascii=False).replace('<', '\\u003c')
     entry = '<link rel="stylesheet" href="/src/scenario-entry.css">'
     shell = shell.replace('</head>', entry + '</head>')

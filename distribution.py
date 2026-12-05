@@ -189,6 +189,17 @@ def handler_class(base, experiments, *, explore_only=False):
             from urllib.parse import urlsplit
             path = urlsplit(self.path).path
             env = self.environment()
+            if not post and explore_only and path=='/explorar':
+                import re
+                shell=(Path(__file__).resolve().parent/'frontend/viewer.html').read_text(encoding='utf-8')
+                shell=re.sub(r'<script\b[^>]*type="module"[^>]*>.*?</script>','',shell,flags=re.S)
+                shell=shell.replace('href="./','href="/').replace('src="./','src="/')
+                shell=shell.replace('</body>','<script type="module" src="/src/legacy-entry.mjs"></script></body>')
+                payload=shell.encode('utf-8')
+                self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(payload)));self.end_headers();self.wfile.write(payload);return
+            if not post and explore_only and path in ('/vendor/leaflet-rotate/leaflet-rotate.js','/vendor/polygon-clipping/polygon-clipping.js','/vendor/fflate/fflate.js','/src/legacy-entry.mjs','/src/viewer.css','/src/effects-panel.css','/src/confrontations.css','/src/tutorial.css','/src/about.css','/src/viewer-icons.mjs','/vendor/leaflet/leaflet.js','/vendor/leaflet/leaflet.css'):
+                self.scenario_mode=True
+                return super().do_GET()
             public_asset=path in ('/src/login.css','/src/access-card.css') or path.startswith('/assets/login/')
             if not post and public_asset:return super().do_GET()
             if not post and path=='/api/distribution/info':
