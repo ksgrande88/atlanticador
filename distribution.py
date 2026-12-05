@@ -123,8 +123,11 @@ class Experiments:
             if empty:
                 folder.mkdir(mode=0o700)
             else:
-                shutil.copytree(self.seed, folder, ignore=shutil.ignore_patterns(
-                    'situation.sqlite3.xz', 'situation.sqlite3.gz'))
+                # Imported icons are already bundled and validated. Give the
+                # private copies a fresh cache age for this short session.
+                shutil.copytree(self.seed, folder, copy_function=shutil.copy,
+                                ignore=shutil.ignore_patterns('situation.sqlite3.xz',
+                                                              'situation.sqlite3.gz'))
                 if self.prepared_database is not None:
                     shutil.copyfile(self.prepared_database, folder / 'situation.sqlite3')
             expires=time.time()+self.lifetime
