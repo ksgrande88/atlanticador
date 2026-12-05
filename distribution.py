@@ -164,8 +164,9 @@ class Experiments:
         for identity in identities:self.discard(identity)
 
 
-def handler_class(base, experiments):
+def handler_class(base, experiments, *, explore_only=False):
     class DistributionHandler(base):
+        exploration_only=explore_only
         def environment_cookie(self, value, age=SESSION_SECONDS):
             return f'{ENV_COOKIE}={value}; Path=/; HttpOnly; SameSite=Strict; Max-Age={age}' + ('; Secure' if self.secure_cookie else '')
 
@@ -181,7 +182,16 @@ def handler_class(base, experiments):
             path = urlsplit(self.path).path
             env = self.environment()
             if not post and path=='/api/distribution/info':
-                return self.reply(200,{'application':'Atlanticador','version':'3.0','distribution':True})
+                return self.reply(200,{'application':'Atlanticador','version':'3.0','distribution':True,'exploration_only':explore_only})
+            if explore_only:
+                if post and (path in ('/api/distribution/new','/api/scenario/setup') or path.startswith('/api/control/scenario/users/')):
+                    return self.reply(403,{'error':'Cadastro desativado no modo de exploração.'})
+                if not post and (path in ('/','/index.html','/inicio','/inicio.html','/login','/login.html') or path=='/mapa' and not env.startswith('legacy.')):
+                    previous=env.partition('.')[2] if env.startswith('legacy.') else None
+                    try: identity=experiments.start(previous)
+                    except SituationError as error:return self.reply(error.status,{'error':str(error)})
+                    except OSError:return self.reply(503,{'error':'Não foi possível preparar a exploração.'})
+                    self.send_response(303);self.send_header('Location','/mapa');self.send_header('Set-Cookie',self.environment_cookie('legacy.'+identity));self.end_headers();return
             if not post and path in ('/', '/index.html', '/inicio', '/inicio.html'):
                 self.path = '/inicio.html'
                 return super().do_GET()
@@ -210,7 +220,7 @@ def handler_class(base, experiments):
                 if not item or item.get('closed') or item['expires'] <= time.time():
                     if item: item['lock'].release()
                     if not post and path in ('/mapa', '/login', '/viewer.html'):
-                        self.send_response(303); self.send_header('Location', '/inicio'); self.end_headers(); return
+                        self.send_response(303); self.send_header('Location', '/' if explore_only else '/inicio'); self.end_headers(); return
                     return self.reply(401, {'error': 'Experimento encerrado. Abra o legado novamente.', 'experiment_expired': True})
                 try:
                     self.auth, self.situation, self.sources = item['auth'], item['situation'], item['sources']

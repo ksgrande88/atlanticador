@@ -89,6 +89,13 @@ if(session.legacy_experiment){
   $('logout').textContent='Encerrar experimento';
   $('logout').title='Descartar as alterações desta sessão e voltar à abertura';
   document.body.classList.add('legacy-experiment');
+  if(session.exploration_only){
+    document.title='ATLANTICADOR · AZUVER 2026 — Exploração';
+    document.querySelector('.viewer-release span').textContent='Versão 3.0';
+    document.querySelector('.edition').textContent='AZUVER 2026 · Exploração';
+    $('logout').textContent='Reiniciar exploração';
+    $('logout').title='Descartar as alterações desta sessão e reabrir o acervo original';
+  }
 }
 const mapCache=createMapCache(session.user);
 const allowedSources = new Set(session.user.allowed_sources || []);

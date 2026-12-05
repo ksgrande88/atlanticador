@@ -205,6 +205,9 @@ class Handler(SimpleHTTPRequestHandler):
                        'password_change_required': session.get('password_change_required', False),
                        'confrontation_permissions': rights}
             payload['can_import_users'] = bool(actor and actor['function'] == 'ch_direx')
+            if getattr(self,'exploration_only',False):
+                payload['exploration_only']=True
+                payload['can_import_users']=False
             if actor and actor.get('legacy_experiment'):
                 payload['legacy_experiment'] = True
                 payload['experiment_expires'] = session['expires']
@@ -570,6 +573,7 @@ def main():
     parser.add_argument('--data-dir', type=Path)
     parser.add_argument('--scenario', action='store_true', help='Instância independente para um exercício')
     parser.add_argument('--distribution', action='store_true', help='Abertura 3.0: exercício novo e experimentos AZUVER isolados')
+    parser.add_argument('--explore', action='store_true', help='AZUVER de exploração: acesso direto, sem login ou cadastro, cópia por visitante')
     parser.add_argument('--legacy-dir', type=Path, help='Cópia higienizada do legado; nunca a pasta de dados operacionais')
     parser.add_argument('--legacy-limit', type=int, default=8, help='Máximo de experimentos simultâneos por servidor')
     parser.add_argument('--secure-cookie', action='store_true', help='Ativar quando servido por HTTPS')
@@ -578,6 +582,7 @@ def main():
     parser.add_argument('--allow-party-preview', action='store_true', help='Teste local: consulta segregada dos partidos antes do fechamento')
     parser.add_argument('--structured-map', action='store_true', help='Laboratório: estado por JSON e KMZ sob demanda')
     args = parser.parse_args()
+    if args.explore:args.distribution=True
     if args.legacy_limit<1:parser.error('O limite de experimentos deve ser pelo menos 1.')
     if args.distribution:
         args.scenario = True
@@ -600,7 +605,7 @@ def main():
         auth_type,situation_type=ScenarioAuth,ScenarioSituation
     auth = auth_type(args.data_dir / 'accounts.json')
     situation = situation_type(args.data_dir, ROOT / 'frontend/assets/status', auth.accounts, structured_map=args.structured_map)
-    if args.scenario and not scenario_name(situation) and (
+    if args.scenario and not args.explore and not scenario_name(situation) and (
         args.host not in ('127.0.0.1', 'localhost') or args.secure_cookie
     ):
         parser.error('Crie o cenário no próprio servidor em http://127.0.0.1 antes de habilitar o acesso pela rede.')
@@ -623,7 +628,7 @@ def main():
             experiments = Experiments(experiment_directory.name, seed, ROOT / 'frontend/assets/status',limit=args.legacy_limit)
         except (ValueError, OSError) as error:
             parser.error(str(error))
-        handler_type = handler_class(Handler, experiments)
+        handler_type = handler_class(Handler, experiments,explore_only=args.explore)
     def scheduled_effects():
         while not sources.stop.wait(1):
             try:
