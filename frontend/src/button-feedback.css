@@ -2,3 +2,5 @@ button:enabled:active{translate:0 1px;filter:brightness(1.2);box-shadow:inset 0 
 button.is-clicked{animation:button-click-feedback .2s ease-out}
 @keyframes button-click-feedback{0%{outline:2px solid #ffe4a9;outline-offset:1px;filter:brightness(1.25)}100%{outline-color:transparent;outline-offset:3px}}
 @media(prefers-reduced-motion:reduce){button.is-clicked{animation:none;outline:2px solid #ffe4a9}button:enabled:active{translate:none}}
+
+button[aria-disabled="true"][data-blocked-reason]{opacity:.55;cursor:help}

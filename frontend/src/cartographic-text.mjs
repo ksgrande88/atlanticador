@@ -1,3 +1,4 @@
+import {showWarning} from './feedback.mjs';
 import {dockBox} from './box-dock.mjs';
 export const textFonts=['Arial','Georgia','Times New Roman','Verdana','Courier New'];
 export function textOutline(color,mode='auto'){if(mode==='none')return 'none';if(mode==='light')return '#ffffff';if(mode==='dark')return '#111111';const channels=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return channels.reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0)<.18?'#ffffff':'#111111';}
@@ -23,7 +24,7 @@ export function textComposer({main,onPlace,onUpdate,onAction}){
  function updatePreview(){boldButton.setAttribute('aria-pressed',String(bold.checked));}
  const status=el('p');status.setAttribute('role','status');
  function values(){if(!content.value.trim())throw Error('Escreva o texto.');if(!size.reportValidity())throw Error('Confira o tamanho da fonte.');if(!spacing.reportValidity())throw Error('Confira o espaçamento entre linhas.');return {textContent:content.value,textFont:font.value,textSize:Number(size.value),textBold:bold.checked,textSpacing:Number(spacing.value),textOutline:outline.value,color:color.value,opacity:1-Number(opacity.value)/100,cartographicLabel:false,labelScale:0};}
- function attempt(fn){try{fn();status.textContent='';}catch(e){status.textContent=e.message;}}
+ function attempt(fn){try{fn();status.textContent='';}catch(e){status.textContent=e.message;showWarning(e.message);}}
  for(const input of [...Object.values(controls),opacity]){input.addEventListener('input',()=>{updatePreview();if(editing)attempt(()=>onUpdate(values(),false));});input.addEventListener('change',()=>{if(editing)attempt(()=>onUpdate(values(),true));});}
  const place=el('button','Posicionar texto');place.className='control';place.onclick=()=>attempt(()=>{onPlace(values());editing=false;panel.hidden=true;});body.append(place);
  const actions=el('div');actions.className='cartographic-actions';for(const name of ['Mover','Girar manualmente','Duplicar','Excluir']){const b=el('button',name);b.className='control';if(name==='Girar manualmente'){b.textContent='Girar';b.setAttribute('aria-label',name);b.title=name;}b.onclick=()=>attempt(()=>{onAction(name);if(name==='Excluir')panel.hidden=true;});actions.append(b);}const fresh=el('button','Novo texto');fresh.className='control';fresh.onclick=()=>{editing=false;content.value='';updatePreview();actions.hidden=true;place.hidden=false;content.focus();};body.append(actions,fresh,status);

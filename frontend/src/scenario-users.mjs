@@ -1,3 +1,4 @@
+import {blockUntil,showWarning} from './feedback.mjs';
 const MODEL = '\ufeff' + [
   'login;nome;partido;email;perfil;posto;funcao;celula;estrutura;secao;cargo',
   'capsicrano;Sicrano;direx;direx.operador@example.com;;Cap;adjunto;Logística;;;',
@@ -36,6 +37,11 @@ export function installScenarioUsers(session) {
   const results = dialog.querySelector('[data-results]');
   let reviewed = null;
   let credentials = [];
+  function updateAvailability() {
+    blockUntil(preview, file.files.length ? '' : 'Escolha o CSV de operadores para conferir.');
+    blockUntil(save, reviewed ? '' : 'Confira o CSV e corrija os erros antes de gravar os operadores.');
+  }
+  updateAvailability();
 
   function addResult(text) {
     const row = document.createElement('li');
@@ -72,10 +78,11 @@ export function installScenarioUsers(session) {
       }
     } catch (error) {
       status.textContent = error.message;
+      showWarning(error.message);
     } finally {
       file.disabled = false;
-      preview.disabled = !file.files.length;
-      save.disabled = !reviewed;
+      preview.disabled = save.disabled = false;
+      updateAvailability();
     }
   }
 
@@ -83,8 +90,7 @@ export function installScenarioUsers(session) {
   file.onchange = () => {
     fileName.textContent = file.files[0]?.name || 'Nenhum arquivo selecionado';
     reviewed = null;
-    preview.disabled = !file.files.length;
-    save.disabled = true;
+    updateAvailability();
     status.textContent = '';
     results.replaceChildren();
   };
@@ -102,7 +108,8 @@ export function installScenarioUsers(session) {
       await run('preview', 'Conferindo usuários…', csv);
     } catch {
       status.textContent = 'Não foi possível ler o arquivo. Salve-o como CSV UTF-8.';
-      file.disabled = preview.disabled = false;
+      file.disabled = preview.disabled = save.disabled = false;
+      updateAvailability();
     }
   };
   save.onclick = () => {

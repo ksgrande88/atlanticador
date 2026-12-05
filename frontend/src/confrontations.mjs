@@ -3,7 +3,7 @@ import {MODELS,FIRE,FACTORS,POSITIONS,VISIBILITY,defaultParams,runModels,newSeed
 import {controlResponse} from './control-response.mjs';
 import {effectMapTools} from './effect-map-tools.mjs';
 import {dockBox} from './box-dock.mjs';
-import {showError,showWarning,showNotice} from './feedback.mjs';
+import {blockUntil,showError,showWarning,showNotice} from './feedback.mjs';
 
 const cells=[['movman','Movimento e Manobra'],['fogos','Fogos'],['logistica','Logística'],['c2ge','C2/GE/Ciber'],['protecao','Proteção'],['moral','Operações Psicológicas']];
 const responseTitle=(key,label)=>key==='moral'?'Moral — Operações Psicológicas':'Cálculo do PRC - '+label;
@@ -45,7 +45,17 @@ export function installConfrontations({session,map,onMapMode=()=>{},refreshSourc
  create.hidden=cancel.hidden=true;const listTools=el('div',null,'confrontation-list-tools');listTools.append(reloadButton,clone);toolbar.append(create,cancel,listTools);panel.append(heading,toolbar,list,message,detail);
  const panelDock=dockBox(panel,{kind:'confrontation',title:'Confronto',onClose:close});
  const rights=()=>draft?.permissions||status?.confrontation_permissions||{};
- function updateToolbar(){const permissions=rights();create.hidden=!permissions.manage;clone.hidden=!permissions.manage;clone.disabled=!draft;cancel.hidden=!permissions.cancel;cancel.disabled=!draft||!['rascunho','devolvido','negado','em_aprovacao','aguardando_direx'].includes(draft.status)||['em_aprovacao','aguardando_direx'].includes(draft.status)&&!(permissions.divine||permissions.chief||permissions.final);}
+ function updateToolbar(){
+  const permissions=rights();
+  create.hidden=!permissions.manage;
+  clone.hidden=!permissions.manage;
+  cancel.hidden=!permissions.cancel;
+  blockUntil(clone,draft?'':'Selecione um registro para clonar.');
+  const awaitingApproval=['em_aprovacao','aguardando_direx'].includes(draft?.status);
+  const mayCancel=draft&&['rascunho','devolvido','negado','em_aprovacao','aguardando_direx'].includes(draft.status)
+    &&(!awaitingApproval||permissions.divine||permissions.chief||permissions.final);
+  blockUntil(cancel,mayCancel?'':draft?'O registro não pode ser cancelado nesta etapa.':'Selecione um registro para cancelar.');
+ }
  function preparationPending(){const pending=[];if(!draft.description?.trim())pending.push('descrição');if(!draft.initiative)pending.push('iniciativa');if(!['azul','vermelho'].every(source=>draft.units.some(u=>u.source===source)))pending.push('seleção dos dois partidos');if(!draft.units.length||!draft.units.every(u=>u.identity_confirmed&&u.echelon&&u.nature))pending.push('identificação das tropas');const missing=cells.filter(([key])=>!draft.responses[key]).map(([,label])=>label);if(missing.length)pending.push('pareceres: '+missing.join(', '));return pending;}
  function refreshSubmission(){if(!draft)return;const pending=preparationPending(),accepted=draft.reviewed;const send=detail.querySelector('[data-submit-confrontation]');if(send)send.disabled=pending.length>0||!accepted;const note=detail.querySelector('[data-submission-pending]');if(note){const all=[...pending];if(!accepted)all.push('Aceitar simulação');note.textContent=all.length?'Para enviar: '+all.join(' · '):'Simulação aceita. Reposicionamento opcional; pronto para enviar.';}}
  function touch({movement=false}={}){dirty=true;if(draft){if(!movement)draft.reviewed=false;draft.approvals=[];}refreshSubmission();}

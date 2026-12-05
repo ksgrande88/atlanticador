@@ -17,3 +17,14 @@ export function showNotice(message,{kind='info'}={}){
 }
 export function showError(error){showNotice(error?.message||String(error),{kind:'error'});}
 export function showWarning(message){showNotice(message,{kind:'warning'});}
+
+/** Keep prerequisite help reachable by mouse, touch and keyboard. */
+export function blockUntil(button, reason) {
+ if(reason){
+  button.dataset.blockedReason=reason;
+  button.setAttribute('aria-disabled','true');
+ }else{
+  delete button.dataset.blockedReason;
+  button.removeAttribute('aria-disabled');
+ }
+}

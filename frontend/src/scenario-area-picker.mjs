@@ -1,3 +1,4 @@
+import {blockUntil,showWarning} from './feedback.mjs';
 import {GEOGRAPHY_PRESETS, readGeographyPreset} from './geography-workspace.mjs';
 import {circleDefinition} from './scenario-circle-editor.mjs';
 
@@ -53,19 +54,19 @@ export function createAreaPicker({preview,add,remove,current,draw,edit}) {
   const colorLabel=document.createElement('label');colorLabel.append('Cor ',color);
   const opacityLabel=document.createElement('label');opacityLabel.append('Transparência ',opacity);
   const status=document.createElement('p');status.setAttribute('role','status');
-  const button=document.createElement('button');button.type='button';button.className='control';button.textContent='Adicionar';button.disabled=true;
+  const button=document.createElement('button');button.type='button';button.className='control';button.textContent='Adicionar';blockUntil(button,'Escolha uma área nas sugestões para adicionar.');
   const included=document.createElement('select');included.multiple=true;included.size=4;
   const includedLabel=document.createElement('label');includedLabel.className='confrontation-field';includedLabel.append('Áreas incluídas',included);
   const actions=document.createElement('div'), tools=document.createElement('div');
   function control(parent,text,action){
     const item=document.createElement('button');item.type='button';item.className='control';item.textContent=text;
-    item.onclick=()=>{try{action();}catch(error){status.textContent=error.message;}};parent.append(item);return item;
+    item.onclick=()=>{try{action();}catch(error){status.textContent=error.message;showWarning(error.message);}};parent.append(item);return item;
   }
   actions.append(button);
   const chosen=()=>[...included.selectedOptions].map(option=>option.value);
   const selectedForRemoval=()=>chosen().length?chosen():selected&&current().has(selected.id)?[selected.id]:[];
   const removeButton=control(actions,'Remover',()=>{
-    remove(selectedForRemoval());preview(null);selected=null;search.value='';button.disabled=true;refresh();status.textContent='Áreas removidas.';
+    remove(selectedForRemoval());preview(null);selected=null;search.value='';blockUntil(button,'Escolha uma área nas sugestões para adicionar.');refresh();status.textContent='Áreas removidas.';
   });
   function applyGeometry(operator,label){
     const ids=chosen(),entries=ids.map(id=>current().get(id));
@@ -98,10 +99,10 @@ export function createAreaPicker({preview,add,remove,current,draw,edit}) {
     });
   });
   function updateButtons(){
-    removeButton.disabled=!selectedForRemoval().length;
-    editButton.disabled=chosen().length!==1;
+    blockUntil(removeButton,selectedForRemoval().length?'':'Selecione uma área incluída para remover.');
+    blockUntil(editButton,chosen().length===1?'':'Selecione uma única área incluída para editar.');
     convertButton.hidden=chosen().length!==1||!circleDefinition(current().get(chosen()[0]).area);
-    for(const item of combinations)item.disabled=chosen().length<2;
+    for(const item of combinations)blockUntil(item,chosen().length>=2?'':'Selecione pelo menos duas áreas incluídas.');
   }
   function refresh(id){
     included.replaceChildren(...[...current()].map(([key,{area}])=>new Option(area.name,key)));
@@ -125,9 +126,9 @@ export function createAreaPicker({preview,add,remove,current,draw,edit}) {
         item.onclick=()=>{
           try{
             selected=entry.id?entry:randomArea(countries);
-            search.value=entry.label;list.hidden=true;button.disabled=false;included.selectedIndex=-1;updateButtons();
+            search.value=entry.label;list.hidden=true;blockUntil(button,'');included.selectedIndex=-1;updateButtons();
             preview(selected,style(),true);status.textContent=selected.name;
-          }catch(error){status.textContent=error.message;}
+          }catch(error){status.textContent=error.message;showWarning(error.message);}
         };
         list.append(item);
       }
@@ -135,7 +136,7 @@ export function createAreaPicker({preview,add,remove,current,draw,edit}) {
     }catch(error){if(request===revision)list.textContent=error.message;}
   }
   search.onfocus=()=>{if(selected)search.select();suggestions();};
-  search.oninput=()=>{selected=null;button.disabled=true;included.selectedIndex=-1;updateButtons();preview(null);suggestions();};
+  search.oninput=()=>{selected=null;blockUntil(button,'Escolha uma área nas sugestões para adicionar.');included.selectedIndex=-1;updateButtons();preview(null);suggestions();};
   search.onkeydown=event=>{
     if(event.key==='ArrowDown'&&!list.hidden){event.preventDefault();list.querySelector('button')?.focus();}
     if(event.key==='Escape'&&!list.hidden){event.preventDefault();event.stopPropagation();list.hidden=true;++revision;}
@@ -147,7 +148,7 @@ export function createAreaPicker({preview,add,remove,current,draw,edit}) {
   button.onclick=()=>{
     if(!selected)return;
     add(selected,style());preview(null);status.textContent=selected.name+' adicionado às instituições.';refresh(selected.id);
-    selected=null;search.value='';button.disabled=true;
+    selected=null;search.value='';blockUntil(button,'Escolha uma área nas sugestões para adicionar.');
   };
   refresh();
   box.addEventListener('atl-scenario-areas-changed',event=>{

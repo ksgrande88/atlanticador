@@ -1,3 +1,4 @@
+import {blockUntil,showWarning} from './feedback.mjs';
 import {readMapFile} from './exchange.mjs';
 import {MILITARY_MODEL, readMilitaryFile} from './military-import.mjs';
 import {draftFile} from './workflow.mjs';
@@ -63,7 +64,7 @@ export function installMapImport({trigger,sources,sourceName,militaryEnabled=fal
   };
   refreshDestinations();
   const status=document.createElement('p');status.setAttribute('role','status');status.textContent='Rascunho local · sem publicação';
-  const add=document.createElement('button');add.type='button';add.className='control';add.textContent='Adicionar ao mapa';add.disabled=true;
+  const add=document.createElement('button');add.type='button';add.className='control';add.textContent='Adicionar ao mapa';blockUntil(add,'Escolha um arquivo para importar.');
   const model=document.createElement('button');model.type='button';model.className='control';model.textContent='Baixar modelo militar CSV';
   model.onclick=()=>download('modelo-tropas.csv','\ufeff'+MILITARY_MODEL,'text/csv;charset=utf-8');
   const filePicker=document.createElement('span');filePicker.className='map-import-file';
@@ -76,14 +77,14 @@ export function installMapImport({trigger,sources,sourceName,militaryEnabled=fal
   const details=document.createElement('ul');
   let incoming=null,busy=false,isMilitary=false;
   async function read(){
-   incoming=null;add.disabled=true;add.hidden=false;add.textContent='Adicionar ao mapa';save.hidden=persist.hidden=true;details.replaceChildren();
+   incoming=null;blockUntil(add,'Escolha um arquivo para importar.');add.hidden=false;add.textContent='Adicionar ao mapa';save.hidden=persist.hidden=true;details.replaceChildren();
    const selected=file.files[0];
    fileName.textContent=selected?.name||'Nenhum arquivo selecionado';
    fileName.title=selected?.name||'';
    if(!selected)return;
    isMilitary=militaryEnabled&&/\.csv$/i.test(selected.name);
    let fixedDestination=false;
-   busy=true;file.disabled=party.disabled=true;status.textContent='Lendo arquivo…';
+   busy=true;file.disabled=party.disabled=true;blockUntil(add,'Aguarde a leitura do arquivo.');status.textContent='Lendo arquivo…';
    try{
     if(isMilitary)incoming=await readMilitaryFile(selected,party.value,Object.fromEntries(available().map(id=>[id,sourceName?.(id)||id])));
     else if(militaryEnabled&&/\.zip$/i.test(selected.name))incoming=await readShapefile(selected,csrf);
@@ -107,12 +108,12 @@ export function installMapImport({trigger,sources,sourceName,militaryEnabled=fal
      }
     }
     if(scene.features.length&&scene.features.every(feature=>feature.militaryId))add.textContent='Visualizar no mapa (temporário)';
-    add.disabled=!scene.features.length||(isMilitary&&warnings.length>0);
-    save.hidden=!isMilitary||add.disabled;
+    blockUntil(add,isMilitary&&warnings.length?'Corrija os erros na prévia do CSV e selecione o arquivo novamente.':!scene.features.length?'O arquivo não contém feições que possam ser adicionadas.':'');
+    save.hidden=!isMilitary||add.dataset.blockedReason;
     const layers=new Map(scene.nodes.map(node=>[node.id,node]));
-    persist.hidden=!canSaveTroops||add.disabled||!scene.features.every(feature=>sources.includes(feature.militaryParty||party.value)&&
+    persist.hidden=!canSaveTroops||add.dataset.blockedReason||!scene.features.every(feature=>sources.includes(feature.militaryParty||party.value)&&
      feature.militaryId&&feature.calunga&&feature.vertices?.length===1&&layers.get(feature.layerId)?.style?.image?.type==='svg');
-   }catch(error){status.textContent=error.message;}finally{busy=false;file.disabled=false;party.disabled=fixedDestination;}
+   }catch(error){status.textContent=error.message;blockUntil(add,error.message);showWarning(error.message);}finally{busy=false;file.disabled=false;party.disabled=fixedDestination;}
   }
   file.onchange=read;
   party.onchange=()=>{if(isMilitary)read();};
@@ -161,7 +162,7 @@ export function installMapImport({trigger,sources,sourceName,militaryEnabled=fal
    finally{busy=false;file.disabled=persist.disabled=add.disabled=false;party.disabled=wasDisabled;}
   };
   add.onclick=()=>{
-   if(!incoming||busy||add.disabled)return;
+   if(!incoming||busy||add.dataset.blockedReason)return;
    try{
     if(incoming.scene.features.every(feature=>feature.militaryId)){
      const batches=groups(incoming.scene);
@@ -191,7 +192,7 @@ export function installMapImport({trigger,sources,sourceName,militaryEnabled=fal
    const typedInstitution=()=>available().find(id=>nameOf(id).toLocaleLowerCase('pt-BR')===input.value.trim().toLocaleLowerCase('pt-BR'));
    const updateActions=()=>{
     const id=input.value.trim()?typedInstitution():list.value;
-    remove.disabled=!id||sources.includes(id);
+    blockUntil(remove,!id?'Selecione uma instituição da lista para remover.':sources.includes(id)?'Esta instituição faz parte da estrutura inicial.':'');
     remove.title=sources.includes(id)?'Instituição vinculada à base do exercício':'Remover da montagem';
    };
    const refreshInstitutions=(id='')=>{

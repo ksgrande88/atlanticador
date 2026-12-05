@@ -1,3 +1,4 @@
+import {showWarning} from './feedback.mjs';
 import {loadCalunga,generateCalunga} from './calunga-generator.mjs';
 import {effectSymbolPreview} from './effect-symbol-preview.mjs';
 import {superiorPicker} from './superior-picker.mjs';
@@ -19,7 +20,7 @@ export function privateCalungaComposer({main,party,candidates,onPlace}){
  function updateSet(){const group=cat.sets.find(g=>g.code===set.value);options(nature,group.symbols);options(transversal,group.transversal);options(mod1,group.modifier1);options(mod2,group.modifier2);const unit=['10','11'].includes(set.value);echelon.disabled=ftpc.disabled=!unit;echelon.value=unit?'16':'00';ftpc.value='0';if(set.value==='10')nature.value='12110000';update();}
  set.value='10';set.onchange=updateSet;for(const input of [nature,echelon,designation,transversal,mod1,mod2,ftpc])input.addEventListener('input',update);updateSet();
  for(const [control,key,label]of [[transversal,'transversal','Transversal'],[mod1,'modifier1','Modificador 1'],[mod2,'modifier2','Modificador 2']])refreshers.push(calungaChoice(control,label,value=>effectSymbolPreview({...generateCalunga(cat,{...spec(),subordination:'',[key]:value},{showDesignation:false}),affiliation:party()})));
- for(const refresh of refreshers)refresh();const place=el('button','Posicionar na camada');place.type='button';place.className='control';place.onclick=()=>{update();if(!generated||!designation.value.trim()){message.textContent='Confira a designação e a composição.';return;}if(!superior.selected()||!/^\d{1,6}$/.test(subordination)){message.textContent='Selecione a organização superior.';return;}try{onPlace(structuredClone(generated));panel.hidden=true;}catch(error){message.textContent=error.message;}};body.append(place,message);
+ for(const refresh of refreshers)refresh();const place=el('button','Posicionar na camada');place.type='button';place.className='control';place.onclick=()=>{update();if(!generated||!designation.value.trim()){message.textContent='Confira a designação e a composição.';showWarning(message.textContent);return;}if(!superior.selected()||!/^\d{1,6}$/.test(subordination)){message.textContent='Selecione a organização superior.';showWarning(message.textContent);return;}try{onPlace(structuredClone(generated));panel.hidden=true;}catch(error){message.textContent=error.message;showWarning(error.message);}};body.append(place,message);
  }
  return {show,hide:()=>panel.hidden=true};
 }

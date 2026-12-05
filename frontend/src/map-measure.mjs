@@ -1,3 +1,4 @@
+import {blockUntil} from './feedback.mjs';
 import {dockBox} from './box-dock.mjs';
 // Spherical measurements use the same Earth radius as Leaflet's distance calculation.
 const earthRadius = 6371000;
@@ -158,9 +159,9 @@ export function installMapMeasure({map,trigger,canCreateArea,createArea,onMode,c
       });
     }
     radiusLabel.hidden=mode!=='radius';radiusInput.disabled=!points.length;
-    undo.disabled=!points.length;
-    finish.hidden=!multiple()||done;finish.disabled=points.length<(mode==='polygon'?3:2);
-    area.hidden=mode!=='radius'||!canCreateArea;area.disabled=!done||radius()<=0||radius()>5000000;
+    blockUntil(undo,points.length?'':'Marque um ponto no mapa antes de desfazer.');
+    finish.hidden=!multiple()||done;blockUntil(finish,points.length>=(mode==='polygon'?3:2)?'':mode==='polygon'?'Marque pelo menos três pontos para fechar o polígono.':'Marque pelo menos dois pontos para encerrar o caminho.');
+    area.hidden=mode!=='radius'||!canCreateArea;blockUntil(area,!done||radius()<=0?'Marque o centro e defina um raio antes de criar a área.':radius()>5000000?'Defina um raio de até 5.000 km.':'');
     let message=points.length?'Marque o próximo ponto.':mode==='radius'?'Marque o centro.':'Marque o primeiro ponto.';
     if(mode==='radius'&&radius()>0){
       if(radius()<=5000000)draw('polygon',circleRing(points[0],radius()));
