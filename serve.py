@@ -362,7 +362,7 @@ class Handler(SimpleHTTPRequestHandler):
                     self.wfile.write(data)
                 return
             return self.reply(404, {'error': 'Serviço desconhecido.'})
-        scenario_asset = self.scenario_mode and path in ('/vendor/leaflet-rotate/leaflet-rotate.js','/vendor/polygon-clipping/polygon-clipping.js','/vendor/fflate/fflate.js','/src/legacy-entry.mjs','/vendor/leaflet/leaflet.js', '/vendor/leaflet/leaflet.css', '/src/viewer.css', '/src/effects-panel.css', '/src/confrontations.css', '/src/tutorial.css', '/src/about.css', '/src/scenario-entry.css', '/src/scenario-entry.mjs', '/src/viewer-icons.mjs')
+        scenario_asset = self.scenario_mode and path in ('/vendor/leaflet-rotate/leaflet-rotate.js','/vendor/polygon-clipping/polygon-clipping.js','/vendor/fflate/fflate.js','/src/legacy-entry.mjs','/src/legacy-startup-map.mjs','/vendor/leaflet/leaflet.js', '/vendor/leaflet/leaflet.css', '/src/viewer.css', '/src/effects-panel.css', '/src/confrontations.css', '/src/tutorial.css', '/src/about.css', '/src/scenario-entry.css', '/src/scenario-entry.mjs', '/src/viewer-icons.mjs')
         public = path in ('/', '/index.html', '/login', '/login.html', '/azul', '/vermelho', '/azul.html', '/vermelho.html', '/tutores', '/tutores.html', '/src/tutor-entry.mjs', '/src/login.mjs', '/src/login.css', '/src/party-entry.mjs', '/src/party-entry.css', '/src/access-card.css') or path.startswith('/assets/login/')
         public = public or scenario_asset
         if not public and not session:

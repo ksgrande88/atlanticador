@@ -89,6 +89,8 @@ class DistributionTests(unittest.TestCase):
     def test_compressed_seed_confrontation_and_no_permission_changes_in_real_situation(self):
         from confrontations import CELLS
         compress_seed(self.seed)
+        self.manager.close()
+        self.manager = Experiments(self.root / 'compressed-sessions', self.seed, ASSETS)
         self.assertFalse((self.seed/'situation.sqlite3').exists())
         identity=self.manager.start();context=self.manager.items[identity]
         situation=context['situation'];user=context['auth'].current['user']

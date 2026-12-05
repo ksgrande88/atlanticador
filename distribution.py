@@ -102,9 +102,12 @@ class Experiments:
         self.pending = set()
         self.closing = False
         self.condition = threading.Condition(self.lock)
+        self.prepared_database = None
         if self.seed:
             from legacy_export import validate_seed
-            validate_seed(self.seed)
+            if not (self.seed / 'situation.sqlite3').is_file():
+                self.prepared_database = self.directory / 'legacy-template.sqlite3'
+            validate_seed(self.seed, unpacked_database=self.prepared_database)
 
     def start(self, previous=None, *, empty=False):
         self.expire()
@@ -117,13 +120,13 @@ class Experiments:
             self.pending.add(identity)
         folder=self.directory/identity
         try:
-            if empty:folder.mkdir(mode=0o700)
-            else:shutil.copytree(self.seed,folder)
-            compressed=next((folder/name for name in ('situation.sqlite3.xz','situation.sqlite3.gz') if (folder/name).is_file()),None)
-            if compressed:
-                from legacy_export import unpack_database
-                unpack_database(compressed,folder/'situation.sqlite3')
-                compressed.unlink()
+            if empty:
+                folder.mkdir(mode=0o700)
+            else:
+                shutil.copytree(self.seed, folder, ignore=shutil.ignore_patterns(
+                    'situation.sqlite3.xz', 'situation.sqlite3.gz'))
+                if self.prepared_database is not None:
+                    shutil.copyfile(self.prepared_database, folder / 'situation.sqlite3')
             expires=time.time()+self.lifetime
             auth=ExperimentAuth(folder,identity,expires)
             situation=ExperimentSituation(folder,self.assets,auth.accounts,structured_map=True)
@@ -197,7 +200,7 @@ def handler_class(base, experiments, *, explore_only=False):
                 shell=shell.replace('</body>','<script type="module" src="/src/legacy-entry.mjs"></script></body>')
                 payload=shell.encode('utf-8')
                 self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(payload)));self.end_headers();self.wfile.write(payload);return
-            if not post and explore_only and path in ('/vendor/leaflet-rotate/leaflet-rotate.js','/vendor/polygon-clipping/polygon-clipping.js','/vendor/fflate/fflate.js','/src/legacy-entry.mjs','/src/viewer.css','/src/effects-panel.css','/src/confrontations.css','/src/tutorial.css','/src/about.css','/src/viewer-icons.mjs','/vendor/leaflet/leaflet.js','/vendor/leaflet/leaflet.css'):
+            if not post and explore_only and path in ('/vendor/leaflet-rotate/leaflet-rotate.js','/vendor/polygon-clipping/polygon-clipping.js','/vendor/fflate/fflate.js','/src/legacy-entry.mjs','/src/legacy-startup-map.mjs','/src/viewer.css','/src/effects-panel.css','/src/confrontations.css','/src/tutorial.css','/src/about.css','/src/viewer-icons.mjs','/vendor/leaflet/leaflet.js','/vendor/leaflet/leaflet.css'):
                 self.scenario_mode=True
                 return super().do_GET()
             public_asset=path in ('/src/login.css','/src/access-card.css') or path.startswith('/assets/login/')
@@ -242,7 +245,7 @@ def handler_class(base, experiments, *, explore_only=False):
                 try: identity = experiments.start(previous)
                 except SituationError as error: return self.reply(error.status, {'error': str(error)})
                 except OSError: return self.reply(503,{'error':'Não foi possível preparar o experimento neste servidor.'})
-                return self.reply(200, {'url': '/mapa'}, {'Set-Cookie': self.environment_cookie('legacy.' + identity)})
+                return self.reply(200, {'url': '/mapa', 'workspace': 'visitante_' + identity[:16]}, {'Set-Cookie': self.environment_cookie('legacy.' + identity)})
             if env.startswith('legacy.') or explore_only and env.startswith('demo.'):
                 identity = env.partition('.')[2]
                 with experiments.lock:
@@ -301,7 +304,8 @@ def handler_class(base, experiments, *, explore_only=False):
                         # RLock permits removing this context while its last request is active.
                         experiments.discard(identity)
                         return self.reply(200, {'ok': True}, {'Set-Cookie': self.environment_cookie('scenario')})
-                    self.situation.effects_due()
+                    if post or (path.startswith('/api/') and not path.startswith('/api/icons/')):
+                        self.situation.effects_due()
                     return super().do_POST() if post else super().do_GET()
                 finally: item['lock'].release()
             session=self.auth.session(self.headers)

@@ -118,7 +118,7 @@ class Redactor:
         return data
 
 
-def validate_seed(directory):
+def validate_seed(directory, *, unpacked_database=None):
     directory = Path(directory).resolve()
     manifest = json.loads((directory / 'legacy-manifest.json').read_text(encoding='utf-8'))
     if manifest.get('format') != 'atlanticador-legacy-v1': raise ValueError('Formato de legado inválido.')
@@ -134,7 +134,7 @@ def validate_seed(directory):
     with tempfile.TemporaryDirectory(prefix='atl-legacy-validation-') as temporary:
         database=directory/'situation.sqlite3'
         if not database.is_file():
-            database=Path(temporary)/'situation.sqlite3'
+            database=unpacked_database or Path(temporary)/'situation.sqlite3'
             compressed=directory/'situation.sqlite3.xz' if (directory/'situation.sqlite3.xz').is_file() else directory/'situation.sqlite3.gz'
             unpack_database(compressed,database)
         with closing(sqlite3.connect(database.as_uri()+'?mode=ro',uri=True)) as db:

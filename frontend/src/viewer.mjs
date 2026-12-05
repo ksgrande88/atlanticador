@@ -1,3 +1,4 @@
+import {frameLegacyMap,legacyPreview} from './legacy-startup-map.mjs';
 import './button-feedback.mjs';
 import {bindWorkspace} from './workspace-fetch.mjs';
 import {installCartographicEditor} from './cartographic-editor.mjs';
@@ -118,11 +119,13 @@ $('logout').onclick = async () => {
 // Restored pages must revalidate the session, including browser back/forward cache.
 addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 
-const map = L.map('map', {rotate:true, bearing:0, rotateControl:false, touchRotate:false,
+const publicLegacy = session.exploration_only && session.legacy_experiment && !session.demo_scenario;
+const map = legacyPreview?.map ?? L.map('map', {rotate:true, bearing:0, rotateControl:false, touchRotate:false,
   shiftKeyRotate:false, compassBearing:false, doubleClickZoom:true, zoomControl:false, minZoom:3, maxZoom:19, zoomSnap:.5, zoomDelta:.5, wheelPxPerZoomLevel:120})
   .setView(session.scenario_name ? [-15.7939, -47.8828] : [-21.7, -44.7], session.scenario_name ? 10 : 7);
+if(publicLegacy && !legacyPreview)frameLegacyMap(map);
 const startupViewKey=`atlanticador.viewer.${session.user.login}.${session.user.party}.startup-bounds`;
-try{const bounds=JSON.parse(localStorage.getItem(startupViewKey));if(Array.isArray(bounds)&&bounds.length===2&&bounds.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))&&bounds.every(p=>Math.abs(p[0])<=90&&Math.abs(p[1])<=180))map.fitBounds(bounds,{paddingTopLeft:[innerWidth>800?$('layers-panel').offsetWidth+32:24,65],paddingBottomRight:[30,120],maxZoom:12,animate:false});}catch{}
+if(!publicLegacy)try{const bounds=JSON.parse(localStorage.getItem(startupViewKey));if(Array.isArray(bounds)&&bounds.length===2&&bounds.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))&&bounds.every(p=>Math.abs(p[0])<=90&&Math.abs(p[1])<=180))map.fitBounds(bounds,{paddingTopLeft:[innerWidth>800?$('layers-panel').offsetWidth+32:24,65],paddingBottomRight:[30,120],maxZoom:12,animate:false});}catch{}
 const grid = svg('svg', {class:'map-grid', 'aria-hidden':'true'});
 const gridLabels=svg('svg',{class:'map-grid-labels','aria-hidden':'true'});
 const root = svg('svg', {id:'vector-scene', class:'vector-scene', 'aria-label':'Feições dos KMZ'});
@@ -152,7 +155,7 @@ function appendScenarioArea(target, area, style, party, preview=false) {
 }
 let localImportSequence = 0;
 let sources = new Map(), remoteStatus = [], sourceErrors = new Map(), expanded = new Map();
-let frame, baseLayer, noticeTimer, fitted = false, menuTimer;
+let frame, baseLayer = legacyPreview?.baseLayer, noticeTimer, fitted = publicLegacy, menuTimer;
 let spiderPositions=new Map();
 let effectsAdmin=false;
 let panTransition=null,zoomTransition=null,situationUI=null,pollTimer,effectMapMode=false,effectWorkspace=[],effectWorkspaceKey='[]',liveEditKey='',liveEdit={ids:[],movements:[]};
@@ -733,7 +736,7 @@ function changeBase() {
   baseLayer=L.tileLayer(topo?'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png':'https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
     maxNativeZoom:topo?17:19,maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:topo?'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · SRTM | <a href="https://opentopomap.org/">OpenTopoMap</a> (CC-BY-SA)':'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
 }
-$('basemap').onchange=changeBase;changeBase();
+$('basemap').onchange=changeBase;if(!baseLayer)changeBase();
 function geo(value,lat) {const absolute=Math.abs(value),degrees=Math.floor(absolute),minutes=(absolute-degrees)*60;return `${degrees}°${minutes.toFixed(3).padStart(6,'0')}′${lat?(value<0?'S':'N'):(value<0?'W':'E')}`;}
 map.on('mousemove',e=>{
   const {lat,lng}=e.latlng,lon=((lng+180)%360+360)%360-180;
