@@ -106,18 +106,19 @@ class Experiments:
             from legacy_export import validate_seed
             validate_seed(self.seed)
 
-    def start(self, previous=None):
+    def start(self, previous=None, *, empty=False):
         self.expire()
         with self.lock:
             if self.closing: raise SituationError('O servidor está encerrando.',503)
-            if previous in self.items: return previous
-            if not self.seed: raise SituationError('O pacote do legado ainda não foi preparado.',503)
+            if previous in self.items and bool(self.items[previous].get('demo'))==empty: return previous
+            if not self.seed and not empty: raise SituationError('O pacote do legado ainda não foi preparado.',503)
             if len(self.items)+len(self.pending)>=self.limit: raise SituationError('Todos os espaços de experimentação estão ocupados. Tente novamente mais tarde.',503)
             identity=secrets.token_urlsafe(32)
             self.pending.add(identity)
         folder=self.directory/identity
         try:
-            shutil.copytree(self.seed,folder)
+            if empty:folder.mkdir(mode=0o700)
+            else:shutil.copytree(self.seed,folder)
             compressed=next((folder/name for name in ('situation.sqlite3.xz','situation.sqlite3.gz') if (folder/name).is_file()),None)
             if compressed:
                 from legacy_export import unpack_database
@@ -130,10 +131,17 @@ class Experiments:
                 db.execute('CREATE TABLE IF NOT EXISTS profile_meta(key TEXT PRIMARY KEY,value TEXT NOT NULL)')
                 db.execute('CREATE TABLE IF NOT EXISTS user_accounts(login TEXT PRIMARY KEY,body TEXT NOT NULL,assignments TEXT NOT NULL)')
                 db.execute("UPDATE roles SET function='ch_direx',cell='Experimento' WHERE login=?",(auth.account['login'],))
-            sources=SourceStore(folder);sources.official=situation
+            if empty:
+                from scenario_sources import ScenarioSources
+                with situation.transaction() as db:
+                    db.execute('INSERT INTO meta(key,value) VALUES(?,?)',('scenario_name','Novo exercício'))
+                    db.execute('INSERT INTO meta(key,value) VALUES(?,?)',('scenario_owner',auth.account['login']))
+                sources=ScenarioSources(situation)
+            else:sources=SourceStore(folder)
+            sources.official=situation
             with self.lock:
                 if self.closing: raise SituationError('O servidor está encerrando.',503)
-                self.items[identity]={'directory':folder,'expires':expires,'auth':auth,'situation':situation,'sources':sources,'lock':threading.RLock()}
+                self.items[identity]={'directory':folder,'expires':expires,'auth':auth,'situation':situation,'sources':sources,'lock':threading.RLock(),'demo':empty,'onboarded':False}
             return identity
         except BaseException:
             if folder.exists():shutil.rmtree(folder)
@@ -181,12 +189,14 @@ def handler_class(base, experiments, *, explore_only=False):
             from urllib.parse import urlsplit
             path = urlsplit(self.path).path
             env = self.environment()
+            public_asset=path in ('/src/login.css','/src/access-card.css') or path.startswith('/assets/login/')
+            if not post and public_asset:return super().do_GET()
             if not post and path=='/api/distribution/info':
                 return self.reply(200,{'application':'Atlanticador','version':'3.0','distribution':True,'exploration_only':explore_only})
             if explore_only:
-                if post and (path in ('/api/distribution/new','/api/scenario/setup') or path.startswith('/api/control/scenario/users/')):
+                if post and (path=='/api/scenario/setup' or path.startswith('/api/control/scenario/users/') and not env.startswith('demo.')):
                     return self.reply(403,{'error':'Cadastro desativado no modo de exploração.'})
-                if not post and (path in ('/','/index.html','/inicio','/inicio.html','/login','/login.html') or path=='/mapa' and not env.startswith('legacy.')):
+                if not post and (path in ('/','/index.html','/inicio','/inicio.html','/login','/login.html') or path=='/mapa' and not env.startswith(('legacy.','demo.'))):
                     if path=='/mapa':
                         self.send_response(303);self.send_header('Location','/');self.end_headers();return
                     # Establish a first-party document before setting the Strict
@@ -208,6 +218,13 @@ def handler_class(base, experiments, *, explore_only=False):
                     return self.reply(413, {'error': 'Requisição grande demais.'})
                 self.rfile.read(length)
                 if path.endswith('/new'):
+                    if explore_only:
+                        previous=env[5:] if env.startswith('demo.') else None
+                        try:identity=experiments.start(previous,empty=True)
+                        except SituationError as error:return self.reply(error.status,{'error':str(error)})
+                        item=experiments.items[identity]
+                        target='/mapa' if item['onboarded'] else '/demo/login'
+                        return self.reply(200,{'url':target},{'Set-Cookie':self.environment_cookie('demo.'+identity)})
                     previous = env.partition('.')[2] if env.startswith(('legacy.', 'scenario.')) else ''
                     return self.reply(200, {'url': '/login'}, {'Set-Cookie': self.environment_cookie('scenario.'+previous if previous else 'scenario')})
                 previous = env.partition('.')[2] if env.startswith(('legacy.', 'scenario.')) else None
@@ -215,20 +232,47 @@ def handler_class(base, experiments, *, explore_only=False):
                 except SituationError as error: return self.reply(error.status, {'error': str(error)})
                 except OSError: return self.reply(503,{'error':'Não foi possível preparar o experimento neste servidor.'})
                 return self.reply(200, {'url': '/mapa'}, {'Set-Cookie': self.environment_cookie('legacy.' + identity)})
-            if env.startswith('legacy.'):
-                identity = env[7:]
+            if env.startswith('legacy.') or explore_only and env.startswith('demo.'):
+                identity = env.partition('.')[2]
                 with experiments.lock:
                     item = experiments.items.get(identity)
                 if item: item['lock'].acquire()
                 if not item or item.get('closed') or item['expires'] <= time.time():
                     if item: item['lock'].release()
-                    if not post and path in ('/mapa', '/login', '/viewer.html'):
+                    if not post and path in ('/mapa', '/login', '/viewer.html','/demo/login'):
                         self.send_response(303); self.send_header('Location', '/' if explore_only else '/inicio'); self.end_headers(); return
                     return self.reply(401, {'error': 'Experimento encerrado. Abra o legado novamente.', 'experiment_expired': True})
                 try:
                     self.auth, self.situation, self.sources = item['auth'], item['situation'], item['sources']
-                    self.scenario_mode = False
+                    self.demo_scenario=bool(item.get('demo'))
+                    self.scenario_mode = self.demo_scenario
                     self.workspace_identity=self.auth.current['user']['login']
+                    if self.demo_scenario:
+                        if not post and path=='/demo/login':
+                            from scenario import page
+                            shell=(Path(__file__).resolve().parent/'frontend/viewer.html').read_text(encoding='utf-8')
+                            payload=page(None,shell,demo=True).encode('utf-8')
+                            self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(payload)));self.end_headers()
+                            if self.command!='HEAD':self.wfile.write(payload)
+                            return
+                        if post and path=='/api/demo/setup':
+                            scheme='https' if self.secure_cookie else 'http'
+                            if self.headers.get('Origin')!=scheme+'://'+self.headers.get('Host',''):return self.reply(403,{'error':'Origem inválida.'})
+                            try:
+                                length=int(self.headers.get('Content-Length','0'))
+                                if not 0<length<=2048:raise ValueError()
+                                body=json.loads(self.rfile.read(length))
+                                import re
+                                login=body.get('username','');name=body.get('name','Novo exercício');password=body.get('password','')
+                                if not isinstance(login,str) or not re.fullmatch(r'[a-z0-9][a-z0-9_.-]{2,39}',login.lower()) or not isinstance(name,str) or not 1<=len(name.strip())<=100 or not isinstance(password,str) or not 12<=len(password)<=128:raise ValueError()
+                            except (ValueError,TypeError,AttributeError):return self.reply(400,{'error':'Confira nome, login e senha de pelo menos 12 caracteres.'})
+                            # Mock onboarding only: never store or authenticate this password.
+                            self.auth.account['name']='Administrador mestre · '+login
+                            self.auth.current['user']=self.auth.public(self.auth.account)
+                            with self.situation.transaction() as db:db.execute("UPDATE meta SET value=? WHERE key='scenario_name'",(name.strip(),))
+                            item['onboarded']=True
+                            return self.reply(200,{'ok':True})
+                        if not item['onboarded'] and path.startswith('/api/') and path!='/api/logout':return self.reply(401,{'error':'Conclua o cadastro simulado.'})
                     binding=self.headers.get('X-Atlanticador-Workspace')
                     if binding and binding!=self.workspace_identity:
                         return self.reply(401,{'error':'O ambiente desta aba mudou. Volte à abertura para continuar.','workspace_changed':True})

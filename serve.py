@@ -217,6 +217,9 @@ class Handler(SimpleHTTPRequestHandler):
                 payload['can_import_users'] = actor['function'] == 'ch_direx'
                 payload['source_names'] = {key: value for key, value in self.sources.names().items()
                                            if key in allowed_sources(session['user'])}
+            if getattr(self,'demo_scenario',False):
+                payload['demo_scenario']=True
+                payload['can_import_users']=True
             return self.reply(200, payload)
         if session and session.get('password_change_required') and path not in ('/', '/index.html', '/login', '/login.html', '/azul', '/vermelho', '/azul.html', '/vermelho.html', '/tutores', '/tutores.html', '/src/tutor-entry.mjs', '/src/login.mjs', '/src/login.css', '/src/party-entry.mjs', '/src/party-entry.css', '/src/access-card.css') and not path.startswith('/assets/login/'):
             if path.startswith('/api/'):

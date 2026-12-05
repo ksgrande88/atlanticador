@@ -1,3 +1,5 @@
+> No servidor de demonstração (`--explore`), os dois cartões são temporários: Atlanticador abre cadastro simulado e cenário vazio com importação de operadores; AZUVER 2026 abre o acervo padrão com DIREx pleno, sem login. A senha simulada não é armazenada. Isso não altera a instalação normal nem o ZIP vazio.
+
 > O ZIP público de distribuição contém somente o Atlanticador vazio e inicia com `--scenario`, sem acervo AZUVER. O modo histórico com legado permanece separado no repositório.
 
 > Para instalar ou operar a distribuição 3.0, leia o [guia completo](README-DISTRIBUICAO.md): estrutura de pastas, dados privados, mapas, cadastro de operadores, perfis, aprovações e ferramentas. No ZIP, esse guia é o próprio README.md.

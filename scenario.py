@@ -59,11 +59,11 @@ def brand(name, shell):
     return shell.replace('</head>','<link rel="icon" href="/assets/login/atlanticador.png"></head>')
 
 
-def page(name, shell):
+def page(name, shell, *, demo=False):
     # Reuse the real application shell; no session or operational data is exposed.
     shell = re.sub(r'<script\b[^>]*>.*?</script>', '', shell, flags=re.S)
     shell = brand(name, shell)
-    config = json.dumps({'name': name}, ensure_ascii=False).replace('<', '\\u003c')
+    config = json.dumps({'name': name,'demo':demo}, ensure_ascii=False).replace('<', '\\u003c')
     entry = '<link rel="stylesheet" href="/src/scenario-entry.css">'
     shell = shell.replace('</head>', entry + '</head>')
     scripts = '<script defer src="/vendor/leaflet/leaflet.js"></script><script type="module" src="/src/scenario-entry.mjs"></script>'

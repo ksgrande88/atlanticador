@@ -12,7 +12,7 @@ document.querySelector('#sync-status').textContent='';
 document.querySelector('#basemap').value='streets';
 const dialog=document.createElement('dialog');dialog.className='scenario-entry-dialog export-dialog metal';dialog.setAttribute('aria-labelledby','entry-title');
 const setup=!config.name;
-dialog.innerHTML=`<header class="panel-heading"><h2 id="entry-title">${setup?'Administrador geral':'Entrar no exercício'}</h2></header><p>${setup?'Cadastre o primeiro administrador para começar seu cenário.':'Entre com sua conta.'}</p><form>
+dialog.innerHTML=`<header class="panel-heading"><h2 id="entry-title">${setup?'Administrador geral':'Entrar no exercício'}</h2></header><p>${config.demo?'Demonstração: cadastro e alterações valem somente nesta sessão.':setup?'Cadastre o primeiro administrador para começar seu cenário.':'Entre com sua conta.'}</p><form>
 ${setup?'<label>Nome do cenário<input name="name" required maxlength="100" value="Novo exercício"></label>':''}
 <label>Login<input name="username" required autocomplete="username" placeholder="sgtciclano ou capbeltrano" maxlength="40"></label>
 <label>Senha<input name="password" type="password" required autocomplete="${setup?'new-password':'current-password'}" ${setup?'minlength="12"':''} maxlength="128"></label>
@@ -30,6 +30,7 @@ form.onsubmit=async event=>{
  if(setup&&values.password!==values.confirmation){message.textContent='As senhas precisam ser iguais.';form.elements.confirmation.focus();return;}
  submit.disabled=true;
  try{
+  if(config.demo){await post('/api/demo/setup',values);location.replace('/mapa?importar=1&operadores=1');return;}
   if(csrf){await post('/api/password/change',{password:values.password});location.replace('/mapa');return;}
   if(setup)await post('/api/scenario/setup',{name:values.name,username:values.username,password:values.password});
   const result=await post('/api/login',{username:values.username,password:values.password});

@@ -83,7 +83,7 @@ if (session.scenario_name) {
   $('map').setAttribute('aria-label', 'Carta de situação do exercício');
   updatePartyTabs();
 }
-if(session.legacy_experiment){
+if(session.legacy_experiment&&!session.demo_scenario){
   document.title='ATLANTICADOR · AZUVER 2026 — Legado';
   document.querySelector('.edition').textContent='AZUVER 2026 · Legado';
   $('logout').textContent='Encerrar experimento';
@@ -96,6 +96,12 @@ if(session.legacy_experiment){
     $('logout').textContent='Reiniciar exploração';
     $('logout').title='Descartar as alterações desta sessão e reabrir o acervo original';
   }
+}
+if(session.demo_scenario){
+  document.title='ATLANTICADOR · Novo cenário — Exploração';
+  document.querySelector('.edition').textContent='Novo cenário · Exploração';
+  $('logout').textContent='Encerrar exploração';
+  $('logout').title='Descartar este cenário temporário e voltar à abertura';
 }
 const mapCache=createMapCache(session.user);
 const allowedSources = new Set(session.user.allowed_sources || []);
