@@ -102,15 +102,92 @@
       "page": 182
     },
     {
-      "id": "boundary",
-      "label": "Limite entre unidades",
+      "id": "boundary-pelotao",
+      "label": "Limite · Pelotão",
       "kind": "line",
+      "group": "Linhas",
       "style": {
-        "normStyle": "boundary"
+        "normStyle": "boundary",
+        "normEchelon": "•••"
       },
       "code": "110100",
       "manual": "MD33-C-01",
       "page": 182
+    },
+    {
+      "id": "boundary-companhia",
+      "label": "Limite · Companhia",
+      "kind": "line",
+      "group": "Linhas",
+      "style": {
+        "normStyle": "boundary",
+        "normEchelon": "I"
+      },
+      "code": "110100",
+      "manual": "MD33-C-01",
+      "page": 182
+    },
+    {
+      "id": "boundary",
+      "label": "Limite · Batalhão",
+      "kind": "line",
+      "group": "Linhas",
+      "style": {
+        "normStyle": "boundary",
+        "normEchelon": "II"
+      },
+      "code": "110100",
+      "manual": "MD33-C-01",
+      "page": 182
+    },
+    {
+      "id": "boundary-regimento",
+      "label": "Limite · Regimento",
+      "kind": "line",
+      "group": "Linhas",
+      "style": {
+        "normStyle": "boundary",
+        "normEchelon": "III"
+      },
+      "code": "110100",
+      "manual": "MD33-C-01",
+      "page": 182
+    },
+    {
+      "id": "boundary-brigada",
+      "label": "Limite · Brigada",
+      "kind": "line",
+      "group": "Linhas",
+      "style": {
+        "normStyle": "boundary",
+        "normEchelon": "X"
+      },
+      "code": "110100",
+      "manual": "MD33-C-01",
+      "page": 182
+    },
+    {
+      "id": "boundary-divisao",
+      "label": "Limite · Divisão",
+      "kind": "line",
+      "group": "Linhas",
+      "style": {
+        "normStyle": "boundary",
+        "normEchelon": "XX"
+      },
+      "code": "110100",
+      "manual": "MD33-C-01",
+      "page": 182
+    },
+    {
+      "id": "laada",
+      "label": "LAADA",
+      "kind": "line",
+      "group": "Linhas",
+      "style": {
+        "normStyle": "plain",
+        "normType": "LAADA"
+      }
     },
     {
       "id": "control-line",

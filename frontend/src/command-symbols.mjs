@@ -25,7 +25,14 @@ export function paintCommandLine(svg,group,points,style){
  if(kind==='axis'||kind==='airborne'){const ring=corridor(points,Number(style.normWidth)||28,kind==='airborne');group.append(svg('path',{d:'M'+ring.map(p=>`${p.x},${p.y}`).join('L')+'Z',fill:'none',stroke:color,'stroke-width':weight,'stroke-dasharray':style.dash||'','pointer-events':'none',class:'command-corridor'}));return;}
  const positions=kind==='boundary'?[length/2]:Array.from({length:Math.min(300,Math.floor(length/28))},(_,i)=>(i+.5)*28);
  for(const distance of positions){const p=pathPosition(points,distance);if(!p)continue;const holder=svg('g',{transform:`translate(${p.x} ${p.y}) rotate(${p.angle*180/Math.PI})`,'pointer-events':'none'});
-  if(kind==='boundary'){holder.append(svg('path',{d:'M-12 0H12',stroke:'#fff','stroke-width':weight+5}),svg('text',{x:0,y:5,'text-anchor':'middle','font-size':16,fill:color},style.normEchelon||'II'));}
+  if(kind==='boundary'){
+   const echelon=style.normEchelon||'II';
+   const halfGap=Math.max(12,Math.ceil(echelon.length*5+4));
+   holder.append(
+    svg('path',{d:`M${-halfGap} 0H${halfGap}`,stroke:'#fff','stroke-width':weight+5}),
+    svg('text',{x:0,y:5,'text-anchor':'middle','font-size':16,fill:color},echelon),
+   );
+  }
   if(kind==='barrier')holder.append(svg('path',{d:'M-8 0 0-7 8 0 0 7Z',fill:'none',stroke:color,'stroke-width':weight}));
   if(kind==='ditch')holder.append(svg('path',{d:'M-7 0 0 10 7 0Z',fill:color,stroke:color,'stroke-width':1}));
   group.append(holder);

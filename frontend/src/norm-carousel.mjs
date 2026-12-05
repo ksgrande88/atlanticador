@@ -1,5 +1,5 @@
 import {commandAreaPresentation,paintAreaEchelon,commandPointAsset,paintCommandLine} from './command-symbols.mjs';
-const groups=[['Manobra',['objective','ripi']],['Linhas',['generic-line','boundary','control-line','departure','contact']],['Pontos',[]],['Eixos',['axis','main-attack','attack','airborne']],['Coor Fogos',['lsaa','lcaf','afl','lrf','arf','afp','qia','qiv','qip']],['Mobilidade',['barrier','ditch','restrictive','impassable']]];
+const groups=[['Manobra',['objective','ripi']],['Linhas',['generic-line','control-line','departure','contact']],['Pontos',[]],['Eixos',['axis','main-attack','attack','airborne']],['Coor Fogos',['lsaa','lcaf','afl','lrf','arf','afp','qia','qiv','qip']],['Mobilidade',['barrier','ditch','restrictive','impassable']]];
 const tones={'Linhas':'#354c65','Eixos':'#61543e','Pontos':'#514865','Coor Fogos':'#65434c','Mobilidade':'#3c594b','Manobra':'#4d5665'};
 let thumbnailSequence=0;
 const svg=(tag,attrs={},text)=>{const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const[k,v]of Object.entries(attrs))n.setAttribute(k,v);if(text)n.textContent=text;return n;};
@@ -7,12 +7,47 @@ export function installNormCarousel(main,presets,onChoose){
  const panel=document.createElement('aside');panel.className='norm-carousel metal';panel.hidden=true;panel.setAttribute('aria-label','Catálogo de normas');main.append(panel);
  const controls=document.createElement('div');controls.className='norm-categories';controls.setAttribute('role','group');controls.setAttribute('aria-label','Grupos de normas');
  const ordered=groups.flatMap(([group,ids])=>presets.filter(p=>group==='Pontos'?p.pointId&&p.group!=='Mobilidade':ids.includes(p.id)||p.group===group).map(p=>({...p,group})));
- let top=0,chosen=null,activeGroup='Manobra';const current=()=>ordered;const head=document.createElement('div');head.className='norm-carousel-heading';const title=document.createElement('strong');title.textContent='Normas';const close=document.createElement('button');close.type='button';close.className='control';close.textContent='×';close.setAttribute('aria-label','Recolher catálogo de normas');close.onclick=()=>panel.hidden=true;head.append(title,close);
+ let top=0,chosen=null,activeGroup='Manobra',available=ordered;const head=document.createElement('div');head.className='norm-carousel-heading';const title=document.createElement('strong');title.textContent='Normas';const close=document.createElement('button');close.type='button';close.className='control';close.textContent='×';close.setAttribute('aria-label','Recolher catálogo de normas');close.onclick=()=>panel.hidden=true;head.append(title,close);
  const list=document.createElement('div');list.className='norm-carousel-items';list.setAttribute('role','group');list.setAttribute('aria-label','Normas disponíveis');
- function arrow(label,text,delta){const b=document.createElement('button');b.type='button';b.className='control norm-carousel-arrow';b.textContent=text;b.setAttribute('aria-label',label);b.onclick=()=>{const count=current().length;top=(top+delta+count)%count;render();};return b;}
- panel.append(head,arrow('Norma anterior','▲',-1),list,arrow('Próxima norma','▼',1));
+ const search=document.createElement('input');
+ search.type='search';
+ search.className='norm-carousel-search';
+ search.placeholder='Buscar norma';
+ search.setAttribute('aria-label','Buscar norma');
+ const normalize=text=>text.normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('pt-BR');
+ function updateSearch(){
+  const query=normalize(search.value.trim());
+  available=query?ordered.filter(p=>normalize(p.label).includes(query)):ordered;
+  top=query?0:Math.max(0,ordered.findIndex(p=>p.group===activeGroup));
+  title.textContent=query?'Busca':activeGroup;
+  render();
+ }
+ search.addEventListener('input',updateSearch);
+ function advance(delta){
+  if(available.length<2)return;
+  top=(top+delta+available.length)%available.length;
+  render();
+ }
+ function arrow(label,text,delta){
+  const button=document.createElement('button');
+  button.type='button';button.className='control norm-carousel-arrow';button.textContent=text;
+  button.setAttribute('aria-label',label);
+  button.onclick=()=>advance(delta);
+  return button;
+ }
+ const previous=arrow('Norma anterior','▲',-1),next=arrow('Próxima norma','▼',1);
+ panel.append(head,previous,search,list,next);
  let wheelDelta=0,wheelTime=0;
- panel.addEventListener('wheel',event=>{event.preventDefault();event.stopPropagation();const now=performance.now();if(now-wheelTime>180)wheelDelta=0;wheelTime=now;wheelDelta+=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?list.clientHeight:1);if(Math.abs(wheelDelta)<35)return;top=(top+(wheelDelta>0?1:-1)+ordered.length)%ordered.length;wheelDelta=0;render();},{passive:false});
+ panel.addEventListener('wheel',event=>{
+  event.preventDefault();event.stopPropagation();
+  const now=performance.now();
+  if(now-wheelTime>180)wheelDelta=0;
+  wheelTime=now;
+  wheelDelta+=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?list.clientHeight:1);
+  if(Math.abs(wheelDelta)<35)return;
+  advance(wheelDelta>0?1:-1);
+  wheelDelta=0;
+ },{passive:false});
 
  function thumbnail(p){const color=p.style?.color||'#235ca8';if(p.pointId){const img=document.createElement('img');img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(commandPointAsset(p.pointId,color).data);img.alt='';return img;}
  const image=svg('svg',{viewBox:'0 0 100 48','aria-hidden':'true'}),style={color,width:2,...p.style};
@@ -30,8 +65,8 @@ export function installNormCarousel(main,presets,onChoose){
  else{const points=[{x:8,y:33},{x:48,y:23},{x:90,y:17}];if(!['axis','airborne'].includes(style.normStyle))image.append(svg('path',{d:'M8 33 48 23 90 17',fill:'none',stroke:color,'stroke-width':p.id==='main-attack'?4:2,'stroke-dasharray':style.dash?'6 4':''}));paintCommandLine(svg,image,points,{...style,normWidth:12});if(p.kind==='arrow'&&!['axis','airborne'].includes(style.normStyle))image.append(svg('path',{d:'m80 12 10 5-7 9',fill:'none',stroke:color,'stroke-width':2}));}
  if(style.normArea==='nucleus')paintAreaEchelon(svg,image,[{x:12,y:24},{x:88,y:48}],style,p.label);
  if((!style.normFire||p.kind==='line')&&commandAreaPresentation(style,p.label).type)image.append(svg('text',{x:50,y:12,'text-anchor':'middle',fill:color,'font-size':9},commandAreaPresentation(style,p.label).type));return image;}
- function render(){list.replaceChildren();const available=current(),count=Math.max(1,Math.floor(list.clientHeight/(innerHeight<=800?79:85)));for(let i=0;i<Math.min(count,available.length);i++){const p=available[(top+i)%available.length],b=document.createElement('button');b.type='button';b.className='norm-card';b.style.setProperty('--norm-tone',tones[p.group]);b.style.height=b.style.flexBasis=(list.clientHeight/Math.min(count,available.length))+'px';b.setAttribute('aria-label',p.label);b.setAttribute('aria-pressed',String(chosen===p.id));b.title=`${p.group} · ${p.manual} · ${p.edition||2021} · p. ${p.page} · ${p.code}`+(p.sizeMeters?` · Frente ${p.sizeMeters[0]} m × profundidade ${p.sizeMeters[1]} m · média ajustável`:'');const name=document.createElement('span');name.className='norm-card-caption';const block=document.createElement('small');block.className='norm-block-tag';block.textContent=p.group;const label=document.createElement('span');label.textContent=p.label;name.append(block,label);b.append(thumbnail(p),name);b.onclick=()=>{chosen=p.id;render();onChoose(p);};list.append(b);}}
- for(const [group]of groups){const b=document.createElement('button');b.type='button';b.className='control';b.textContent=group;b.style.setProperty('--norm-tone',tones[group]);b.onclick=()=>{activeGroup=group;top=Math.max(0,ordered.findIndex(p=>p.group===group));title.textContent=group;for(const control of controls.children)control.setAttribute('aria-pressed',String(control===b));panel.hidden=false;render();requestAnimationFrame(render);};controls.append(b);}
+ function render(){list.replaceChildren();previous.disabled=next.disabled=available.length<2;if(!available.length){const empty=document.createElement('p');empty.className='norm-carousel-empty';empty.setAttribute('role','status');empty.textContent='Nenhuma norma encontrada.';list.append(empty);return;}const count=Math.max(1,Math.floor(list.clientHeight/(innerHeight<=800?79:85)));for(let i=0;i<Math.min(count,available.length);i++){const p=available[(top+i)%available.length],b=document.createElement('button');b.type='button';b.className='norm-card';b.style.setProperty('--norm-tone',tones[p.group]);b.style.height=b.style.flexBasis=(list.clientHeight/count)+'px';b.setAttribute('aria-label',p.label);b.setAttribute('aria-pressed',String(chosen===p.id));b.title=p.manual?`${p.group} · ${p.manual} · ${p.edition||2021} · p. ${p.page} · ${p.code}`+(p.sizeMeters?` · Frente ${p.sizeMeters[0]} m × profundidade ${p.sizeMeters[1]} m · média ajustável`:''):p.group;const name=document.createElement('span');name.className='norm-card-caption';const block=document.createElement('small');block.className='norm-block-tag';block.textContent=p.group;const label=document.createElement('span');label.textContent=p.label;name.append(block,label);b.append(thumbnail(p),name);b.onclick=()=>{chosen=p.id;render();onChoose(p);};list.append(b);}}
+ for(const [group]of groups){const b=document.createElement('button');b.type='button';b.className='control';b.textContent=group;b.style.setProperty('--norm-tone',tones[group]);b.onclick=()=>{activeGroup=group;search.value='';for(const control of controls.children)control.setAttribute('aria-pressed',String(control===b));panel.hidden=false;updateSearch();requestAnimationFrame(render);};controls.append(b);}
  new ResizeObserver(()=>{if(!panel.hidden)render();}).observe(list);
  return {controls,panel,hide:()=>panel.hidden=true};
 }
