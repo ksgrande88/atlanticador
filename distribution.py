@@ -187,11 +187,14 @@ def handler_class(base, experiments, *, explore_only=False):
                 if post and (path in ('/api/distribution/new','/api/scenario/setup') or path.startswith('/api/control/scenario/users/')):
                     return self.reply(403,{'error':'Cadastro desativado no modo de exploração.'})
                 if not post and (path in ('/','/index.html','/inicio','/inicio.html','/login','/login.html') or path=='/mapa' and not env.startswith('legacy.')):
-                    previous=env.partition('.')[2] if env.startswith('legacy.') else None
-                    try: identity=experiments.start(previous)
-                    except SituationError as error:return self.reply(error.status,{'error':str(error)})
-                    except OSError:return self.reply(503,{'error':'Não foi possível preparar a exploração.'})
-                    self.send_response(303);self.send_header('Location','/mapa');self.send_header('Set-Cookie',self.environment_cookie('legacy.'+identity));self.end_headers();return
+                    if path=='/mapa':
+                        self.send_response(303);self.send_header('Location','/');self.end_headers();return
+                    # Establish a first-party document before setting the Strict
+                    # cookie. A redirect chain from an external link can omit it.
+                    payload=(Path(__file__).resolve().parent/'frontend/inicio.html').read_bytes()
+                    self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(payload)));self.end_headers()
+                    if self.command!='HEAD':self.wfile.write(payload)
+                    return
             if not post and path in ('/', '/index.html', '/inicio', '/inicio.html'):
                 self.path = '/inicio.html'
                 return super().do_GET()
