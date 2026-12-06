@@ -252,11 +252,6 @@ def handler_class(base, experiments, *, explore_only=False):
             if not post and path=='/api/distribution/info':
                 return self.reply(200,{'application':'Atlanticador','version':'3.0','distribution':True,'exploration_only':explore_only})
             if explore_only:
-                if not post and path in ('/online','/demo/login','/login','/login.html'):
-                    payload=(Path(__file__).resolve().parent/'frontend/online.html').read_bytes()
-                    self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(payload)));self.end_headers()
-                    if self.command!='HEAD':self.wfile.write(payload)
-                    return
                 if post and (path=='/api/scenario/setup' or path.startswith('/api/control/scenario/users/') and not env.startswith('demo.')):
                     return self.reply(403,{'error':'Cadastro desativado no modo de exploração.'})
                 if not post and (path in ('/','/index.html','/inicio','/inicio.html','/login','/login.html') or path=='/mapa' and not env.startswith(('legacy.','demo.'))):
@@ -271,31 +266,6 @@ def handler_class(base, experiments, *, explore_only=False):
             if not post and path in ('/', '/index.html', '/inicio', '/inicio.html'):
                 self.path = '/inicio.html'
                 return super().do_GET()
-            if post and explore_only and path == '/api/online/load':
-                import tempfile
-                from online_save import MAX_UPLOAD, load_save
-                scheme = 'https' if self.secure_cookie else 'http'
-                if self.headers.get('Origin') != scheme + '://' + self.headers.get('Host', ''):
-                    return self.reply(403, {'error': 'Origem inválida.'})
-                try:
-                    length = int(self.headers.get('Content-Length', '0'))
-                    if not 0 < length <= MAX_UPLOAD:
-                        return self.reply(413, {'error': 'Use um arquivo salvo de até 128 MB.'})
-                    with tempfile.TemporaryFile() as uploaded:
-                        remaining = length
-                        while remaining:
-                            chunk = self.rfile.read(min(1024 * 1024, remaining))
-                            if not chunk: raise ValueError('Upload incompleto.')
-                            uploaded.write(chunk); remaining -= len(chunk)
-                        uploaded.seek(0)
-                        identity = load_save(experiments, uploaded)
-                    item = experiments.items[identity]
-                    prefix = 'demo.' if item['demo'] else 'legacy.'
-                    if env.startswith(('legacy.', 'demo.')):
-                        experiments.discard(env.partition('.')[2])
-                    return self.reply(200, {'url': '/mapa'}, {'Set-Cookie': self.environment_cookie(prefix + identity)})
-                except SituationError as error: return self.reply(error.status, {'error': str(error)})
-                except (ValueError, OSError): return self.reply(400, {'error': 'Não foi possível receber o arquivo salvo.'})
             if post and path in ('/api/distribution/new', '/api/distribution/legacy'):
                 scheme = 'https' if self.secure_cookie else 'http'
                 if self.headers.get('Origin') != scheme + '://' + self.headers.get('Host', ''):
@@ -307,12 +277,12 @@ def handler_class(base, experiments, *, explore_only=False):
                 self.rfile.read(length)
                 if path.endswith('/new'):
                     if explore_only:
-                        try:identity=experiments.start(empty=True)
+                        previous=env[5:] if env.startswith('demo.') else None
+                        try:identity=experiments.start(previous,empty=True)
                         except SituationError as error:return self.reply(error.status,{'error':str(error)})
                         item=experiments.items[identity]
-                        item['onboarded']=True
-                        if env.startswith(('legacy.','demo.')):experiments.discard(env.partition('.')[2])
-                        return self.reply(200,{'url':'/mapa'},{'Set-Cookie':self.environment_cookie('demo.'+identity)})
+                        target='/mapa' if item['onboarded'] else '/demo/login'
+                        return self.reply(200,{'url':target},{'Set-Cookie':self.environment_cookie('demo.'+identity)})
                     previous = env.partition('.')[2] if env.startswith(('legacy.', 'scenario.')) else ''
                     return self.reply(200, {'url': '/login'}, {'Set-Cookie': self.environment_cookie('scenario.'+previous if previous else 'scenario')})
                 previous = env.partition('.')[2] if env.startswith(('legacy.', 'scenario.')) else None
@@ -380,31 +350,6 @@ def handler_class(base, experiments, *, explore_only=False):
                         return self.reply(200, {'ok': True}, {'Set-Cookie': self.environment_cookie('scenario')})
                     if post or (path.startswith('/api/') and not path.startswith('/api/icons/')):
                         self.situation.effects_due()
-                    if explore_only and path == '/api/online/browser' and not post:
-                        return self.reply(200, item.get('browser'))
-                    if explore_only and path == '/api/online/save' and post:
-                        import hmac
-                        import tempfile
-                        from online_save import MAX_BROWSER, export_save
-                        scheme = 'https' if self.secure_cookie else 'http'
-                        if self.headers.get('Origin') != scheme + '://' + self.headers.get('Host', '') or not hmac.compare_digest(self.headers.get('X-CSRF-Token', ''), self.auth.current['csrf']):
-                            return self.reply(403, {'error': 'Sessão inválida. Atualize a página.'})
-                        try:
-                            length = int(self.headers.get('Content-Length', '0'))
-                            if not 0 < length <= MAX_BROWSER: return self.reply(413, {'error': 'Os desenhos excedem o limite do arquivo salvo.'})
-                            state = json.loads(self.rfile.read(length))
-                            with tempfile.TemporaryFile() as output:
-                                export_save(item, state, output)
-                                size = output.tell(); output.seek(0)
-                                self.send_response(200)
-                                self.send_header('Content-Type', 'application/zip')
-                                self.send_header('Content-Length', str(size))
-                                self.send_header('Content-Disposition', 'attachment; filename="Atlanticador-' + time.strftime('%Y%m%d-%H%M%S', time.gmtime()) + '.atlanticador.zip"')
-                                self.send_header('Cache-Control', 'no-store')
-                                self.end_headers()
-                                shutil.copyfileobj(output, self.wfile, 1024 * 1024)
-                            return
-                        except (ValueError, TypeError): return self.reply(400, {'error': 'Não foi possível salvar o cenário. Confira o estado dos desenhos.'})
                     return super().do_POST() if post else super().do_GET()
                 finally: item['lock'].release()
             session=self.auth.session(self.headers)

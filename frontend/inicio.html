@@ -44,7 +44,6 @@
    const buttons=[...document.querySelectorAll('[data-entry]')];
    buttons.forEach(b=>b.disabled=true);panel.hidden=true;button.setAttribute('aria-busy','true');const caption=button.querySelector('small'),original=caption.textContent;caption.textContent='Abrindo…';
    try{
-    if(button.dataset.entry==='atlanticador'&&(await(await fetch('/api/distribution/info')).json()).exploration_only){location.assign('/online');return;}
     if(button.dataset.entry==='legacy'&&(await(await fetch('/api/distribution/info')).json()).exploration_only){location.assign('/explorar');return;}
     const endpoint=button.dataset.entry==='legacy'?'legacy':'new';
     const response=await fetch('/api/distribution/'+endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
