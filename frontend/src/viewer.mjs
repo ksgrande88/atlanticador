@@ -1,6 +1,7 @@
 import {frameLegacyMap,legacyPreview} from './legacy-startup-map.mjs';
 import './button-feedback.mjs';
 import {bindWorkspace} from './workspace-fetch.mjs';
+import {restoreOnlineState,installOnlineSave,persistOnlineImports} from './online-save.mjs';
 import {installCartographicEditor} from './cartographic-editor.mjs';
 import {appendCartographicDrafts,cartographicLayers} from './cartographic-geometry.mjs';
 import {blockUntil,showError,showWarning} from './feedback.mjs';
@@ -62,6 +63,7 @@ bindWorkspace(document.querySelector('meta[name="atlanticador-workspace"]')?.con
 const sessionResponse = await fetch('/api/session');
 if (!sessionResponse.ok) { location.replace('/'); throw Error('Sessão encerrada'); }
 const session = await sessionResponse.json();
+const onlineState = await restoreOnlineState(session);
 exerciseClock=installExerciseClock({session});
 const sourceNames = {...session.source_names};
 const sourceName = key => sourceNames[key] || SOURCE_LABELS[key];
@@ -135,7 +137,8 @@ let assetRevision=0,renderedKey='',renderedView=null,displayCache=null;
 const renderer = new Renderer(map, root, overlay,{onAssetReady:()=>{assetRevision++;schedule();}});
 let scene = {version:2,nodes:[],features:[]}, activeParty = ['azul','vermelho'].includes(session.user.party)?session.user.party:'direx', selected = new Set(), tree;
 const structuredBaselines = new Map(),baselineJobs=new Map();
-const localImports=[];
+const localImports=onlineState?.imports||[];
+function saveOnlineImports(){persistOnlineImports(session,localImports)?.catch(()=>notify('Não foi possível guardar as camadas locais no navegador. Use Salvar antes de sair.'));}
 let cartographicEditor=null,cartographicLayerDefinitions=[],cartographicDrawings=[],cartographicSelected=new Set();
 const scenarioAreas=new Map();
 const scenarioAreaStore=session.user.party==='direx'
@@ -153,7 +156,7 @@ function appendScenarioArea(target, area, style, party, preview=false) {
   target.features.push({id:fid,layerId:id,name:area.name,rings,badges:{}});
  });
 }
-let localImportSequence = 0;
+let localImportSequence = Math.max(0,...localImports.map(entry=>Number(entry.prefix?.match(/^local-import-(\d+)$/)?.[1])||0));
 let sources = new Map(), remoteStatus = [], sourceErrors = new Map(), expanded = new Map();
 let frame, baseLayer = legacyPreview?.baseLayer, noticeTimer, fitted = publicLegacy, menuTimer;
 let spiderPositions=new Map();
@@ -829,7 +832,7 @@ function focusOfficialElement(element){if(!element)return;
   $('search').value='';renderTree();map.setView([element.anchor[1],element.anchor[0]],Math.max(8,map.getZoom()));schedule();
 }
 situationUI=installSituationUI({session,map,getCommandLayers:()=>cartographicLayers(effectiveCartographicDrawings()),onPreview:identity=>{activeParty=['azul','vermelho'].includes(session.user.party)?session.user.party:'direx';document.querySelectorAll('[data-party]').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.party===activeParty)));const id='draft-effect-'+identity;for(const key of nodeIdsBelow(scene,id)){const node=scene.nodes.find(n=>n.id===key);if(node)node.visible=true;}let node=scene.nodes.find(n=>n.id===id);while(node){node.visible=true;node=scene.nodes.find(n=>n.id===node.parent);}renderTree();schedule();fitNode(id);},onMapMode:value=>{if(value)stopMeasurement();effectMapMode=value;closeSpider();},onWorkspace:(effects,catalog)=>{const next=effectPreviewSignature(effects);if(next!==effectWorkspaceKey){effectWorkspaceKey=next;effectWorkspace=structuredClone(effects.filter(e=>e.operations?.length||e.additions?.length));assemble();}},refreshSources:poll,focusElement:focusOfficialElement,onActor:(actor,functions)=>{effectsAdmin=actor.admin_demo===true;$('user-role').textContent=actor.party==='tutor'?'Tutor · acesso geral':['azul','vermelho'].includes(actor.party)?`Partido ${actor.party} · ${{adjunto:"Adjunto",chefe:"Chefe",comandante:"Comandante",leitor:"Consulta"}[actor.role]||"Consulta"} · ${actor.command||''}${actor.function==='leitor'?' · consulta':''}`:`${functions[actor.function]||'DIREx'}${actor.cell?' · '+actor.cell:''}`;}});
-installConfrontations({session,map,onMapMode:value=>{if(value)stopMeasurement();effectMapMode=value;closeSpider();},refreshSources:poll,focusElement:focusOfficialElement});
+const confrontationUI=installConfrontations({session,map,onMapMode:value=>{if(value)stopMeasurement();effectMapMode=value;closeSpider();},refreshSources:poll,focusElement:focusOfficialElement});
 map.getContainer().addEventListener('click',event=>{const badge=event.target.closest('[data-official-history]');if(badge){event.preventDefault();event.stopImmediatePropagation();situationUI.openHistory(badge.dataset.officialHistory);}},true);
 map.getContainer().addEventListener('dblclick',event=>{
  if(effectMapMode)return;
@@ -915,6 +918,7 @@ installMapImport({trigger:$('import-scenario'),sources:[...allowedSources],sourc
   if(localImports.some(entry=>entry.party===id)&&!confirm('Remover a instituição e os lotes locais que pertencem a ela?'))return false;
   draftInstitutions.splice(index,1);
   for(let i=localImports.length-1;i>=0;i--)if(localImports[i].party===id)localImports.splice(i,1);
+  saveOnlineImports();
   document.querySelector(`#party-tabs [data-party="${id}"]`)?.remove();
   delete sourceNames[id];
   if(activeParty===id){
@@ -946,7 +950,7 @@ installMapImport({trigger:$('import-scenario'),sources:[...allowedSources],sourc
  },
  onTroopsSaved:async(name,party)=>{
   const index=localImports.findIndex(entry=>entry.draftKey===party+'/'+name.toLowerCase());
-  if(index>=0){localImports.splice(index,1);assemble();}
+  if(index>=0){localImports.splice(index,1);saveOnlineImports();assemble();}
   document.querySelector(`#party-tabs [data-party="${party}"]`)?.click();
   await poll();
  },
@@ -970,6 +974,7 @@ installMapImport({trigger:$('import-scenario'),sources:[...allowedSources],sourc
  const entry = {party, draftKey, preset, prefix, nodes, features:incoming.features.map(f=>({...f,id:prefix+'-'+f.id,layerId:ids.get(f.layerId)}))};
  if (previous >= 0) localImports[previous] = entry;
  else localImports.push(entry);
+ saveOnlineImports();
  assemble();
  if (military||preset||!SOURCE_ORDER.includes(party)) {
   document.querySelector(`#party-tabs [data-party="${party}"]`)?.click();
@@ -993,6 +998,7 @@ cartographicEditor=await installCartographicEditor({map,session,trigger:$('edit-
  sendToEffect:items=>situationUI.addCartography(items),openCalungas:()=>situationUI.openCalungas(),getScene:()=>scene,
 });
 if(session.scenario_name)assemble();else{renderTree();schedule();}
+installOnlineSave({session,flush:async()=>{await situationUI.flush();await confrontationUI.flush();},snapshot:()=>({imports:structuredClone(localImports),areas:structuredClone([...scenarioAreas]),cartography:{items:cartographicEditor.getDrawings(),layers:structuredClone(cartographicLayerDefinitions)}})});
 poll({initial:true});
 // Support diagnostics never include credentials, cookies or hashes.
 window.atlanticador={getState:()=>structuredClone(scene),getFeatureScale:()=>featureScale,getFeatureOpacity:()=>featureOpacity,getSpiderCount:()=>spiderPositions.size,getZoom:()=>map.getZoom(),getBearing:()=>map.getBearing(),getGrid:()=>gridMode,getGridVisibility:()=>gridVisibility,

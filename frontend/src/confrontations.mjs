@@ -179,5 +179,5 @@ export function installConfrontations({session,map,onMapMode=()=>{},refreshSourc
  document.addEventListener('atl-effects-open',()=>{if(!workspace.hidden&&!dirty)close();});
  async function initialize(){trigger.hidden=false;trigger.disabled=true;trigger.title='Verificando permissão de acesso ao Confronto…';try{const permissions=session.confrontation_permissions&&'view' in session.confrontation_permissions?session.confrontation_permissions:(await request('status')).confrontation_permissions;trigger.disabled=!permissions?.view;trigger.title=permissions?.view?'Consultar confrontos; operações conforme sua função.':'Confronto reservado às células participantes, Carta Situação e direção da DIREx.';}catch{trigger.disabled=true;trigger.title='Não foi possível verificar a permissão. Atualize a página.';}}
  initialize();
- return {close};
+ return {close,flush:save};
 }

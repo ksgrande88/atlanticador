@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <meta name="theme-color" content="#142347">
+ <title>ATLANTICADOR</title>
+ <link rel="icon" type="image/png" href="/assets/login/atlanticador.png">
+ <link rel="stylesheet" href="/src/login.css">
+ <link rel="stylesheet" href="/src/access-card.css">
+ <style>
+  .start-card{width:min(840px,calc(100% - 32px));margin:clamp(18px,6svh,64px) auto;padding:28px}
+  .start-card h1{font-size:clamp(26px,5vw,40px)}
+  .start-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-top:26px}
+  .start-option{display:flex;flex-direction:column;min-width:0;width:100%;margin:0;min-height:350px;padding:24px 18px;gap:12px;font:inherit}
+  .start-option img,.start-option svg{width:100%;height:240px;object-fit:contain;filter:drop-shadow(0 4px 6px #0006)}
+  .start-option strong{font-size:clamp(20px,3vw,26px)}
+  .start-option small{font-size:15px;line-height:1.4;color:#eef1f7}
+  .start-choice{margin-top:22px;border:1px solid #d9dfed70;border-radius:14px;padding:18px;background:#142347dd}
+  .start-choice h2{font-size:20px;margin:0 0 10px;color:#f4d28b}
+  .start-choice p{margin:0;line-height:1.5}
+  .start-choice a{display:inline-block;margin-top:14px;color:#f4d28b;text-underline-offset:4px}
+  @media(max-width:560px){.start-card{padding:20px}.start-options{gap:12px}.start-option{min-height:260px;padding:16px 8px}.start-option img,.start-option svg{height:170px}.start-option strong{font-size:19px}.start-option small{font-size:13px}}
+ </style>
+</head>
+<body>
+ <main class="login-card start-card">
+  <header><h1>ATLANTICADOR</h1><p class="subtitle">Planejamento e condução de exercícios</p><div class="heading-rule"></div></header>
+  <nav class="start-options" aria-label="Escolha o ambiente">
+   <button type="button" class="access-option start-option" data-entry="legacy">
+    <img src="/assets/login/atlanticador.png" alt="Brasão do Atlanticador">
+    <strong>Explorar</strong><small>Conheça o cenário AZUVER e experimente com poderes completos.</small>
+   </button>
+   <button type="button" class="access-option start-option" data-entry="load">
+    <svg viewBox="0 0 100 100" aria-hidden="true" style="fill:none;stroke:#e1c786;stroke-width:4"><path d="M20 12h48l14 14v62H18V12Z"/><path d="M32 12v26h34V12M30 88V56h40v32M56 18v14"/></svg>
+    <strong>Carregar arquivo salvo</strong><small>Continue um trabalho salvo no seu computador.</small>
+   </button>
+  </nav>
+  <input id="saved-file" type="file" accept=".zip,.atlanticador" hidden>
+  <p class="access-note">Acesso livre, sem senha. Cada visitante trabalha em sua própria sessão. Use Salvar, ao lado do relógio, para guardar o trabalho antes de sair.</p>
+  <section id="start-choice" class="start-choice" aria-live="polite" hidden><h2></h2><p></p><a hidden></a></section>
+ </main>
+ <script type="module">
+ const panel=document.querySelector('#start-choice'),picker=document.querySelector('#saved-file');
+ const buttons=[...document.querySelectorAll('[data-entry]')];
+ function error(message){panel.hidden=false;panel.querySelector('h2').textContent='Não foi possível carregar';panel.querySelector('p').textContent=message;}
+ document.querySelector('[data-entry="legacy"]').onclick=()=>location.assign('/explorar');
+ document.querySelector('[data-entry="load"]').onclick=()=>picker.click();
+ picker.onchange=async()=>{
+  const file=picker.files[0];if(!file)return;
+  panel.hidden=true;
+  if(file.size>128*1024*1024){error('Use um arquivo salvo de até 128 MB.');picker.value='';return;}
+  buttons.forEach(b=>b.disabled=true);const label=document.querySelector('[data-entry="load"] small');label.textContent='Carregando…';
+  try{
+   const response=await fetch('/api/online/load',{method:'POST',headers:{'Content-Type':'application/zip'},body:file});
+   const result=await response.json();if(!response.ok)throw Error(result.error||'Arquivo incompatível.');
+   location.assign(result.url);
+  }catch(e){error(e.message);buttons.forEach(b=>b.disabled=false);label.textContent='Continue um trabalho salvo no seu computador.';picker.value='';}
+ };
+ </script>
+</body>
+</html>

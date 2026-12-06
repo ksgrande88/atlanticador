@@ -260,5 +260,5 @@ export function installEffectsPanel({session,map,onMapMode,onWorkspace=()=>{},on
   return mutateChanges(()=>{draft.additions.push(...structuredClone(items));if(!draft.categories.includes('addition'))draft.categories.push('addition');});
  }
  async function openCalungas(){await open();if(!editable()){if(!cellAuthor())throw Error('A inclusão de calungas requer um operador autorizado a criar efeitos.');await create();}if(!editable())throw Error('Não foi possível reservar o rascunho para adicionar calungas.');if(!draft.categories.includes('addition'))await mutateChanges(()=>draft.categories.push('addition'));renderTools('addition');}
- setInterval(()=>{if(!workspace.hidden)refresh();},5000);return {refresh,open,close,addCartography,openCalungas};
+ setInterval(()=>{if(!workspace.hidden)refresh();},5000);return {refresh,open,close,addCartography,openCalungas,flush:async()=>{await changesQueue;await flush();}};
 }

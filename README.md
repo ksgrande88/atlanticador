@@ -250,7 +250,7 @@ No Windows, use `Iniciar-Atlanticador.cmd`. A escuta padrão é `127.0.0.1:8787`
 | --- | --- |
 | `--scenario` | Exercício permanente, vazio no primeiro uso; cadastro do administrador ou login. É o modo do ZIP distribuível. |
 | `--distribution` | Instalação histórica com dois ambientes e um legado higienizado separado. Requer o acervo de legado que não acompanha o ZIP padrão. |
-| `--explore` | Demonstração temporária: entrada simulada no novo cenário e exploração de AZUVER por visitante. Não substitui a autenticação do exercício permanente. |
+| `--explore` | Versão online: Explorar AZUVER ou Carregar arquivo salvo, sem senha e com poderes completos por visitante. Salvar baixa o trabalho completo. [Detalhes](docs/MODO-ONLINE.md). |
 
 `--data-dir` define o diretório de dados. `--host` e `--port` controlam a escuta. `--secure-cookie` é destinado ao acesso HTTPS; não o use na primeira configuração HTTP local. O endereço público e o proxy dependem de cada instalação: clonar ou atualizar o repositório não atualiza automaticamente um servidor em execução.
 

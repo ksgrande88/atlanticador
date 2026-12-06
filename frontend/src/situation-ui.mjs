@@ -193,5 +193,5 @@ export function installSituationUI({session,refreshSources,focusElement,onActor=
   document.addEventListener('keydown',event=>{if(event.key==='Escape')closeMenu();});
   const effects=installEffectsPanel({session,map,onMapMode,onWorkspace,onPreview,refreshSources,openUtility:show,getCommandLayers});
   const originalRefresh=refresh;
-  refresh();return {refresh:async()=>{await originalRefresh();await effects.refresh();},openHistory,addCartography:effects.addCartography,openCalungas:effects.openCalungas};
+  refresh();return {refresh:async()=>{await originalRefresh();await effects.refresh();},openHistory,flush:effects.flush,addCartography:effects.addCartography,openCalungas:effects.openCalungas};
 }
