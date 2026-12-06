@@ -27,9 +27,9 @@
  <main class="login-card start-card">
   <header><h1>ATLANTICADOR</h1><p class="subtitle">Planejamento e condução de exercícios</p><div class="heading-rule"></div></header>
   <nav class="start-options" aria-label="Escolha o ambiente">
-   <button type="button" class="access-option start-option" data-entry="legacy">
+   <button type="button" class="access-option start-option" data-entry="new">
     <img src="/assets/login/atlanticador.png" alt="Brasão do Atlanticador">
-    <strong>Explorar</strong><small>Conheça o cenário AZUVER e experimente com poderes completos.</small>
+    <strong>Começar do zero</strong><small>Monte um novo cenário com poderes completos, sem cadastro ou senha.</small>
    </button>
    <button type="button" class="access-option start-option" data-entry="load">
     <svg viewBox="0 0 100 100" aria-hidden="true" style="fill:none;stroke:#e1c786;stroke-width:4"><path d="M20 12h48l14 14v62H18V12Z"/><path d="M32 12v26h34V12M30 88V56h40v32M56 18v14"/></svg>
@@ -44,7 +44,14 @@
  const panel=document.querySelector('#start-choice'),picker=document.querySelector('#saved-file');
  const buttons=[...document.querySelectorAll('[data-entry]')];
  function error(message){panel.hidden=false;panel.querySelector('h2').textContent='Não foi possível carregar';panel.querySelector('p').textContent=message;}
- document.querySelector('[data-entry="legacy"]').onclick=()=>location.assign('/explorar');
+ document.querySelector('[data-entry="new"]').onclick=async()=>{
+  buttons.forEach(b=>b.disabled=true);panel.hidden=true;
+  try{
+   const response=await fetch('/api/distribution/new',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+   const result=await response.json();if(!response.ok)throw Error(result.error||'Não foi possível começar.');
+   location.assign(result.url);
+  }catch(e){error(e.message);buttons.forEach(b=>b.disabled=false);}
+ };
  document.querySelector('[data-entry="load"]').onclick=()=>picker.click();
  picker.onchange=async()=>{
   const file=picker.files[0];if(!file)return;

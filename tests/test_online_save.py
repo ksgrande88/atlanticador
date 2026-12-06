@@ -113,7 +113,20 @@ class OnlineSaveTests(unittest.TestCase):
             with response: return response.status, response.headers, response.read()
         try:
             code, _, body = request('/')
-            self.assertEqual(code, 200); self.assertIn(b'Carregar arquivo salvo', body); self.assertNotIn(b'type="password"', body)
+            self.assertEqual(code, 200); self.assertIn(b'AZUVER 2026', body); self.assertIn(b'data-entry="atlanticador"', body)
+            self.assertNotIn(b'Carregar arquivo salvo', body)
+            for path in ('/online', '/demo/login'):
+                code, _, body = request(path)
+                self.assertEqual(code, 200); self.assertIn('Começar do zero'.encode(), body); self.assertIn(b'Carregar arquivo salvo', body)
+                self.assertNotIn(b'type="password"', body)
+            code, fresh_headers, body = request('/api/distribution/new', b'{}')
+            self.assertEqual(code, 200); self.assertEqual(json.loads(body)['url'], '/mapa')
+            fresh_cookie = fresh_headers['Set-Cookie'].split(';')[0]
+            code, _, body = request('/api/session', cookie=fresh_cookie)
+            self.assertEqual(code, 200); self.assertTrue(json.loads(body)['demo_scenario'])
+            self.assertEqual(json.loads(request('/api/control/elements', cookie=fresh_cookie)[2])['elements'], [])
+            code, again_headers, _ = request('/api/distribution/new', b'{}', cookie=fresh_cookie)
+            self.assertEqual(code, 200); self.assertNotEqual(again_headers['Set-Cookie'].split(';')[0], fresh_cookie)
             code, headers, _ = request('/api/distribution/legacy', b'{}')
             self.assertEqual(code, 200); cookie = headers['Set-Cookie'].split(';')[0]
             code, _, body = request('/api/session', cookie=cookie)

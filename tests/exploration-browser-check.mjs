@@ -33,7 +33,7 @@ try{
  await a.locator('.effect-detail textarea:not(:disabled)').first().fill('Rascunho ainda aberto ao salvar');
  const downloadPromise=a.waitForEvent('download');await a.locator('#save-online').click();const download=await downloadPromise;
  const savedPath=join(directory,'trabalho.atlanticador.zip');await download.saveAs(savedPath);
- const loaded=await pageFor();await loaded.goto(url);await loaded.locator('#saved-file').setInputFiles(savedPath);await loaded.waitForURL('**/mapa');await loaded.waitForFunction(()=>window.atlanticador);
+ const loaded=await pageFor();await loaded.goto(url);await loaded.locator('[data-entry=atlanticador]').click();await loaded.waitForURL('**/online');await loaded.locator('#saved-file').setInputFiles(savedPath);await loaded.waitForURL('**/mapa');await loaded.waitForFunction(()=>window.atlanticador);
  const sl=await(await loaded.request.get(url+'/api/session')).json();assert.notEqual(sl.user.login,sa.user.login);
  assert.equal((await api(loaded,'elements')).elements.find(e=>e.id===target.id).damage,25);
  assert.ok((await api(loaded,'effects')).effects.some(e=>e.description==='Rascunho ainda aberto ao salvar'));

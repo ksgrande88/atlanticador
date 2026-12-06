@@ -252,6 +252,11 @@ def handler_class(base, experiments, *, explore_only=False):
             if not post and path=='/api/distribution/info':
                 return self.reply(200,{'application':'Atlanticador','version':'3.0','distribution':True,'exploration_only':explore_only})
             if explore_only:
+                if not post and path in ('/online','/demo/login','/login','/login.html'):
+                    payload=(Path(__file__).resolve().parent/'frontend/online.html').read_bytes()
+                    self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(payload)));self.end_headers()
+                    if self.command!='HEAD':self.wfile.write(payload)
+                    return
                 if post and (path=='/api/scenario/setup' or path.startswith('/api/control/scenario/users/') and not env.startswith('demo.')):
                     return self.reply(403,{'error':'Cadastro desativado no modo de exploração.'})
                 if not post and (path in ('/','/index.html','/inicio','/inicio.html','/login','/login.html') or path=='/mapa' and not env.startswith(('legacy.','demo.'))):
@@ -259,7 +264,7 @@ def handler_class(base, experiments, *, explore_only=False):
                         self.send_response(303);self.send_header('Location','/');self.end_headers();return
                     # Establish a first-party document before setting the Strict
                     # cookie. A redirect chain from an external link can omit it.
-                    payload=(Path(__file__).resolve().parent/'frontend/online.html').read_bytes()
+                    payload=(Path(__file__).resolve().parent/'frontend/inicio.html').read_bytes()
                     self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Content-Length',str(len(payload)));self.end_headers()
                     if self.command!='HEAD':self.wfile.write(payload)
                     return
@@ -302,12 +307,12 @@ def handler_class(base, experiments, *, explore_only=False):
                 self.rfile.read(length)
                 if path.endswith('/new'):
                     if explore_only:
-                        previous=env[5:] if env.startswith('demo.') else None
-                        try:identity=experiments.start(previous,empty=True)
+                        try:identity=experiments.start(empty=True)
                         except SituationError as error:return self.reply(error.status,{'error':str(error)})
                         item=experiments.items[identity]
-                        target='/mapa' if item['onboarded'] else '/demo/login'
-                        return self.reply(200,{'url':target},{'Set-Cookie':self.environment_cookie('demo.'+identity)})
+                        item['onboarded']=True
+                        if env.startswith(('legacy.','demo.')):experiments.discard(env.partition('.')[2])
+                        return self.reply(200,{'url':'/mapa'},{'Set-Cookie':self.environment_cookie('demo.'+identity)})
                     previous = env.partition('.')[2] if env.startswith(('legacy.', 'scenario.')) else ''
                     return self.reply(200, {'url': '/login'}, {'Set-Cookie': self.environment_cookie('scenario.'+previous if previous else 'scenario')})
                 previous = env.partition('.')[2] if env.startswith(('legacy.', 'scenario.')) else None
